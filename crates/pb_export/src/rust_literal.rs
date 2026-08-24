@@ -82,6 +82,18 @@ impl Rust for bool {
     }
 }
 
+impl Rust for usize {
+    fn rust(&self, w: &mut Writer) {
+        w.push(&self.to_string());
+    }
+}
+
+impl Rust for u8 {
+    fn rust(&self, w: &mut Writer) {
+        w.push(&self.to_string());
+    }
+}
+
 impl Rust for f32 {
     fn rust(&self, w: &mut Writer) {
         w.push(&format!("{self:?}"));
@@ -158,6 +170,14 @@ rust_enum!(HeroVariant { Centered, Split, WithEyebrow });
 rust_enum!(CtaVariant { Band, Card });
 rust_enum!(FooterVariant { Columns, Minimal });
 rust_enum!(FaqVariant { Plain, Card });
+rust_enum!(CellMark { Yes, No, Partial, Text });
+rust_enum!(StepsOrientation { Vertical, Horizontal });
+rust_enum!(ImageSide { Left, Right });
+rust_enum!(Ratio { Square, Video, Portrait });
+rust_enum!(NewsletterVariant { Band, Card });
+rust_enum!(FieldKind { Text, Email, Phone, LongText });
+rust_enum!(TestimonialsVariant { Grid, Single });
+rust_enum!(SocialNetwork { Linkedin, Github, X, Instagram, Website });
 rust_enum!(FontChoice { System, Inter, Serif, Mono });
 rust_enum!(IconName {
     Check, Shield, Heart, Zap, Star, Clock, Users, MessageCircle,
@@ -182,3 +202,41 @@ rust_struct!(ChecklistProps { eyebrow, title, subtitle, icon, columns, items });
 rust_struct!(StatItem { value, label });
 rust_struct!(StatsProps { title, subtitle, columns, items });
 rust_struct!(RichTextProps { title, paragraphs, align });
+
+rust_struct!(ComparisonCell { mark, text });
+rust_struct!(ComparisonRow { label, cells });
+rust_struct!(ComparisonProps { eyebrow, title, subtitle, columns, highlight, rows, note });
+rust_struct!(FeatureTab { label, title, description, bullets, image_url });
+rust_struct!(FeatureTabsProps { eyebrow, title, subtitle, tabs });
+rust_struct!(StepItem { title, description });
+rust_struct!(StepsProps { eyebrow, title, subtitle, orientation, items });
+rust_struct!(SplitContentProps {
+    eyebrow, title, paragraphs, bullets, image_url, image_alt, image_side, ratio, cta
+});
+rust_struct!(QuoteProps { quote, author, role, avatar_url });
+
+rust_struct!(PricingPlan {
+    name, price, period, description, features, cta, highlight, badge
+});
+rust_struct!(PricingProps { eyebrow, title, subtitle, plans, note });
+rust_struct!(NewsletterProps {
+    variant, title, subtitle, placeholder, button_label, note
+});
+rust_struct!(FormField { label, placeholder, kind, required });
+rust_struct!(ContactFormProps {
+    eyebrow, title, subtitle, fields, button_label, note
+});
+
+rust_struct!(Testimonial { quote, name, role, avatar_url, rating });
+rust_struct!(TestimonialsProps { variant, eyebrow, title, subtitle, columns, items });
+rust_struct!(LogoItem { alt, image_url });
+rust_struct!(LogoCloudProps { title, grayscale, items });
+rust_struct!(SocialLink { network, href });
+rust_struct!(TeamMember { name, role, bio, photo_url, socials });
+rust_struct!(TeamProps { eyebrow, title, subtitle, columns, members });
+
+rust_struct!(GalleryItem { image_url, alt, caption });
+rust_struct!(GalleryProps { eyebrow, title, subtitle, columns, ratio, items });
+rust_struct!(VideoProps {
+    eyebrow, title, subtitle, embed_url, thumbnail_url, ratio, caption
+});

@@ -143,7 +143,15 @@ fn generated_project_compiles() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();
 
-    for (path, content) in project_files(&Document::starter(), ExportOptions { hosting: true }) {
+    // Todo bloco do catalogo, e nao so' os do documento inicial: e' este teste
+    // que pega um literal de props referindo campo que nao existe — coisa que o
+    // `syn::parse_file` dos outros testes aprova, porque e' sintaticamente valida.
+    let mut doc = Document::blank("Teste");
+    for kind in BlockKind::ALL {
+        doc.push(kind.default_props());
+    }
+
+    for (path, content) in project_files(&doc, ExportOptions { hosting: true }) {
         let full = root.join(&path);
         fs::create_dir_all(full.parent().unwrap()).unwrap();
         fs::write(&full, content).unwrap();

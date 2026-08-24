@@ -43,7 +43,7 @@ pub fn TextInput(
 #[component]
 pub fn Choice(
     #[prop(into)] label: String,
-    options: Vec<&'static str>,
+    options: Vec<String>,
     selected: usize,
     on_select: impl Fn(usize) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
@@ -181,5 +181,63 @@ pub fn AddButton(#[prop(into)] label: String, on_click: impl Fn() + Send + Sync 
         >
             {label}
         </button>
+    }
+}
+
+/// Uma lista de textos: reordenar, remover, acrescentar.
+///
+/// O texto em si e' editado no canvas — aqui so' se mexe na *composicao* da
+/// lista. Aparece em quase todo bloco novo, e escrever isso a mao treze vezes
+/// era a maior fonte de repeticao do painel.
+#[component]
+pub fn StringList(
+    #[prop(into)] title: String,
+    #[prop(into)] add_label: String,
+    items: Vec<String>,
+    /// `(indice, -1 | 1)`
+    on_move: impl Fn(usize, isize) + Copy + Send + Sync + 'static,
+    on_remove: impl Fn(usize) + Copy + Send + Sync + 'static,
+    on_add: impl Fn() + Send + Sync + 'static,
+) -> impl IntoView {
+    view! {
+        <Group title=title>
+            {items
+                .into_iter()
+                .enumerate()
+                .map(|(i, item)| {
+                    view! {
+                        <ItemActions
+                            title=item
+                            on_up=move || on_move(i, -1)
+                            on_down=move || on_move(i, 1)
+                            on_remove=move || on_remove(i)
+                        />
+                    }
+                })
+                .collect_view()}
+            <AddButton label=add_label on_click=on_add />
+        </Group>
+    }
+}
+
+/// Uma caixa por item de uma lista de objetos, com a barra de acoes no topo.
+#[component]
+pub fn ItemBox(
+    #[prop(into)] title: String,
+    index: usize,
+    on_move: impl Fn(usize, isize) + Copy + Send + Sync + 'static,
+    on_remove: impl Fn(usize) + Copy + Send + Sync + 'static,
+    children: Children,
+) -> impl IntoView {
+    view! {
+        <div class="flex flex-col gap-2 rounded-md border border-border p-2">
+            <ItemActions
+                title=title
+                on_up=move || on_move(index, -1)
+                on_down=move || on_move(index, 1)
+                on_remove=move || on_remove(index)
+            />
+            {children()}
+        </div>
     }
 }

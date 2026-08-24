@@ -16,6 +16,20 @@ fn component(props: &BlockProps) -> &'static str {
         BlockProps::Checklist(_) => "Checklist",
         BlockProps::Stats(_) => "Stats",
         BlockProps::RichText(_) => "RichText",
+        BlockProps::Comparison(_) => "Comparison",
+        BlockProps::FeatureTabs(_) => "FeatureTabs",
+        BlockProps::Steps(_) => "Steps",
+        BlockProps::SplitContent(_) => "SplitContent",
+        // O componente nao se chama `Quote`: ver o comentario em `quote.rs`.
+        BlockProps::Quote(_) => "PullQuote",
+        BlockProps::Pricing(_) => "Pricing",
+        BlockProps::Newsletter(_) => "Newsletter",
+        BlockProps::ContactForm(_) => "ContactForm",
+        BlockProps::Testimonials(_) => "Testimonials",
+        BlockProps::LogoCloud(_) => "LogoCloud",
+        BlockProps::Team(_) => "Team",
+        BlockProps::Gallery(_) => "Gallery",
+        BlockProps::Video(_) => "Video",
     }
 }
 
@@ -30,6 +44,19 @@ fn write_props(props: &BlockProps, w: &mut Writer) {
         BlockProps::Checklist(p) => p.rust(w),
         BlockProps::Stats(p) => p.rust(w),
         BlockProps::RichText(p) => p.rust(w),
+        BlockProps::Comparison(p) => p.rust(w),
+        BlockProps::FeatureTabs(p) => p.rust(w),
+        BlockProps::Steps(p) => p.rust(w),
+        BlockProps::SplitContent(p) => p.rust(w),
+        BlockProps::Quote(p) => p.rust(w),
+        BlockProps::Pricing(p) => p.rust(w),
+        BlockProps::Newsletter(p) => p.rust(w),
+        BlockProps::ContactForm(p) => p.rust(w),
+        BlockProps::Testimonials(p) => p.rust(w),
+        BlockProps::LogoCloud(p) => p.rust(w),
+        BlockProps::Team(p) => p.rust(w),
+        BlockProps::Gallery(p) => p.rust(w),
+        BlockProps::Video(p) => p.rust(w),
     }
 }
 

@@ -4,6 +4,11 @@ Gerador visual de landing pages, inteiro em Rust. Você arrasta blocos para o
 canvas, edita os textos direto na página, ajusta o tema — e exporta um projeto
 **cargo-leptos + Axum completo e hospedável**.
 
+São 22 blocos em cinco grupos: essenciais (navegação, hero, benefícios, CTA,
+rodapé), conteúdo (FAQ, lista, números, texto, comparativo, abas, passo a passo,
+texto + imagem, citação), conversão (planos, captura de e-mail, formulário),
+prova social (depoimentos, logos, equipe) e mídia (galeria, vídeo).
+
 Stack: [Leptos](https://leptos.dev) 0.8 (SSR + hydration), Axum, SQLite,
 Tailwind CSS v4. Os componentes seguem a linguagem visual do
 [rust-ui](https://rust-ui.com) (MIT).
@@ -39,13 +44,13 @@ linha de código de edição chega ao wasm publicado.
 | Caminho | O que é |
 |---|---|
 | `crates/pb_model` | `Document`, `Theme`, props dos blocos. Sem dependência de UI. |
-| `crates/pb_blocks` | Os 9 blocos e as primitivas de UI. Compartilhado com o export. |
+| `crates/pb_blocks` | Os 22 blocos e as primitivas de UI. Compartilhado com o export. |
 | `crates/pb_export` | Codegen do `src/page.rs` e montagem do zip. Só servidor. |
 | `src/editor` | Paleta, canvas, drag-and-drop, inspetor, barra superior. |
 | `src/state` | `EditorState`, histórico de undo/redo. |
 | `src/api` | Server functions de persistência (SQLite). |
 
-## Três detalhes que não são óbvios
+## Quatro detalhes que não são óbvios
 
 **A edição inline só grava no `blur`.** Escrever no signal a cada tecla
 re-renderizaria o bloco e destruiria o caret — um debounce não resolveria, só
@@ -59,6 +64,13 @@ a linha azul prometia.
 **Os blocos usam container queries (`@container`), não breakpoints de viewport.**
 É o que faz a prévia de tablet/celular funcionar só estreitando o canvas, sem
 iframe — e deixa a página exportada reutilizável dentro de qualquer coluna.
+
+**As abas de recursos trocam por CSS, não por JavaScript.** Um `<input
+type="radio">` escondido por aba e as variantes `peer-checked/tabN:` do Tailwind
+dão conta — o que mantém a página exportada inteiramente estática. O preço é o
+teto de cinco abas em `MAX_TABS`: o Tailwind só enxerga classes escritas
+literalmente no fonte, então cada aba possível tem a sua linha em
+`tab_classes()`. Um `format!("peer/tab{i}")` compilaria e não geraria CSS nenhum.
 
 ## Testes
 
@@ -78,5 +90,6 @@ SQLite e como testar a imagem localmente: [`DEPLOY.md`](DEPLOY.md).
 
 ## Licença dos componentes
 
-As classes Tailwind dos componentes de UI vêm do rust-ui (MIT) e os ícones do
-[Lucide](https://lucide.dev) (ISC).
+As classes Tailwind dos componentes de UI vêm do rust-ui (MIT), os ícones do
+[Lucide](https://lucide.dev) (ISC) e as marcas das redes sociais do
+[Simple Icons](https://simpleicons.org) (CC0).
