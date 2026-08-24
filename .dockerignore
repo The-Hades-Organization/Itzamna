@@ -1,0 +1,11 @@
+# O target local tem 13 GB e o build acontece dentro da imagem de qualquer
+# forma; enviar isso no contexto do docker build so' custa minutos.
+target
+node_modules
+tests/e2e/node_modules
+
+# O banco de desenvolvimento nao vai junto: a imagem sobe com o banco vazio e
+# cria o dele no primeiro arranque.
+data
+
+.git

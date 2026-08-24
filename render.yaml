@@ -1,0 +1,38 @@
+# Blueprint do Render.
+#
+# No painel: New > Blueprint > aponte para este repositorio. O Render le este
+# arquivo e cria o servico ja configurado, sem preencher formulario.
+#
+# Tudo que muda entre um deploy e outro esta' aqui ou no Dockerfile — o codigo
+# nao tem nada especifico do Render, so' o respeito a variavel PORT.
+
+services:
+  - type: web
+    name: rust-page-builder
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+
+    # A raiz e' o editor. Serve de health check porque exercita o caminho
+    # completo: rota do Leptos, SSR e uma leitura no SQLite.
+    healthCheckPath: /
+
+    envVars:
+      # O caminho aponta para dentro de /var/data — o ponto de montagem do
+      # disco. Com disco, o banco sobrevive a deploys; sem disco, o diretorio
+      # existe do mesmo jeito e o banco e' recriado vazio a cada arranque.
+      - key: DATABASE_URL
+        value: sqlite:///var/data/page-builder.db
+
+    # ATENCAO: o sistema de arquivos do Render e' efemero. No plano free os
+    # documentos salvos somem a cada deploy, restart ou hibernacao (o free
+    # hiberna apos ~15 min sem trafego).
+    #
+    # Para persistir de verdade: troque `plan: free` por `plan: starter` e
+    # descomente o bloco abaixo. Disco nao e' oferecido no plano free.
+    #
+    # disk:
+    #   name: page-builder-data
+    #   mountPath: /var/data
+    #   sizeGB: 1

@@ -1,0 +1,23 @@
+[package]
+name = "pb_blocks"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pb_model = { workspace = true }
+leptos = { workspace = true }
+tw_merge = { workspace = true }
+wasm-bindgen = { workspace = true }
+web-sys = { workspace = true, features = [
+  "Element",
+  "FocusEvent",
+  "HtmlElement",
+  "KeyboardEvent",
+  "MouseEvent",
+] }
+
+[features]
+default = []
+# Liga a edicao inline no canvas. O builder ativa; o projeto exportado nao,
+# para que nenhuma maquinaria de edicao entre no wasm da pagina publicada.
+editable = []

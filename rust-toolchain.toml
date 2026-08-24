@@ -1,0 +1,6 @@
+# Pinado por data: leptos_ui e icons forcam `leptos/nightly` de forma nao-opcional,
+# entao o projeto inteiro exige nightly. Pinar a data evita quebra espontanea.
+[toolchain]
+channel = "nightly-2026-08-20"
+components = ["rust-src", "clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]

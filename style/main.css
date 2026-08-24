@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/* O Tailwind v4 descobre classes varrendo arquivos-fonte. Os nossos ficam em
+   .rs dentro de macros view!, entao apontamos explicitamente. */
+@source "./src/**/*.rs";
+@source "./crates/**/*.rs";
+
+/* Modo escuro por classe, e nao por media query: o canvas do editor precisa
+   poder estar escuro enquanto a UI do builder esta' clara. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--pb-font);
+}
+
+/* Tema da propria UI do builder. O tema do *documento* e' injetado em runtime
+   num bloco `.pb-canvas`, para que um documento escuro nao apague o editor. */
+:root {
+  --background: oklch(99.00% 0.0020 270);
+  --foreground: oklch(18.00% 0.0150 270);
+  --card: oklch(100.00% 0.0000 0);
+  --card-foreground: oklch(18.00% 0.0150 270);
+  --popover: oklch(100.00% 0.0000 0);
+  --popover-foreground: oklch(18.00% 0.0150 270);
+  --primary: oklch(55.00% 0.1800 285);
+  --primary-foreground: oklch(98.00% 0.0050 270);
+  --secondary: oklch(96.00% 0.0060 270);
+  --secondary-foreground: oklch(18.00% 0.0150 270);
+  --muted: oklch(97.00% 0.0040 270);
+  --muted-foreground: oklch(52.00% 0.0180 270);
+  --accent: oklch(96.00% 0.0060 270);
+  --accent-foreground: oklch(18.00% 0.0150 270);
+  --destructive: oklch(58.00% 0.2200 27);
+  --destructive-foreground: oklch(98.00% 0.0000 0);
+  --border: oklch(92.00% 0.0060 270);
+  --input: oklch(92.00% 0.0060 270);
+  --ring: oklch(55.00% 0.1800 285);
+  --radius: 0.625rem;
+  --pb-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+/* Texto editavel no canvas. A moldura so' aparece no hover ou no foco: um
+   contorno permanente em cada trecho de texto tornaria a previa ilegivel. */
+.pb-editable {
+  border-radius: 3px;
+  outline: 1px dashed transparent;
+  outline-offset: 2px;
+  transition: outline-color 120ms ease;
+}
+.pb-editable:hover {
+  outline-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
+}
+.pb-editable:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* Abertura suave do accordion de FAQ onde o navegador suportar; onde nao,
+   abre instantaneamente. */
+@supports selector(::details-content) {
+  details::details-content {
+    block-size: 0;
+    overflow: hidden;
+    transition: block-size 220ms ease, content-visibility 220ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+}

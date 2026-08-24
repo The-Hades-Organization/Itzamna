@@ -1,0 +1,7 @@
+/target
+/node_modules
+/data/*.db
+/data/*.db-*
+Cargo.lock.bak
+.env
+/tests/e2e/node_modules
