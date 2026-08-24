@@ -126,25 +126,26 @@ impl Default for FeaturesProps {
         Self {
             eyebrow: "Benefícios".into(),
             title: "O que torna isso diferente".into(),
-            subtitle: "Três razões pelas quais seus clientes vão notar a diferença.".into(),
+            subtitle: "Três razões pelas quais seu time entrega mais rápido.".into(),
             columns: Columns::Three,
             items: vec![
                 FeatureItem {
-                    icon: IconName::Heart,
-                    title: "Fidelização".into(),
-                    description: "Presença constante e confiável, que reduz cancelamento."
+                    icon: IconName::Zap,
+                    title: "Entrega contínua".into(),
+                    description: "Do commit ao ar em minutos, sem nenhum passo manual."
+                        .into(),
+                },
+                FeatureItem {
+                    icon: IconName::Shield,
+                    title: "Seguro por padrão".into(),
+                    description: "TLS renovado sozinho, segredos versionados e acesso por time."
                         .into(),
                 },
                 FeatureItem {
                     icon: IconName::TrendingUp,
-                    title: "Novas vendas".into(),
-                    description: "Cada contato vira uma oportunidade de venda cruzada."
+                    title: "Escala sem susto".into(),
+                    description: "A infraestrutura acompanha o tráfego sem alguém de plantão."
                         .into(),
-                },
-                FeatureItem {
-                    icon: IconName::Sparkles,
-                    title: "Personalização".into(),
-                    description: "Automação que não parece automação.".into(),
                 },
             ],
         }
@@ -186,7 +187,7 @@ impl Default for CtaProps {
         Self {
             variant: CtaVariant::Band,
             title: "Pronto para começar?".into(),
-            subtitle: "Leva menos de dois minutos para configurar.".into(),
+            subtitle: "Do repositório ao primeiro deploy em menos de dois minutos.".into(),
             primary_cta: Link::new("Criar minha conta", "#"),
             secondary_cta: None,
         }
@@ -232,7 +233,7 @@ impl Default for FooterProps {
         Self {
             variant: FooterVariant::Columns,
             brand: "Sua Marca".into(),
-            tagline: "Feito com cuidado, para quem se importa.".into(),
+            tagline: "Infraestrutura que sai da frente do seu time.".into(),
             columns: vec![
                 FooterColumn {
                     title: "Produto".into(),

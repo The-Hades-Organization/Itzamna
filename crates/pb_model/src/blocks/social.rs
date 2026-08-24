@@ -55,29 +55,29 @@ impl Default for TestimonialsProps {
             columns: Columns::Three,
             items: vec![
                 Testimonial {
-                    quote: "Configurei numa tarde e no mês seguinte já dava para ver \
-                            diferença na renovação."
+                    quote: "Configurei numa tarde. Na semana seguinte o time já estava \
+                            entregando duas vezes por dia."
                         .into(),
                     name: "Ana Duarte".into(),
-                    role: "Corretora, Recife".into(),
+                    role: "Tech lead, Recife".into(),
                     avatar_url: None,
                     rating: 5,
                 },
                 Testimonial {
-                    quote: "O que mais pesou foi parar de esquecer de dar retorno. \
-                            Isso sozinho já pagou."
+                    quote: "O que mais pesou foi o preview por pull request. Revisar \
+                            olhando a coisa de pé muda a conversa."
                         .into(),
                     name: "Marcos Rebouças".into(),
-                    role: "Sócio, MR Seguros".into(),
+                    role: "Head de engenharia".into(),
                     avatar_url: None,
                     rating: 5,
                 },
                 Testimonial {
-                    quote: "Minha carteira é pequena e mesmo assim fez sentido. \
-                            Não precisa ter time grande."
+                    quote: "Somos três pessoas e mesmo assim fez sentido. \
+                            Não precisa ter time de plataforma."
                         .into(),
                     name: "Juliana Nery".into(),
-                    role: "Corretora autônoma".into(),
+                    role: "Desenvolvedora".into(),
                     avatar_url: None,
                     rating: 4,
                 },
@@ -149,7 +149,7 @@ impl Default for TeamProps {
                 TeamMember {
                     name: "Ana Duarte".into(),
                     role: "Fundadora".into(),
-                    bio: "Quinze anos de mercado segurador.".into(),
+                    bio: "Quinze anos construindo plataforma.".into(),
                     photo_url: None,
                     socials: Vec::new(),
                 },

@@ -106,7 +106,7 @@ fn the_editing_machinery_does_not_travel() {
 #[test]
 fn slug_is_usable_as_a_folder_name() {
     assert_eq!(slug("Minha landing page"), "minha-landing-page");
-    assert_eq!(slug("Seguros & Proteção 2026!"), "seguros-protecao-2026");
+    assert_eq!(slug("Integração & API 2026!"), "integracao-api-2026");
     assert_eq!(slug("   "), "landing-page");
     assert_eq!(slug("---"), "landing-page");
 }

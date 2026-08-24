@@ -49,19 +49,21 @@ impl Default for FaqProps {
             subtitle: String::new(),
             items: vec![
                 FaqItem {
-                    question: "Como funciona na prática?".into(),
-                    answer: "Você configura uma vez e o restante acontece sozinho, \
-                             sem precisar de acompanhamento manual."
+                    question: "Preciso mudar meu código?".into(),
+                    answer: "Não. Lemos o seu Dockerfile, ou detectamos a stack sozinhos \
+                             quando não há um."
                         .into(),
                 },
                 FaqItem {
-                    question: "Preciso instalar alguma coisa?".into(),
-                    answer: "Não. Tudo roda no navegador e a configuração leva poucos minutos."
+                    question: "Funciona com a minha nuvem?".into(),
+                    answer: "Sim. Você conecta a sua conta e os recursos continuam sendo seus."
                         .into(),
                 },
                 FaqItem {
-                    question: "Posso cancelar quando quiser?".into(),
-                    answer: "Sim, sem multa e sem período mínimo de permanência.".into(),
+                    question: "E se eu quiser sair?".into(),
+                    answer: "Você exporta tudo como código e leva para onde quiser. \
+                             Sem multa e sem período mínimo."
+                        .into(),
                 },
             ],
         }
@@ -112,12 +114,12 @@ impl Default for ChecklistProps {
             icon: IconName::Check,
             columns: ChecklistColumns::Two,
             items: vec![
-                "Mensagem de boas-vindas automática".into(),
-                "Lembretes antes do vencimento".into(),
-                "Mensagem de aniversário".into(),
-                "Pesquisa de satisfação".into(),
-                "Conteúdo educativo mensal".into(),
-                "Relatório de engajamento".into(),
+                "Deploy automático a cada push".into(),
+                "Ambiente de preview por pull request".into(),
+                "Rollback para qualquer versão anterior".into(),
+                "Logs e métricas com 30 dias de retenção".into(),
+                "Certificado TLS renovado sozinho".into(),
+                "Alertas no Slack e por e-mail".into(),
             ],
         }
     }
@@ -147,16 +149,16 @@ impl Default for StatsProps {
             columns: Columns::Three,
             items: vec![
                 StatItem {
-                    value: "+38%".into(),
-                    label: "de retenção no primeiro ano".into(),
+                    value: "-72%".into(),
+                    label: "no tempo entre o commit e a produção".into(),
                 },
                 StatItem {
                     value: "3 min".into(),
-                    label: "para configurar do zero".into(),
+                    label: "do primeiro push ao ar".into(),
                 },
                 StatItem {
-                    value: "24/7".into(),
-                    label: "funcionando sem intervenção".into(),
+                    value: "99,95%".into(),
+                    label: "de disponibilidade nos últimos 12 meses".into(),
                 },
             ],
         }
@@ -253,14 +255,14 @@ impl Default for ComparisonProps {
             columns: vec!["Com a gente".into(), "Do jeito antigo".into()],
             highlight: 0,
             rows: vec![
-                ComparisonRow { label: "Configuração em minutos".into(), cells: vec![yes(), no()] },
-                ComparisonRow { label: "Funciona sem acompanhamento".into(), cells: vec![yes(), no()] },
-                ComparisonRow { label: "Relatórios prontos".into(), cells: vec![yes(), partial()] },
+                ComparisonRow { label: "Deploy a cada push".into(), cells: vec![yes(), no()] },
+                ComparisonRow { label: "Preview por pull request".into(), cells: vec![yes(), no()] },
+                ComparisonRow { label: "Rollback em um clique".into(), cells: vec![yes(), partial()] },
                 ComparisonRow {
                     label: "Custo mensal".into(),
                     cells: vec![
                         ComparisonCell { mark: CellMark::Text, text: "A partir de R$ 89".into() },
-                        ComparisonCell { mark: CellMark::Text, text: "Horas da sua equipe".into() },
+                        ComparisonCell { mark: CellMark::Text, text: "Horas do seu time em YAML".into() },
                     ],
                 },
             ],
@@ -304,32 +306,36 @@ impl Default for FeatureTabsProps {
             subtitle: String::new(),
             tabs: vec![
                 FeatureTab {
-                    label: "Automação".into(),
-                    title: "Mensagens que saem sozinhas".into(),
-                    description: "Você define uma vez e o sistema cuida do resto, \
-                                  no horário certo e para a pessoa certa."
+                    label: "Deploys".into(),
+                    title: "Do push ao ar, sem intervenção".into(),
+                    description: "Você conecta o repositório e cada merge na main \
+                                  vira uma versão em produção."
                         .into(),
                     bullets: vec![
-                        "Boas-vindas, lembrete e aniversário".into(),
-                        "Pausa automática em feriados".into(),
+                        "Ambiente de preview por pull request".into(),
+                        "Rollback para qualquer versão anterior".into(),
                     ],
                     image_url: None,
                 },
                 FeatureTab {
-                    label: "Relatórios".into(),
-                    title: "O que aconteceu, sem planilha".into(),
-                    description: "Quem abriu, quem respondeu e o que virou renovação — \
-                                  em uma tela."
+                    label: "Observabilidade".into(),
+                    title: "O que aconteceu, sem abrir a máquina".into(),
+                    description: "Logs, métricas e traces na mesma tela, já ligados \
+                                  pelo id da requisição."
                         .into(),
-                    bullets: vec!["Exportação em CSV".into(), "Comparativo mês a mês".into()],
+                    bullets: vec![
+                        "Retenção de 30 dias".into(),
+                        "Alerta no Slack quando o erro sobe".into(),
+                    ],
                     image_url: None,
                 },
                 FeatureTab {
                     label: "Integrações".into(),
                     title: "Conversa com o que você já usa".into(),
-                    description: "Importe sua carteira de onde ela estiver e siga em frente."
+                    description: "GitHub, GitLab, Slack e o seu provedor de nuvem, \
+                                  sem plugin e sem cola no meio."
                         .into(),
-                    bullets: vec!["Importação por planilha".into(), "Webhook de saída".into()],
+                    bullets: vec!["Webhooks de entrada e saída".into(), "CLI e API com paridade".into()],
                     image_url: None,
                 },
             ],
@@ -382,17 +388,20 @@ impl Default for StepsProps {
             orientation: StepsOrientation::Horizontal,
             items: vec![
                 StepItem {
-                    title: "Importe sua carteira".into(),
-                    description: "Uma planilha basta. A gente cuida do resto da arrumação."
+                    title: "Conecte o repositório".into(),
+                    description: "Um clique no GitHub ou no GitLab. A stack a gente detecta."
                         .into(),
                 },
                 StepItem {
-                    title: "Escolha as mensagens".into(),
-                    description: "Modelos prontos que você ajusta no seu tom.".into(),
+                    title: "Escolha a região".into(),
+                    description: "E as variáveis de ambiente, se houver. O resto vem com \
+                                  padrão sensato."
+                        .into(),
                 },
                 StepItem {
-                    title: "Deixe rodando".into(),
-                    description: "A partir daí só acompanha o relatório.".into(),
+                    title: "Dê push".into(),
+                    description: "A partir daí, cada commit na main vira uma versão no ar."
+                        .into(),
                 },
             ],
         }
@@ -435,7 +444,7 @@ impl Default for SplitContentProps {
     fn default() -> Self {
         Self {
             eyebrow: String::new(),
-            title: "Feito para caber na sua rotina".into(),
+            title: "Feito para caber no seu fluxo".into(),
             paragraphs: vec![
                 "Este bloco combina um texto explicativo com uma imagem ao lado. \
                  É o formato mais reaproveitável da página: serve para apresentar \
@@ -443,8 +452,8 @@ impl Default for SplitContentProps {
                     .into(),
             ],
             bullets: vec![
-                "Nada para instalar".into(),
-                "Funciona no celular".into(),
+                "Roda na sua conta de nuvem".into(),
+                "CLI e API com paridade".into(),
                 "Cancele quando quiser".into(),
             ],
             image_url: None,
@@ -469,10 +478,10 @@ pub struct QuoteProps {
 impl Default for QuoteProps {
     fn default() -> Self {
         Self {
-            quote: "A diferença não foi vender mais. Foi parar de perder quem já era cliente."
+            quote: "A diferença não foi entregar mais rápido. Foi parar de ter medo de entregar."
                 .into(),
             author: "Ana Duarte".into(),
-            role: "Corretora, Recife".into(),
+            role: "Tech lead, Recife".into(),
             avatar_url: None,
         }
     }
