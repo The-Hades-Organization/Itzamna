@@ -56,9 +56,12 @@ minutos de CPU por deploy.
 `node_modules/.bin/tailwindcss`; sem esse passo o CSS sai vazio e a página
 aparece sem estilo nenhum.
 
-O primeiro build leva de 15 a 25 minutos (compilar Leptos duas vezes, servidor e
-wasm). Os seguintes reaproveitam as camadas de toolchain e npm, mas o Rust
-recompila — o cache do cargo não atravessa builds no Render.
+Medido numa máquina de desenvolvimento: 36 s para a toolchain, ~2 min para o
+`cargo leptos build --release` (Leptos compila duas vezes, servidor e wasm) e
+167 MB de imagem final. A máquina de build do Render é mais modesta, então conte
+com algumas vezes isso no primeiro deploy. Os seguintes reaproveitam as camadas
+de toolchain e npm, mas o Rust recompila do zero — o cache do cargo não
+atravessa builds.
 
 ## A porta
 
@@ -77,12 +80,23 @@ docker build -t page-builder .
 docker run --rm -p 8080:8080 -e PORT=8080 page-builder
 ```
 
-`http://localhost:8080` deve mostrar o editor. Para exercitar também a
-persistência com disco:
+`http://localhost:8080` deve mostrar o editor. Vale conferir três coisas, que
+são exatamente as que quebram calado num deploy:
+
+- `/pkg/page_builder.css` volta com dezenas de KB, e não vazio — se vier vazio,
+  o Tailwind não rodou;
+- o HTML de `/` já vem com os blocos renderizados (`data-pb-block`), o que prova
+  que o SSR e o SQLite subiram;
+- o log diz `servindo em http://0.0.0.0:<PORT>`, e não `127.0.0.1`.
+
+Para exercitar também a persistência com disco:
 
 ```bash
 docker run --rm -p 8080:8080 -e PORT=8080 -v pb-data:/var/data page-builder
 ```
+
+O banco fica em `/var/data/page-builder.db` e sobrevive à recriação do
+container — é o mesmo mecanismo do disco do Render.
 
 ## Variáveis de ambiente
 
