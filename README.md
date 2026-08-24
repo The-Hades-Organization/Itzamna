@@ -82,6 +82,19 @@ cargo test -p pb_export -- --ignored          # compila o projeto exportado (~1 
 Hidratação, drag-and-drop, `contenteditable` e autosave não dão para testar em
 Rust; ficam em `tests/e2e/` (Puppeteer). Veja o README de lá.
 
+## No celular
+
+O editor é usável no telefone. Abaixo de `lg` a paleta e o inspetor deixam de
+ser colunas e viram gavetas sobrepostas, abertas pelos dois botões que ficam
+presos nas pontas da barra superior; o canvas ocupa a largura toda. Como
+arrastar não existe em touch, a paleta adiciona o bloco ao fim ao toque, e a
+reordenação fica com os botões ↑/↓ da moldura do bloco.
+
+Vale reparar que aqui os cortes são de **viewport** (`lg:`), ao contrário dos
+blocos, que respondem à largura do canvas por container query. São duas coisas
+diferentes no mesmo projeto: o chrome do editor reage ao aparelho, o conteúdo da
+página reage ao espaço em que está desenhado.
+
 ## Deploy
 
 Há um `Dockerfile` e um `render.yaml` prontos na raiz — o serviço sobe no Render

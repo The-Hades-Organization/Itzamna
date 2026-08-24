@@ -21,7 +21,7 @@ pub fn Canvas() -> impl IntoView {
 
     view! {
         <div
-            class="flex-1 overflow-auto bg-muted/40 p-6"
+            class="min-w-0 flex-1 overflow-auto bg-muted/40 p-3 lg:p-6"
             on:click=move |_| state.selected.set(None)
         >
             <div
@@ -104,9 +104,9 @@ fn empty_state() -> AnyView {
     view! {
         <div class="grid min-h-[60vh] place-items-center p-10 text-center">
             <div class="flex flex-col gap-2">
-                <p class="text-lg font-medium">"Comece arrastando um bloco"</p>
+                <p class="text-lg font-medium">"Comece escolhendo um bloco"</p>
                 <p class="text-sm text-muted-foreground">
-                    "Escolha na paleta à esquerda e solte aqui."
+                    "Abra a paleta e toque num bloco. No computador também dá para arrastar até aqui."
                 </p>
             </div>
         </div>
@@ -152,7 +152,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 )
             }>
                 <span
-                    class="cursor-grab rounded px-2 py-1 text-xs font-medium text-muted-foreground select-none active:cursor-grabbing"
+                    class="hidden cursor-grab rounded px-2 py-1 text-xs font-medium text-muted-foreground select-none active:cursor-grabbing lg:inline"
                     draggable="true"
                     title="Arraste para reordenar"
                     on:dragstart=move |ev| start_drag(state, &ev, DragPayload::Move(id))
@@ -229,7 +229,7 @@ fn ChromeButton(
             aria-label=label
             disabled=disabled
             class=format!(
-                "grid size-7 place-items-center rounded text-xs transition-colors disabled:pointer-events-none disabled:opacity-30 {tone}",
+                "grid size-9 place-items-center rounded text-sm transition-colors disabled:pointer-events-none disabled:opacity-30 lg:size-7 lg:text-xs {tone}",
             )
             on:click=move |ev| {
                 ev.stop_propagation();

@@ -10,7 +10,7 @@ use pb_model::blocks::*;
 use pb_model::{BlockId, BlockProps, FontChoice, Oklch};
 
 use crate::editor::fields::*;
-use crate::state::{EditorState, use_editor};
+use crate::state::{EditorState, Panel, use_editor};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Tab {
@@ -23,8 +23,17 @@ pub fn Inspector() -> impl IntoView {
     let state = use_editor();
     let tab = RwSignal::new(Tab::Block);
 
+    let open = move || state.panel.get() == Some(Panel::Inspector);
+
     view! {
-        <aside class="flex w-80 shrink-0 flex-col border-l border-border bg-card">
+        <aside class=move || {
+            format!(
+                "fixed inset-y-0 right-0 z-40 flex w-80 max-w-[85vw] flex-col border-l \
+                 border-border bg-card transition-transform duration-200 lg:static lg:z-auto \
+                 lg:max-w-none lg:shrink-0 lg:translate-x-0 {}",
+                if open() { "translate-x-0" } else { "translate-x-full" },
+            )
+        }>
             <div class="flex shrink-0 gap-1 border-b border-border p-2">
                 {[(Tab::Block, "Bloco"), (Tab::Theme, "Tema")]
                     .into_iter()
@@ -34,7 +43,7 @@ pub fn Inspector() -> impl IntoView {
                                 type="button"
                                 class=move || {
                                     format!(
-                                        "flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors {}",
+                                        "min-h-9 flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0 {}",
                                         if tab.get() == t {
                                             "bg-accent text-accent-foreground"
                                         } else {
@@ -49,6 +58,14 @@ pub fn Inspector() -> impl IntoView {
                         }
                     })
                     .collect_view()}
+                <button
+                    type="button"
+                    class="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent lg:hidden"
+                    aria-label="Fechar"
+                    on:click=move |_| state.close_panel()
+                >
+                    "✕"
+                </button>
             </div>
 
             <div class="flex flex-col gap-4 overflow-y-auto p-4">
@@ -74,7 +91,7 @@ pub fn Inspector() -> impl IntoView {
 fn empty_hint() -> AnyView {
     view! {
         <p class="text-sm text-muted-foreground">
-            "Selecione um bloco no canvas para editar suas propriedades. Os textos você edita direto na página."
+            "Toque num bloco da página para editar as propriedades dele. Os textos você edita direto na página."
         </p>
     }
         .into_any()

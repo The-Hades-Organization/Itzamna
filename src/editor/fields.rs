@@ -17,8 +17,8 @@ pub fn Field(#[prop(into)] label: String, children: Children) -> impl IntoView {
     }
 }
 
-const INPUT: &str = "h-8 w-full rounded-md border border-input bg-background px-2.5 text-sm \
-                     outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const INPUT: &str = "h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm \
+                     outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8";
 
 #[component]
 pub fn TextInput(
@@ -59,7 +59,7 @@ pub fn Choice(
                             <button
                                 type="button"
                                 class=format!(
-                                    "flex-1 rounded px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors {}",
+                                    "min-h-8 flex-1 rounded px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors lg:min-h-0 lg:py-1 {}",
                                     if active {
                                         "bg-primary text-primary-foreground"
                                     } else {
@@ -145,8 +145,8 @@ pub fn ItemActions(
     on_down: impl Fn() + Send + Sync + 'static,
     on_remove: impl Fn() + Send + Sync + 'static,
 ) -> impl IntoView {
-    let btn = "grid size-6 place-items-center rounded text-xs text-muted-foreground \
-               transition-colors hover:bg-accent hover:text-foreground";
+    let btn = "grid size-8 place-items-center rounded text-sm text-muted-foreground \
+               transition-colors hover:bg-accent hover:text-foreground lg:size-6 lg:text-xs";
     view! {
         <div class="flex items-center justify-between gap-2">
             <span class="truncate text-xs font-medium">{title}</span>
@@ -176,7 +176,7 @@ pub fn AddButton(#[prop(into)] label: String, on_click: impl Fn() + Send + Sync 
     view! {
         <button
             type="button"
-            class="h-8 rounded-md border border-dashed border-input text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+            class="h-9 rounded-md border border-dashed border-input text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground lg:h-8"
             on:click=move |_| on_click()
         >
             {label}

@@ -6,7 +6,7 @@ use pb_blocks::editable::{EditContext, TextEdit};
 
 use crate::api::documents::{OpenDocument, open_latest};
 use crate::editor::{Canvas, Inspector, Palette, Toolbar};
-use crate::state::EditorState;
+use crate::state::{EditorState, use_editor};
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
@@ -102,12 +102,35 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
     view! {
         <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
             <Toolbar />
-            <div class="flex min-h-0 flex-1">
+            // Em telas estreitas o canvas ocupa a largura toda e os dois
+            // paineis viram gavetas sobrepostas; a partir de `lg` volta a ser
+            // uma linha de tres colunas. Note que aqui os cortes sao de
+            // *viewport* (`lg:`), ao contrario dos blocos, que respondem a'
+            // largura do canvas por container query.
+            <div class="relative flex min-h-0 flex-1">
                 <Palette />
                 <Canvas />
                 <Inspector />
+                <Backdrop />
             </div>
         </div>
+    }
+}
+
+/// Escurece o canvas enquanto uma gaveta esta' aberta, e a fecha ao toque.
+///
+/// So' existe abaixo de `lg`: com as colunas fixas nao ha' nada a fechar.
+#[component]
+fn Backdrop() -> impl IntoView {
+    let state = use_editor();
+    view! {
+        <Show when=move || state.panel.get().is_some()>
+            <div
+                class="fixed inset-0 z-30 bg-foreground/40 lg:hidden"
+                aria-hidden="true"
+                on:click=move |_| state.close_panel()
+            ></div>
+        </Show>
     }
 }
 

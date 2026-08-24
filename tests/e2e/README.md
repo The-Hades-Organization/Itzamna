@@ -18,6 +18,14 @@ node editor.mjs && node drag-and-drop.mjs && node persistence.mjs
 
 `persistence.mjs` assume um banco limpo (`rm data/page-builder.db` antes).
 
+`mobile-shot.mjs` nao e' um teste: captura o editor a 390px e a 1440px, abre
+cada gaveta e relata se a pagina ganhou rolagem horizontal. Serve para conferir
+o layout do celular sem ter um na mao.
+
+```bash
+OUT=/tmp node mobile-shot.mjs
+```
+
 ## Notas sobre o Puppeteer e drag-and-drop
 
 Arraste HTML5 nao responde a eventos de mouse sinteticos; e' preciso

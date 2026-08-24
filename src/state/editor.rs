@@ -34,6 +34,18 @@ impl Viewport {
     pub const ALL: [Self; 3] = [Self::Desktop, Self::Tablet, Self::Mobile];
 }
 
+/// Qual painel lateral esta' aberto.
+///
+/// So' tem efeito em telas estreitas, onde a paleta e o inspetor viram gavetas
+/// sobrepostas. A partir de `lg` as duas colunas ficam sempre visiveis e o
+/// sinal e' ignorado pelo CSS — o que deixa qualquer codigo escrever nele sem
+/// precisar antes descobrir o tamanho da tela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    Palette,
+    Inspector,
+}
+
 /// Situacao do salvamento automatico.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SaveState {
@@ -67,6 +79,8 @@ pub struct EditorState {
     pub doc: RwSignal<Document>,
     pub selected: RwSignal<Option<BlockId>>,
     pub viewport: RwSignal<Viewport>,
+    /// Gaveta aberta em tela estreita. Ver [`Panel`].
+    pub panel: RwSignal<Option<Panel>>,
     /// Posicao de insercao sob o cursor durante um arraste, ou `None` fora dele.
     pub drop_index: RwSignal<Option<usize>>,
     /// O que esta' sendo arrastado, ou `None` fora de um arraste.
@@ -87,10 +101,22 @@ impl EditorState {
             doc: RwSignal::new(doc),
             selected: RwSignal::new(None),
             viewport: RwSignal::new(Viewport::Desktop),
+            panel: RwSignal::new(None),
             drop_index: RwSignal::new(None),
             drag: RwSignal::new(None),
             history: RwSignal::new(History::default()),
         }
+    }
+
+    /// Abre a gaveta, ou fecha se ja' era a aberta.
+    pub fn toggle_panel(&self, panel: Panel) {
+        self.panel.update(|open| {
+            *open = if *open == Some(panel) { None } else { Some(panel) };
+        });
+    }
+
+    pub fn close_panel(&self) {
+        self.panel.set(None);
     }
 
     /// Aplica uma mudanca ao documento, registrando o estado anterior.

@@ -49,19 +49,70 @@ Node ≥ 20 e o que o Debian empacota é mais antigo; instalar Rust em cima do N
 **Copia o `rust-toolchain.toml` antes do código.** Baixar o nightly e o target
 wasm é o passo mais lento, e assim ele só se repete quando o pin muda.
 
-**Baixa o binário pronto do `cargo-leptos`** em vez de compilá-lo: são uns 10
-minutos de CPU por deploy.
+**Baixa os binários prontos do `cargo-leptos` e do `cargo-chef`** em vez de
+compilá-los: seriam minutos de CPU em cada deploy.
 
 **Roda `npm ci` antes do build.** O `cargo leptos` chama o Tailwind por
 `node_modules/.bin/tailwindcss`; sem esse passo o CSS sai vazio e a página
 aparece sem estilo nenhum.
 
-Medido numa máquina de desenvolvimento: 36 s para a toolchain, ~2 min para o
-`cargo leptos build --release` (Leptos compila duas vezes, servidor e wasm) e
-167 MB de imagem final. A máquina de build do Render é mais modesta, então conte
-com algumas vezes isso no primeiro deploy. Os seguintes reaproveitam as camadas
-de toolchain e npm, mas o Rust recompila do zero — o cache do cargo não
-atravessa builds.
+## O cache das dependências
+
+O Render guarda as **camadas do Docker** entre deploys. Isso já bastava para a
+toolchain e o `npm ci`, que ficam nas primeiras camadas, mas não para a parte
+cara: o `COPY . .` invalida tudo o que vem depois, então qualquer linha alterada
+em `src/` mandava os ~400 crates de dependência para a fila de compilação de
+novo.
+
+O `cargo-chef` resolve isso. Um estágio à parte lê só os manifestos e escreve
+uma *receita* — a lista de dependências, sem nada do código do projeto. O
+estágio de build recebe essa receita, compila as dependências e só então copia o
+código. Como a camada da receita só muda quando um `Cargo.toml` ou o
+`Cargo.lock` mudam, um deploy que só mexe em código reaproveita as dependências
+já compiladas.
+
+São **duas cozidas**, porque o `cargo leptos` compila duas vezes:
+
+```
+cargo build --package=page_builder --bin=page_builder \
+            --no-default-features --features=ssr --release
+
+cargo build --package=page_builder --lib --target-dir=target/front \
+            --target=wasm32-unknown-unknown \
+            --no-default-features --features=hydrate --profile=wasm-release
+```
+
+Os `cargo chef cook` do Dockerfile espelham esses parâmetros — incluindo o
+`target/front`, que é um diretório de saída separado que o `cargo-leptos` usa
+para o wasm. **Qualquer divergência anula o cache**: o cargo considera os
+artefatos de outra combinação de feature/perfil/alvo como inválidos e recompila
+tudo, e o build fica mais lento do que era sem cache nenhum. Se um dia o
+`cargo-leptos` mudar essas invocações, é aqui que se ajusta.
+
+Medido numa máquina de desenvolvimento, com a imagem final em 167 MB:
+
+| | tempo |
+|---|---|
+| Build frio, nada em cache | 3 min 50 s |
+| Deploy com o código alterado, dependências em cache | **53 s** |
+
+O build frio ficou ~50 s mais lento do que era sem o `cargo-chef` — é o preço de
+compilar as dependências num passo separado. Todo deploy seguinte que não mexa
+nos manifestos paga só os 53 s. A máquina de build do Render é mais modesta que
+uma de desenvolvimento, então conte com algumas vezes esses números.
+
+Uma ressalva medida: mesmo com as dependências em cache, meia dúzia de crates do
+Leptos recompila. Elas leem variáveis de ambiente que o `cargo-leptos` define no
+momento do build (`LEPTOS_OUTPUT_NAME` e companhia), e isso entra na impressão
+digital do cargo — o `chef cook`, que roda sem essas variáveis, produz artefatos
+que não servem. São segundos, não minutos, e persegui-los exigiria espelhar à
+mão uma lista de variáveis não documentada, que quebraria calada na próxima
+versão do `cargo-leptos`.
+
+E vale saber onde isso falha: o cache é de camadas do Docker, e camadas de
+vários GB são as primeiras a serem despejadas quando o disco do build aperta.
+Num build assim o `chef cook` roda de novo e o deploy volta aos ~4 min. Não é
+erro; é o cache tendo sido descartado.
 
 ## A porta
 
