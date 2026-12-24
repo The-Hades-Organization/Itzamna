@@ -255,6 +255,19 @@ async fn edits_kept_by_the_browser_go_back_to_their_page_if_it_did_not_change() 
 }
 
 #[tokio::test]
+async fn a_new_page_comes_first_even_if_the_clock_is_behind() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    ana.create(&page("old")).await.unwrap();
+    sqlx::query("UPDATE documents SET updated_at = '2999-01-01 00:00:00.000'")
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    ana.create(&page("new")).await.unwrap();
+    assert_eq!(names(&ana).await, ["new", "old"]);
+}
+
+#[tokio::test]
 async fn limits_hold_under_simultaneous_writes() {
     let (_dir, store) = scratch().await;
     let ana = pages(&store, "1").await;

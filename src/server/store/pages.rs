@@ -348,9 +348,15 @@ impl Pages {
             check_space(tx, quota).await?;
             (quota.may_create)()?;
         }
+        // Later than every other page of the owner, even one written in the same
+        // millisecond: the newest page is the one the editor opens.
         let updated_at: String = sqlx::query_scalar(
             "INSERT INTO documents (owner_id, id, name, doc_json, updated_at)
-             VALUES (?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now')) RETURNING updated_at",
+             VALUES (?1, ?2, ?3, ?4, max(
+                 strftime('%Y-%m-%d %H:%M:%f', 'now'),
+                 coalesce((SELECT strftime('%Y-%m-%d %H:%M:%f', max(updated_at), '+0.001 seconds')
+                           FROM documents WHERE owner_id IS ?1), '')
+             )) RETURNING updated_at",
         )
         .bind(&self.owner)
         .bind(&id)
