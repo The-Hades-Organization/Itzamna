@@ -1,22 +1,21 @@
-//! Emissao de literais Rust a partir do modelo.
+//! Writes Rust literals from the model.
 //!
-//! O projeto exportado precisa conter *codigo* — structs de props escritas por
-//! extenso, que a pessoa possa ler e editar — e nao um blob JSON desserializado
-//! em runtime. Cada tipo do modelo sabe se escrever como um literal Rust.
+//! The exported project has to contain *code*, prop structs spelled out that a
+//! person can read and edit, and not a JSON blob deserialized at runtime. Each type
+//! of the model knows how to write itself as a Rust literal.
 //!
-//! Os tipos saem prefixados com `model::` porque o arquivo gerado importa
-//! `pb_model::blocks as model`: sem o prefixo, `HeroProps` do modelo colidiria
-//! com o `HeroProps` que o `#[component]` do Leptos gera para o bloco `Hero`.
+//! The types come out prefixed with `model::` because the generated file imports
+//! `pb_model::blocks as model`: without the prefix, the model's `HeroProps` would
+//! collide with the `HeroProps` that Leptos' `#[component]` generates for `Hero`.
 //!
-//! O escape de strings sai do `Debug` de `str`, que ja' produz exatamente um
-//! literal Rust valido; e o resultado inteiro passa por `syn::parse_file` nos
-//! testes, entao um literal malformado quebra o build do builder, e nao o do
-//! usuario.
+//! String escaping comes from the `Debug` of `str`, which already produces exactly a
+//! valid Rust literal; and the tests run the whole result through `syn::parse_file`,
+//! so a malformed literal breaks the builder's build, not the user's.
 
 use pb_model::blocks::*;
 use pb_model::{FontChoice, Oklch, Theme};
 
-/// Acumula codigo com indentacao.
+/// Accumulates code with indentation.
 pub struct Writer {
     out: String,
     indent: usize,
@@ -41,7 +40,7 @@ impl Writer {
         self.out.push_str(s);
     }
 
-    /// Abre um literal de struct: `Nome {`.
+    /// Opens a struct literal: `Name {`.
     pub fn open(&mut self, name: &str) {
         self.out.push_str(name);
         self.out.push_str(" {\n");
@@ -54,7 +53,7 @@ impl Writer {
         self.out.push('}');
     }
 
-    /// Escreve `nome: valor,` numa linha propria.
+    /// Writes `name: value,` on its own line.
     pub fn field(&mut self, name: &str, value: &impl Rust) {
         self.pad();
         self.out.push_str(name);
@@ -64,14 +63,14 @@ impl Writer {
     }
 }
 
-/// Um valor que sabe se escrever como literal Rust.
+/// A value that knows how to write itself as a Rust literal.
 pub trait Rust {
     fn rust(&self, w: &mut Writer);
 }
 
 impl Rust for String {
     fn rust(&self, w: &mut Writer) {
-        // O Debug de `str` ja' e' um literal Rust valido, com escapes corretos.
+        // The `Debug` of `str` is already a valid Rust literal, correctly escaped.
         w.push(&format!("{self:?}.into()"));
     }
 }
@@ -132,7 +131,7 @@ impl<T: Rust> Rust for Vec<T> {
     }
 }
 
-/// Enums sem dados: `Tipo::Variante`.
+/// Enums without data: `Type::Variant`.
 macro_rules! rust_enum {
     ($ty:ident { $($variant:ident),* $(,)? }) => {
         impl Rust for $ty {
@@ -149,7 +148,7 @@ macro_rules! rust_enum {
     };
 }
 
-/// Structs com campos publicos, na ordem de declaracao.
+/// Structs with public fields, in declaration order.
 macro_rules! rust_struct {
     ($ty:ident { $($field:ident),* $(,)? }) => {
         impl Rust for $ty {

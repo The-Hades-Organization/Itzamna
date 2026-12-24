@@ -7,7 +7,7 @@ async fn main() {
     use leptos::prelude::*;
     use leptos_axum::{LeptosRoutes, generate_route_list};
 
-    let conf = get_configuration(None).expect("falha ao ler a configuracao do Leptos");
+    let conf = get_configuration(None).expect("could not read the Leptos configuration");
     let leptos_options = conf.leptos_options;
     let addr = leptos_options.site_addr;
     let routes = generate_route_list(App);
@@ -20,12 +20,12 @@ async fn main() {
         .fallback(leptos_axum::file_and_error_handler(shell))
         .with_state(leptos_options);
 
-    log!("servindo em http://{addr}");
+    log!("listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     axum::serve(listener, app.into_make_service()).await.unwrap();
 }
 
 #[cfg(not(feature = "ssr"))]
 pub fn main() {
-    // No build wasm o ponto de entrada e' `hydrate()`, em lib.rs.
+    // In the wasm build the entry point is `hydrate()`, in lib.rs.
 }

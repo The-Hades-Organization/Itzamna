@@ -7,35 +7,35 @@ fn paths(files: &[(String, Vec<u8>)]) -> Vec<&str> {
 
 #[test]
 fn generated_page_is_syntactically_valid_rust() {
-    // Todo bloco do catalogo, para que nenhum literal fique sem exercicio.
-    let mut doc = Document::blank("Teste");
+    // Every block of the catalog, so that no literal goes unexercised.
+    let mut doc = Document::blank("Test");
     for kind in BlockKind::ALL {
         doc.push(kind.default_props());
     }
     let source = page_rs(&doc);
     syn::parse_file(&source)
-        .unwrap_or_else(|e| panic!("page.rs gerado nao e' Rust valido: {e}\n\n{source}"));
+        .unwrap_or_else(|e| panic!("the generated page.rs is not valid Rust: {e}\n\n{source}"));
 }
 
 #[test]
 fn generated_page_survives_hostile_text() {
-    // Aspas, barras invertidas, chaves e o proprio fim de comentario: tudo que
-    // uma pessoa pode digitar num campo de texto e quebraria concatenacao ingenua.
-    let mut doc = Document::blank(r#"Aspas " e \ barras"#);
+    // Quotes, backslashes, braces and even an end of comment: everything a person
+    // can type in a text field and that would break naive concatenation.
+    let mut doc = Document::blank(r#"Quotes " and \ slashes"#);
     let mut props = BlockKind::Hero.default_props();
-    props.set_text("title", r#"Ela disse "oi" \ tchau {} */ "#.into());
-    props.set_text("subtitle", "quebra\nde linha\te tab".into());
+    props.set_text("title", r#"She said "hi" \ bye {} */ "#.into());
+    props.set_text("subtitle", "line\nbreak\tand tab".into());
     doc.push(props);
 
     let source = page_rs(&doc);
-    syn::parse_file(&source).expect("texto hostil quebrou a geracao");
-    assert!(source.contains(r#"\"oi\""#), "as aspas deveriam sair escapadas");
+    syn::parse_file(&source).expect("hostile text broke the generation");
+    assert!(source.contains(r#"\"hi\""#), "the quotes should come out escaped");
 }
 
 #[test]
 fn empty_document_still_generates_valid_rust() {
-    let source = page_rs(&Document::blank("Vazia"));
-    syn::parse_file(&source).expect("documento vazio gerou Rust invalido");
+    let source = page_rs(&Document::blank("Empty"));
+    syn::parse_file(&source).expect("an empty document generated invalid Rust");
 }
 
 #[test]
@@ -59,7 +59,7 @@ fn project_has_everything_needed_to_build() {
         "crates/pb_blocks/src/lib.rs",
         "crates/pb_blocks/src/blocks/hero.rs",
     ] {
-        assert!(paths.contains(&required), "faltou `{required}` no projeto exportado");
+        assert!(paths.contains(&required), "`{required}` is missing from the exported project");
     }
 }
 
@@ -71,7 +71,7 @@ fn hosting_configs_are_opt_in() {
 
     let with = project_files(&doc, ExportOptions { hosting: true });
     for required in ["Dockerfile", ".dockerignore", "docker-compose.yml", "fly.toml"] {
-        assert!(paths(&with).contains(&required), "faltou `{required}`");
+        assert!(paths(&with).contains(&required), "`{required}` is missing");
     }
 }
 
@@ -84,58 +84,108 @@ fn theme_reaches_the_exported_stylesheet() {
         .iter()
         .find(|(p, _)| p == "style/main.css")
         .map(|(_, c)| String::from_utf8_lossy(c).to_string())
-        .expect("style/main.css ausente");
+        .expect("style/main.css is missing");
 
     assert!(css.contains("--primary: oklch(58.00% 0.1500 162.00)"));
     assert!(css.contains(":root {"));
     assert!(css.contains(".dark {"));
 }
 
+fn text(files: &[(String, Vec<u8>)], path: &str) -> String {
+    let (_, content) = files.iter().find(|(p, _)| p == path).expect(path);
+    String::from_utf8(content.clone()).unwrap()
+}
+
+#[test]
+fn a_dark_page_is_exported_dark() {
+    let mut doc = Document::starter();
+    doc.theme.dark = true;
+    let app = text(&project_files(&doc, ExportOptions::default()), "src/app.rs");
+    assert!(app.contains(r#"class="dark""#), "the .dark tokens would never apply");
+
+    doc.theme.dark = false;
+    let app = text(&project_files(&doc, ExportOptions::default()), "src/app.rs");
+    assert!(!app.contains(r#"class="dark""#));
+}
+
+#[test]
+fn every_template_marker_is_replaced() {
+    for hosting in [false, true] {
+        for (path, content) in project_files(&Document::starter(), ExportOptions { hosting }) {
+            if path.starts_with("crates/") {
+                continue;
+            }
+            let content = String::from_utf8(content).unwrap();
+            assert!(!content.contains("__"), "unreplaced marker in {path}");
+        }
+    }
+}
+
+#[test]
+fn third_party_notices_travel_with_the_blocks() {
+    let files = project_files(&Document::starter(), ExportOptions::default());
+    let notices = text(&files, "THIRD-PARTY.md");
+    for owner in ["Max Wells", "Lucide Icons and Contributors", "Cole Bemis"] {
+        assert!(notices.contains(owner), "missing the notice of {owner}");
+    }
+}
+
+#[test]
+fn every_module_of_the_vendored_crates_travels() {
+    // `lib.rs` declares `mod tests;`: without the file, `cargo test` and
+    // `cargo fmt` fail in the exported project.
+    let files = project_files(&Document::starter(), ExportOptions::default());
+    assert!(paths(&files).contains(&"crates/pb_model/src/tests.rs"));
+}
+
 #[test]
 fn the_editing_machinery_does_not_travel() {
     let files = project_files(&Document::starter(), ExportOptions::default());
-    // A feature `editable` nunca e' ligada no projeto exportado.
+    // The `editable` feature is never turned on in the exported project.
     let cargo = files
         .iter()
         .find(|(p, _)| p == "Cargo.toml")
         .map(|(_, c)| String::from_utf8_lossy(c).to_string())
         .unwrap();
-    assert!(!cargo.contains("editable"), "o projeto exportado nao pode ligar `editable`");
+    assert!(!cargo.contains("editable"), "the exported project must not turn on `editable`");
 }
 
 #[test]
 fn slug_is_usable_as_a_folder_name() {
     assert_eq!(slug("Minha landing page"), "minha-landing-page");
     assert_eq!(slug("Integração & API 2026!"), "integracao-api-2026");
+    assert_eq!(slug("Época Ñandú"), "epoca-nandu");
     assert_eq!(slug("   "), "landing-page");
     assert_eq!(slug("---"), "landing-page");
+    assert_eq!(slug(&"a".repeat(500)).len(), 60);
 }
 
 #[test]
 fn zip_opens_and_carries_the_project() {
-    let doc = Document::starter();
-    let bytes = export_zip(&doc, ExportOptions { hosting: true }).expect("falha ao gerar o zip");
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip invalido");
+    let mut doc = Document::starter();
+    doc.name = "My page".into();
+    let bytes = export_zip(&doc, ExportOptions { hosting: true }).expect("could not build the zip");
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("invalid zip");
 
     let names: Vec<String> = (0..archive.len())
-        .map(|i| archive.by_index(i).unwrap().name().to_string())
+        .map(|i| archive.by_index(i).unwrap().name().unwrap().into_owned())
         .collect();
 
-    assert!(names.iter().all(|n| n.starts_with("minha-landing-page/")));
+    assert!(names.iter().all(|n| n.starts_with("my-page/")));
     assert!(names.iter().any(|n| n.ends_with("/src/page.rs")));
     assert!(names.iter().any(|n| n.ends_with("/Dockerfile")));
 }
 
-/// O teste que de fato prova o export: materializa o projeto e compila.
+/// The test that actually proves the export: writes the project out and compiles it.
 ///
-/// E' o unico lugar que pega divergencia entre `pb_blocks` e o que os templates
-/// declaram — se um bloco ganhar uma dependencia nova e o `Cargo.toml` do
-/// template nao acompanhar, so' este teste percebe.
+/// It is the only place that catches `pb_blocks` drifting from what the templates
+/// declare: if a block gains a dependency and the template's `Cargo.toml` does not
+/// follow, only this test notices.
 ///
-/// Marcado `#[ignore]` por levar minutos: rode com
+/// Marked `#[ignore]` because it takes minutes: run it with
 /// `cargo test -p pb_export -- --ignored --nocapture`.
 #[test]
-#[ignore = "compila um projeto Rust inteiro; leva minutos"]
+#[ignore = "compiles a whole Rust project; takes minutes"]
 fn generated_project_compiles() {
     use std::fs;
     use std::process::Command;
@@ -143,10 +193,10 @@ fn generated_project_compiles() {
     let dir = tempfile::tempdir().expect("tempdir");
     let root = dir.path();
 
-    // Todo bloco do catalogo, e nao so' os do documento inicial: e' este teste
-    // que pega um literal de props referindo campo que nao existe — coisa que o
-    // `syn::parse_file` dos outros testes aprova, porque e' sintaticamente valida.
-    let mut doc = Document::blank("Teste");
+    // Every block of the catalog, not just those of the starter document: this is the
+    // test that catches a props literal naming a field that does not exist, which the
+    // `syn::parse_file` of the other tests accepts because it is valid syntax.
+    let mut doc = Document::blank("Test");
     for kind in BlockKind::ALL {
         doc.push(kind.default_props());
     }
@@ -161,11 +211,11 @@ fn generated_project_compiles() {
         .args(["check", "--features", "ssr"])
         .current_dir(root)
         .output()
-        .expect("falha ao invocar cargo");
+        .expect("could not run cargo");
 
     assert!(
         output.status.success(),
-        "o projeto exportado nao compila:\n{}",
+        "the exported project does not compile:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
 }

@@ -1,10 +1,10 @@
 
-## Publicar
+## Publish
 
 ```bash
-docker compose up --build          # local, em http://localhost:3000
-fly deploy                         # Fly.io, usando o fly.toml incluso
+docker compose up --build          # local, at http://localhost:3000
+fly deploy                         # Fly.io, using the bundled fly.toml
 ```
 
-O `Dockerfile` e' multi-stage: compila com a toolchain completa e serve a partir
-de uma imagem slim so' com o binario e os assets.
+The `Dockerfile` is multi-stage: it compiles with the full toolchain and serves
+from a slim image that holds only the binary and the assets.

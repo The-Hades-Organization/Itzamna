@@ -1,6 +1,6 @@
-# Os blocos usam Leptos com a feature `nightly`, entao o projeto exige nightly.
-# A data esta' fixada de proposito: `channel = "nightly"` solto quebraria o
-# build sozinho no dia em que o compilador mudasse.
+# The blocks use Leptos with the `nightly` feature, so the project needs nightly.
+# The date is pinned on purpose: a bare `channel = "nightly"` would break the
+# build on its own the day the compiler changed.
 [toolchain]
 channel = "nightly-2026-08-20"
 targets = ["wasm32-unknown-unknown"]

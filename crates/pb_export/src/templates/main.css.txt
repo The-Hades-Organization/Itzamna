@@ -1,8 +1,8 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 
-/* As classes vivem dentro de macros `view!` em arquivos .rs. */
-@source "./src/**/*.rs";
-@source "./crates/**/*.rs";
+/* The classes live inside `view!` macros in .rs files. */
+@source "../src/**/*.rs";
+@source "../crates/**/*.rs";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -35,7 +35,7 @@
   --font-sans: var(--pb-font);
 }
 
-/* Tokens do tema escolhido no editor. */
+/* Tokens of the theme chosen in the editor. */
 /*__THEME__*/
 
 @layer base {
@@ -50,7 +50,7 @@
   }
 }
 
-/* Abertura suave do accordion onde o navegador suportar. */
+/* Smooth accordion opening where the browser supports it. */
 @supports selector(::details-content) {
   details::details-content {
     block-size: 0;

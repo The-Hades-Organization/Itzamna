@@ -1,10 +1,10 @@
-//! Geracao do projeto exportado.
+//! Generation of the exported project.
 //!
-//! O projeto que sai daqui e' um cargo-leptos + Axum completo: `cargo leptos
-//! build --release` e ele sobe. Os blocos nao sao copiados como markup gerado —
-//! o zip leva `pb_blocks` e `pb_model` inteiros, os mesmos crates que o editor
-//! usa. E' o que garante que a pagina exportada seja identica a' do canvas: nao
-//! existe uma segunda implementacao dos blocos para divergir da primeira.
+//! What comes out is a complete cargo-leptos + Axum project: `cargo leptos build
+//! --release` and it runs. The blocks are not copied as generated markup. The zip
+//! carries `pb_blocks` and `pb_model` whole, the same crates the editor uses, which
+//! guarantees that the exported page is identical to the canvas: there is no second
+//! implementation of the blocks to drift from the first.
 
 mod codegen;
 mod rust_literal;
@@ -17,13 +17,13 @@ use zip::write::SimpleFileOptions;
 
 pub use codegen::page_rs;
 
-/// Os crates compartilhados, embutidos no binario do builder em tempo de compilacao.
+/// The shared crates, embedded in the builder's binary at compile time.
 static PB_MODEL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../pb_model");
 static PB_BLOCKS: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../pb_blocks");
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ExportOptions {
-    /// Inclui Dockerfile, docker-compose e fly.toml.
+    /// Include the Dockerfile, docker-compose and fly.toml.
     pub hosting: bool,
 }
 
@@ -36,8 +36,8 @@ pub enum ExportError {
 impl std::fmt::Display for ExportError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Zip(e) => write!(f, "falha ao montar o zip: {e}"),
-            Self::Io(e) => write!(f, "falha de escrita: {e}"),
+            Self::Zip(e) => write!(f, "could not build the zip: {e}"),
+            Self::Io(e) => write!(f, "write failed: {e}"),
         }
     }
 }
@@ -55,10 +55,10 @@ impl From<std::io::Error> for ExportError {
     }
 }
 
-/// Todos os arquivos do projeto, como pares (caminho, conteudo).
+/// Every file of the project, as (path, contents) pairs.
 ///
-/// Separado de [`export_zip`] para que os testes possam materializar o projeto
-/// num diretorio e rodar `cargo check` nele.
+/// Separate from [`export_zip`] so that the tests can write the project to a
+/// directory and run `cargo check` on it.
 pub fn project_files(doc: &Document, options: ExportOptions) -> Vec<(String, Vec<u8>)> {
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut add = |path: &str, content: String| files.push((path.to_string(), content.into_bytes()));
@@ -82,42 +82,26 @@ pub fn project_files(doc: &Document, options: ExportOptions) -> Vec<(String, Vec
         add("fly.toml", fly_toml(doc));
     }
 
+    add("THIRD-PARTY.md", THIRD_PARTY.to_string());
+
     vendor(&PB_MODEL, "crates/pb_model", &mut files);
     vendor(&PB_BLOCKS, "crates/pb_blocks", &mut files);
 
     files
 }
 
-/// Copia um crate embutido para dentro do projeto, pulando o que so' interessa
-/// ao desenvolvimento do builder.
+/// Copies an embedded crate into the project.
 fn vendor(dir: &Dir<'_>, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
     for file in dir.files() {
-        push_file(file, prefix, out);
+        let path = file.path().to_string_lossy().replace('\\', "/");
+        out.push((format!("{prefix}/{path}"), file.contents().to_vec()));
     }
     for sub in dir.dirs() {
-        vendor_recursive(sub, prefix, out);
+        vendor(sub, prefix, out);
     }
 }
 
-fn vendor_recursive(dir: &Dir<'_>, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
-    for file in dir.files() {
-        push_file(file, prefix, out);
-    }
-    for sub in dir.dirs() {
-        vendor_recursive(sub, prefix, out);
-    }
-}
-
-fn push_file(file: &include_dir::File<'_>, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
-    let path = file.path().to_string_lossy().replace('\\', "/");
-    // `tests.rs` do pb_model so' exercita o modelo; nao ha' motivo para viajar.
-    if path.ends_with("/tests.rs") || path == "src/tests.rs" {
-        return;
-    }
-    out.push((format!("{prefix}/{path}"), file.contents().to_vec()));
-}
-
-/// Monta o zip do projeto.
+/// Builds the zip of the project.
 pub fn export_zip(doc: &Document, options: ExportOptions) -> Result<Vec<u8>, ExportError> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -131,20 +115,28 @@ pub fn export_zip(doc: &Document, options: ExportOptions) -> Result<Vec<u8>, Exp
     Ok(writer.finish()?.into_inner())
 }
 
-/// Nome de pasta e de projeto a partir do titulo da pagina.
+/// Folder and project name from the page title.
+///
+/// Capped because file systems limit a path component to 255 bytes, and a page
+/// title has no limit.
 pub fn slug(name: &str) -> String {
+    const MAX_LEN: usize = 60;
+
     let mut out = String::new();
     let mut last_dash = true;
-    for ch in name.chars() {
+    for ch in name.chars().flat_map(char::to_lowercase) {
+        if out.len() == MAX_LEN {
+            break;
+        }
         let mapped = match ch {
             'a'..='z' | '0'..='9' => ch,
-            'A'..='Z' => ch.to_ascii_lowercase(),
-            'á' | 'à' | 'â' | 'ã' => 'a',
-            'é' | 'ê' => 'e',
-            'í' => 'i',
-            'ó' | 'ô' | 'õ' => 'o',
-            'ú' => 'u',
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
             'ç' => 'c',
+            'ñ' => 'n',
             _ => '-',
         };
         if mapped == '-' {
@@ -175,6 +167,7 @@ const SRC_MAIN: &str = include_str!("templates/main.rs.txt");
 const DOCKERFILE: &str = include_str!("templates/Dockerfile.txt");
 const DOCKERIGNORE: &str = include_str!("templates/dockerignore.txt");
 const COMPOSE: &str = include_str!("templates/docker-compose.yml.txt");
+const THIRD_PARTY: &str = include_str!("templates/THIRD-PARTY.md.txt");
 const FAVICON: &str = include_str!("templates/favicon.svg.txt");
 
 fn main_css(doc: &Document) -> String {
@@ -192,6 +185,9 @@ fn app_rs(doc: &Document) -> String {
     };
     include_str!("templates/app.rs.txt")
         .replace("/*__FONTS__*/", &fonts)
+        // The dark tokens live under `.dark`, so without the class the page
+        // would come out light no matter what the editor showed.
+        .replace("/*__DARK__*/", if doc.theme.dark { " class=\"dark\"" } else { "" })
         .replace("__TITLE__", &format!("{:?}", doc.name))
 }
 
@@ -206,7 +202,7 @@ fn readme(doc: &Document, options: ExportOptions) -> String {
         ""
     };
     let font_note = match doc.theme.font {
-        FontChoice::Inter => "\nA fonte Inter e' carregada do Google Fonts em `src/app.rs`.\n",
+        FontChoice::Inter => "\nThe Inter font is loaded from Google Fonts in `src/app.rs`.\n",
         _ => "",
     };
     include_str!("templates/README.md.txt")
