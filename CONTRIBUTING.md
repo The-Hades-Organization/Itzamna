@@ -29,7 +29,7 @@ cargo test --locked -p pb_export -- --ignored     # type-checks an exported proj
 cargo deny check                                  # needs cargo-deny
 ```
 
-CI does not run the browser tests. Run [tests/e2e](tests/e2e/README.md) when you change hydration, drag and drop, inline editing, autosave or languages.
+CI does not run the browser tests. Run [tests/e2e](tests/e2e/README.md) when you change hydration, drag and drop, inline editing, autosave, accounts or languages.
 
 ## Changing blocks
 
@@ -66,7 +66,7 @@ Issues e pull requests são bem-vindos em português ou inglês.
 - **Bug:** abra uma issue com os passos que reproduzem o problema, o que aconteceu, o que era esperado e o seu navegador. Se for na exportação, inclua o `src/page.rs` gerado ou o erro do compilador.
 - **Bloco novo ou mudança de comportamento:** abra uma issue antes, para combinarmos o desenho antes do código.
 - **Segurança:** pelo [SECURITY.md](SECURITY.md#política-de-segurança), nunca por issue pública.
-- **Desenvolvimento:** os comandos que o CI roda estão na seção em inglês acima, e o [docs/architecture.md](docs/architecture.md) explica como os crates se encaixam. O CI não roda os testes de navegador: rode os de [tests/e2e](tests/e2e/README.md) quando mexer em hidratação, arrastar e soltar, edição na página, salvamento automático ou idiomas.
+- **Desenvolvimento:** os comandos que o CI roda estão na seção em inglês acima, e o [docs/architecture.md](docs/architecture.md) explica como os crates se encaixam. O CI não roda os testes de navegador: rode os de [tests/e2e](tests/e2e/README.md) quando mexer em hidratação, arrastar e soltar, edição na página, salvamento automático, contas ou idiomas.
 - **Blocos:** o `pb_blocks` e o `pb_model` vão copiados para os projetos exportados. Dependência nova num deles entra também em `crates/pb_export/src/templates/Cargo.toml.txt`. Use container queries (`@3xl:`), não breakpoints de viewport (`lg:`), e escreva as classes do Tailwind por extenso.
 - **Textos da interface:** ficam em `crates/pb_i18n`, um arquivo por idioma. A seção em inglês acima explica como acrescentar um texto ou um idioma.
 - **Pull request:** uma mudança por PR, com testes. Atualize `docs/` e os dois READMEs quando mexer no que eles descrevem e acrescente uma linha ao `CHANGELOG.md` em `Unreleased`. Código, comentários e documentação são em inglês.

@@ -17,13 +17,15 @@ It is for Rust developers who want to assemble a page visually and still own ord
 [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
-> **Itzamna has no authentication.** Anyone who can reach the server can read, change, delete and export every page. Run it on your own machine, or put access control in front of it (a VPN, an SSH tunnel, or a reverse proxy that requires login). Setting `PORT` makes the server listen on every network interface instead of `127.0.0.1`; add `HOST=127.0.0.1` to keep it local.
+> **By default Itzamna has no authentication** (`AUTH_MODE=shared`). Anyone who can reach the server can read, change, delete and export every page, so use that mode only on your own machine or a network you trust. Setting `PORT` makes the server listen on every network interface instead of `127.0.0.1`; add `HOST=127.0.0.1` to keep it local.
+>
+> To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
 > Itzamna is pre-1.0 and has no published release: you run it from source, and the format of saved pages can still change.
 >
-> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, autosave to SQLite, several pages, desktop, tablet and phone previews, and project export.
-> - **Still open:** user accounts, deleting a page from the editor, and image upload (images are referenced by URL). The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
+> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
+> - **Still open:** image upload (images are referenced by URL), and ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
 
 ## Quick start
 
@@ -54,6 +56,16 @@ The export button downloads a zip with a cargo-leptos project. `src/page.rs` hol
 
 The canvas and the exported page render the same `pb_blocks` crate, so the block markup exists only once. [Architecture](docs/architecture.md) explains this and the other design decisions.
 
+## Accounts
+
+With `AUTH_MODE=accounts`, a page belongs to the account that created it and nobody else can open it. An account is a GitHub user: the same person finds the same pages in any browser. Itzamna asks GitHub for no permission and keeps only the user's numeric id and login.
+
+Without signing in you can try the editor and export the result. That draft stays in your browser, and moves to your account when you sign in. Pages are never deleted by themselves, only by their owner.
+
+If you lose access to your GitHub user, you lose access to your pages here. Export the ones that matter.
+
+[Deploy](docs/deploy.md#accounts-with-github) shows how to turn it on.
+
 ## Languages
 
 The editor is available in English and Brazilian Portuguese. It uses the language you picked in the toolbar, then the one your browser asks for, then English.
@@ -70,7 +82,8 @@ New pages and new blocks start in the language of the interface. Changing it doe
 | `crates/pb_i18n` | The strings of the editor in each language. |
 | `src/editor` | Palette, canvas, drag and drop, inspector, toolbar. |
 | `src/state` | Editor state and undo history. |
-| `src/api` | Server functions and SQLite persistence. |
+| `src/api` | Server functions: what the browser can ask of the server. |
+| `src/server` | Routes, access control, sign-in, SQLite persistence and backups. |
 | `tests/e2e` | Browser tests (Puppeteer). |
 
 ## Tests
@@ -81,11 +94,11 @@ cargo test -p itzamna --no-default-features --features ssr   # server and editor
 cargo test -p pb_export -- --ignored     # type-checks an exported project; takes minutes
 ```
 
-Hydration, drag and drop, inline editing, autosave and language switching need a real browser: see [tests/e2e](tests/e2e/README.md).
+Hydration, drag and drop, inline editing, autosave, accounts and language switching need a real browser: see [tests/e2e](tests/e2e/README.md).
 
 ## Deploy
 
-The repository has a script that builds a single self-contained binary, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the authentication warning at the top of this page first.
+The repository has a script that builds a single self-contained binary, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
 
 ## Contributing
 

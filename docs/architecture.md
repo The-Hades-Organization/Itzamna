@@ -12,22 +12,35 @@ Itzamna is one Leptos application, rendered on the server and hydrated in the br
 | `crates/pb_i18n` | The strings of the editor in each language, and the choice of language for a request. |
 | `src/editor` | Palette, canvas, drag and drop, inspector and toolbar. |
 | `src/state` | `EditorState` and the undo history. |
-| `src/api` | Server functions and the SQLite pool. |
+| `src/api` | Server functions and the errors they return. |
+| `src/server` | Routes, access control, sign-in, the SQLite database and its backups. |
 
 The `itzamna` package builds twice: the server binary with the `ssr` feature, and the wasm library with `hydrate`.
 
 ## Path of an edit
 
-1. The editor route loads the most recently updated page during server rendering, so the first paint already shows it. An empty database gets a starter page in the language of the interface.
+1. The editor route loads the most recently updated page during server rendering, so the first paint already shows it. Without one, it shows a starter page in the language of the interface. In the shared mode that page is stored right away; with accounts it is stored at the first edit, so that crawlers and people who only look write nothing.
 2. Every change to the document goes through `EditorState::edit`, which records the previous document for undo and then applies the change. A direct write to the document would leave a gap in the history.
 3. The same call queues the page, under its id, to be saved once changes pause. Switching pages saves what is waiting first, and a failed save keeps the page open. Saves run one at a time, so an older version cannot overwrite a newer one. The toolbar shows whether the page is saved, pending, saving or failed.
 4. The server stores the whole document as JSON in one row of the `documents` table. The last write wins: two tabs editing the same page overwrite each other.
 
-There is no authentication or authorization at any step. See [SECURITY.md](../SECURITY.md).
+## Accounts
+
+`AUTH_MODE` chooses between two modes. In `shared`, the default, everybody works on the same pages and there is no login. In `accounts`, each page has an owner. The rest of this section is about the second.
+
+**Every page is reached through its owner.** The database pool is private to `src/server/store`. The only way out is `Pages`, which holds the owner and puts it in each query, and `Pages` for an account can only be made from a `User`, which only a valid session yields. A new server function therefore has no way to forget the check. The page of somebody else gives the same answer as one that does not exist.
+
+**The owner is the account, not the session.** `users` holds an id and nothing else. `identities` says which external users lead to it, by provider and by an id the provider never reassigns; a GitHub login can change hands. One account can have several identities, which leaves room for other ways to sign in. `sessions` holds the hash of a random token whose value only exists in a cookie, and can be thrown away at any time without touching a page.
+
+**Drafts live in the browser.** Without an account the page is kept in `localStorage`, one entry per page, so that two tabs do not erase each other. The same place keeps edits the server refused, for example because the session ended, labeled with the account they belong to. After signing in the browser sends them to `recover_document`, which never overwrites: edits go back to their page only if it did not change since, and become a page of their own otherwise. Two tabs that each made a draft leave two pages, because neither edit can be told to be the wrong one.
+
+**The browser never chooses an id.** The id of a draft is mixed with the account into the id of the stored page. Sending the same draft twice finds the same page, and proposing the id of somebody else's page neither reaches nor reveals it.
+
+**The sign-in** is the OAuth web flow of GitHub with PKCE and no scope. The state is random, works once, expires in ten minutes and has to match a cookie. `src/server/github.rs` is the only file that knows about GitHub; it returns an `Identity`. Tests replace GitHub through the `fake-github` feature, which does not compile in release.
 
 ## Export
 
-`GET /export/{id}.zip` reads the saved document and returns a cargo-leptos project. It is an ordinary Axum route, not a server function, so the browser downloads the file directly.
+`POST /export` receives a document and returns a cargo-leptos project. The button of the editor uses it with what is on screen, so exporting works without an account and even when the page cannot be saved. `GET /export/{id}.zip` does the same with a stored page. Both are ordinary Axum routes, not server functions, so the zip travels as it is.
 
 The generator writes no block markup. It writes the page composition and the props of each block as Rust literals, and copies the `pb_model` and `pb_blocks` sources, which are embedded in the server binary. There is no second implementation of the blocks that could drift from the canvas.
 

@@ -2,7 +2,9 @@
 
 **English** · [Português (Brasil)](#política-de-segurança)
 
-**Itzamna has no authentication, by design.** It is built for one person on a trusted machine or network. Anyone who can reach the server can read, change, delete and export every page, so do not expose it to the internet without access control in front of it.
+**By default Itzamna has no authentication.** The `shared` mode is built for one person on a trusted machine or network. Anyone who can reach the server can read, change, delete and export every page, so do not expose it to the internet.
+
+**With `AUTH_MODE=accounts`** people sign in with GitHub, and each account reaches only its own pages. That is the mode for a public address, behind HTTPS. Whoever runs the server can read every page.
 
 ## Reporting a vulnerability
 
@@ -16,6 +18,7 @@ Itzamna is pre-1.0 and has no published release. Only the latest commit on `main
 
 ## What is in scope
 
+- **Accounts:** reading, changing, deleting or exporting the page of another account, learning that it exists, signing somebody into an account that is not theirs, or using a session that ended.
 - **Export:** page content that escapes its string literal and becomes code in the generated project, or a file written outside the project folder when the zip is extracted.
 - **Pages:** page content that runs script in the editor or in the exported page.
 - **Local use:** a website you visit that reads or changes the pages of an editor running on your machine.
@@ -23,7 +26,8 @@ Itzamna is pre-1.0 and has no published release. Only the latest commit on `main
 
 ## What is not in scope
 
-- The lack of authentication itself, and what someone with access to the server can do through the editor.
+- In the `shared` mode, the lack of authentication itself and what someone with access to the server can do through the editor.
+- Using up the limits of a server from many addresses.
 - Changes you make to the exported project, and how you host it.
 - Vulnerabilities in a dependency with no way to reach them through Itzamna: report these upstream.
 
@@ -31,7 +35,9 @@ Itzamna is pre-1.0 and has no published release. Only the latest commit on `main
 
 # Política de segurança
 
-**O Itzamna não tem autenticação, por decisão de projeto.** Ele é feito para uma pessoa, numa máquina ou rede confiável. Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas, então não o exponha à internet sem um controle de acesso na frente.
+**Por padrão, o Itzamna não tem autenticação.** O modo `shared` é feito para uma pessoa, numa máquina ou rede confiável. Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas, então não o exponha à internet.
+
+**Com `AUTH_MODE=accounts`**, as pessoas entram com o GitHub e cada conta só alcança as próprias páginas. É o modo para um endereço público, atrás de HTTPS. Quem administra o servidor consegue ler todas as páginas.
 
 ## Como reportar uma vulnerabilidade
 
@@ -45,6 +51,7 @@ O Itzamna está antes da 1.0 e não tem release publicada. Só o último commit 
 
 ## O que está no escopo
 
+- **Contas:** ler, alterar, apagar ou exportar a página de outra conta, descobrir que ela existe, fazer alguém entrar numa conta que não é a dele ou usar uma sessão encerrada.
 - **Exportação:** conteúdo da página que escapa do literal de texto e vira código no projeto gerado, ou arquivo gravado fora da pasta do projeto ao extrair o zip.
 - **Páginas:** conteúdo da página que executa script no editor ou na página exportada.
 - **Uso local:** site visitado por você que lê ou altera as páginas de um editor rodando na sua máquina.
@@ -52,6 +59,7 @@ O Itzamna está antes da 1.0 e não tem release publicada. Só o último commit 
 
 ## O que fica fora do escopo
 
-- A falta de autenticação em si, e o que alguém com acesso ao servidor consegue fazer pelo editor.
+- No modo `shared`, a falta de autenticação em si e o que alguém com acesso ao servidor consegue fazer pelo editor.
+- Esgotar os limites de um servidor a partir de muitos endereços.
 - As mudanças que você faz no projeto exportado e a forma como o hospeda.
 - Vulnerabilidades numa dependência sem caminho de alcance pelo Itzamna: reporte ao projeto de origem.

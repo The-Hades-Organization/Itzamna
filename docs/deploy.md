@@ -4,8 +4,8 @@ Itzamna runs as one process with one SQLite file. The main path is a self-contai
 [Hephaestus](https://github.com/The-Hades-Organization/Hephaestus) on a Linux server. The Docker image, with a
 Render blueprint, is the alternative.
 
-**The editor has no login.** Anyone who reaches it can edit, export and delete every page. Keep it on loopback,
-or put access control in front of it, before you give it a public address.
+**By default the editor has no login.** Anyone who reaches it can edit, export and delete every page. Before you
+give it a public address, turn on [accounts](#accounts-with-github).
 
 ## Environment variables
 
@@ -17,6 +17,28 @@ or put access control in front of it, before you give it a public address.
 | `LEPTOS_ENV` | `DEV` | Set `PROD` outside development. |
 | `LEPTOS_SITE_ROOT` | `target/site` | Directory with the static files. Not used by the self-contained binary. |
 | `LEPTOS_OUTPUT_NAME` | `itzamna`, set at build time | Name of the wasm and CSS files under `/pkg`. |
+
+| `AUTH_MODE` | `shared` | `shared`: no login, everybody works on the same pages. `accounts`: each person signs in with GitHub and sees only their own. |
+| `BACKUP_DIR` | none | Directory for [automatic backups](#backups). Without it there are none. |
+| `BACKUP_EVERY_HOURS` | `24` | Time between backups. |
+| `BACKUP_KEEP` | `7` | Backups kept. The oldest ones are deleted. |
+
+These only matter with `AUTH_MODE=accounts`. The first three are required then:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PUBLIC_URL` | none | Address people type, such as `https://pages.example.org`. Must be `https`, except on `localhost`. |
+| `GITHUB_CLIENT_ID` | none | From the OAuth app. |
+| `GITHUB_CLIENT_SECRET` | none | From the OAuth app. Never logged. |
+| `MAX_PAGES_PER_ACCOUNT` | `100` | Pages one account can have. |
+| `MAX_PAGE_KB` | `512` | Size of one page. |
+| `MAX_DB_MB` | `256` | Space used in the database, all accounts together. When it is reached, no page can be created or grow. |
+| `REQUESTS_PER_MINUTE` | `120` | API calls from one address. An open editor makes up to 50 while somebody types without stopping. |
+| `EXPORTS_PER_MINUTE` | `10` | Exports from one address. |
+| `NEW_PAGES_PER_HOUR` | `30` | Pages created from one address. |
+
+A value that cannot be understood stops the server with an error, so a typo does not turn a protection off. Reaching
+a limit refuses the new write and never deletes or cuts what is stored.
 
 The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTOS_SITE_ROOT`; see the
 [Dockerfile](../Dockerfile).
@@ -70,11 +92,15 @@ Then set the variables:
 
 ```sh
 sudo hephaestus env set itzamna --stdin <<'EOF'
+AUTH_MODE=shared
 HOST=127.0.0.1
 LEPTOS_ENV=PROD
 DATABASE_URL=sqlite:///srv/apps/itzamna/data/page-builder.db
 EOF
 ```
+
+To let other people in, add the variables of [accounts](#accounts-with-github) and
+`BACKUP_DIR=/srv/apps/itzamna/data/backups`.
 
 The app logs `listening on http://127.0.0.1:9030` when it is ready. An invalid `HOST` or `PORT` stops it with an
 error instead of falling back to every interface.
@@ -122,34 +148,115 @@ sudo hephaestus rollback itzamna
 sudo hephaestus rollback itzamna --release <version>
 ```
 
-Rollback changes the binary, not the database.
+Rollback changes the binary, not the database. Do not roll back a public server to a version from before
+`AUTH_MODE` existed: that version opens the same database, ignores who owns each page, and shows all of them to
+everybody.
 
-### Back up the pages
-
-Hephaestus backs up only its managed Postgres databases, not this file. Take a consistent copy with SQLite's own
-backup, as the user of the app, then move it out of the data directory:
-
-```sh
-sudo -u hph-itzamna python3 - <<'EOF'
-import sqlite3
-source = sqlite3.connect("/srv/apps/itzamna/data/page-builder.db")
-target = sqlite3.connect("/srv/apps/itzamna/data/backup.db")
-source.backup(target)
-EOF
-sudo mv /srv/apps/itzamna/data/backup.db /root/itzamna-backup.db
-```
-
-The database runs in WAL mode, so the last saves can still be in `page-builder.db-wal`. Do not copy the file with
-`cp` while the app runs, and do not open it as root: SQLite can leave auxiliary files
-that the app cannot write to. Keep a copy off the server too.
-
-`hephaestus apps remove itzamna` deletes the data directory together with the app.
+`hephaestus apps remove itzamna` deletes the data directory together with the app, backups included.
 
 ### Put it on a domain
 
-Do not run `hephaestus domain set` while the editor has no login. Hephaestus 0.1.0 has no option to protect a
-domain, and it writes the Caddy route itself: authentication added by hand to that route is lost the next time
-Hephaestus rewrites it.
+Turn on accounts first. Hephaestus 0.1.0 has no option to protect a domain, and it writes the Caddy route itself:
+authentication added by hand to that route is lost the next time Hephaestus rewrites it.
+
+Check that the app is in the right mode before `hephaestus domain set`. The log must say
+`pages belong to accounts, with GitHub sign-in`:
+
+```sh
+sudo hephaestus logs itzamna -n 20
+```
+
+## Accounts with GitHub
+
+### Create the OAuth app
+
+1. On GitHub, open **Settings > Developer settings > OAuth Apps > New OAuth App**. For an app that belongs to an
+   organization, start from the settings of the organization.
+2. **Homepage URL:** `https://pages.example.org`.
+3. **Authorization callback URL:** `https://pages.example.org/auth/github/callback`. The path is always this one.
+4. Leave device flow off and create the app. Copy the client ID, then generate a client secret and copy it too.
+
+Use an app of its own for each server. For development, create one with `http://localhost:3000` as the address and set
+`PUBLIC_URL=http://localhost:3000`.
+
+### Configure the server
+
+```sh
+AUTH_MODE=accounts
+PUBLIC_URL=https://pages.example.org
+GITHUB_CLIENT_ID=<client id>
+GITHUB_CLIENT_SECRET=<client secret>
+BACKUP_DIR=/var/lib/itzamna/backups
+```
+
+Itzamna requests no scope, so GitHub only confirms who the person is. The server reads the numeric id and the login
+from the public profile, and drops the access token. The server has to reach `github.com` and `api.github.com`, but only
+at sign-in: people already signed in keep working while GitHub is down.
+
+A session lasts 60 days from its last use. People can end theirs, or all of them, in the editor.
+
+### Behind a proxy
+
+Run the server on loopback, with the proxy on the same machine doing HTTPS. This is enough for Caddy:
+
+```caddyfile
+pages.example.org {
+	reverse_proxy 127.0.0.1:9030
+}
+```
+
+The limits by address use the last entry of `X-Forwarded-For`, and only when the connection comes from loopback. That
+is the entry the proxy adds; the ones before it can be forged. With a proxy on another machine, or a CDN in front of
+Caddy, everybody behind it counts as one address.
+
+### Pages from before accounts
+
+Pages created in the `shared` mode have no owner. They stay in the database but do not show up with accounts on. To give
+them to somebody, have that person sign in once, stop the app, and run as its user:
+
+```sql
+UPDATE documents
+SET owner_id = (SELECT user_id FROM identities WHERE provider = 'github' AND login = '<login>')
+WHERE owner_id IS NULL;
+```
+
+### What to know before you open it
+
+- Whoever loses their GitHub user loses the way to their pages. You can move an account by hand, by changing `subject`
+  and `login` in `identities` to those of another GitHub user, once you are sure of who is asking.
+- You can read every page in the database. Say so to the people who use it if that matters to them.
+- One person with many addresses can still use up `MAX_DB_MB`. Watch the size of the file.
+
+## Backups
+
+Set `BACKUP_DIR` and the server copies the database there when it starts, unless it has a recent copy, and then every
+`BACKUP_EVERY_HOURS`. The copies are consistent even while people save. Files are named after the date in UTC, such as
+`itzamna-20260131T031500.000Z.db`, and only the user of the server can read them.
+
+- A failure shows up in the log as `BACKUP FAILED`, and the server goes on. Check the date of the newest file from time to
+  time.
+- Leave room for `BACKUP_KEEP` + 1 copies of the database, which with accounts is at most `MAX_DB_MB` each.
+- A copy on the same disk does not survive losing the disk. Send them elsewhere too, for example with `rsync` or
+  `restic` from another machine.
+- Without `BACKUP_DIR`, do not copy the file with `cp` while the server runs. The last saves can still be in
+  `page-builder.db-wal`.
+
+### Restore
+
+Stop the server, put the copy in the place of the database, and delete the two auxiliary files, which belong to the old
+one. With Hephaestus:
+
+```sh
+sudo hephaestus stop itzamna
+cd /srv/apps/itzamna/data
+sudo -u hph-itzamna mv page-builder.db page-builder.db.broken
+sudo -u hph-itzamna rm -f page-builder.db-wal page-builder.db-shm
+sudo -u hph-itzamna cp backups/itzamna-<date>.db page-builder.db
+sudo hephaestus start itzamna
+```
+
+Accounts and pages come back as they were on that date. Sessions do not: everybody signs in again and finds their pages.
+That keeps a session somebody ended after the backup from working again.
 
 ## Docker
 
@@ -186,7 +293,8 @@ The [`render.yaml`](../render.yaml) blueprint builds the same image:
 1. In the Render dashboard, choose **New > Blueprint** and select the repository.
 2. Confirm. The blueprint already sets `DATABASE_URL`, and Render sets `PORT`.
 
-The result is a public address with no login, so use it only for a demo.
+The result is a public address with no login, so use it only for a demo, or add the variables of
+[accounts](#accounts-with-github).
 
 The disk of the `free` plan is temporary: pages are lost on each deploy, restart or hibernation. To keep them, use
 a paid plan and mount a disk at `/var/data`:

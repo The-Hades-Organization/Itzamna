@@ -1,7 +1,9 @@
 # Desired state of the app for Hephaestus. See docs/deploy.md.
 #
-# There is no [domains] section on purpose: the editor has no login, so anyone
-# who reaches it can change or delete every page.
+# There is no [domains] section on purpose: unless AUTH_MODE is `accounts`, anyone
+# who reaches the editor can change or delete every page. Accounts also need
+# PUBLIC_URL, GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET; the app refuses to start
+# without them.
 version = 1
 
 [app]
@@ -18,4 +20,4 @@ strategy = "restart"
 health_url = "http://127.0.0.1:9030/pkg/itzamna.css"
 
 [env]
-expect = ["DATABASE_URL", "HOST", "LEPTOS_ENV"]
+expect = ["AUTH_MODE", "DATABASE_URL", "HOST", "LEPTOS_ENV"]

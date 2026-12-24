@@ -17,13 +17,15 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 [Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
-> **O Itzamna não tem autenticação.** Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas. Rode na sua máquina ou ponha um controle de acesso na frente (VPN, túnel SSH ou proxy reverso com login). Com a variável `PORT` definida, o servidor passa a escutar em todas as interfaces de rede, e não só em `127.0.0.1`; acrescente `HOST=127.0.0.1` para mantê-lo local.
+> **Por padrão, o Itzamna não tem autenticação** (`AUTH_MODE=shared`). Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas, então use esse modo só na sua máquina ou numa rede de confiança. Com a variável `PORT` definida, o servidor passa a escutar em todas as interfaces de rede, e não só em `127.0.0.1`; acrescente `HOST=127.0.0.1` para mantê-lo local.
+>
+> Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
 > O Itzamna está antes da 1.0 e ainda não tem release publicada: ele roda a partir do código-fonte, e o formato das páginas salvas ainda pode mudar.
 >
-> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, prévia de desktop, tablet e celular e a exportação do projeto.
-> - **Em aberto:** contas de usuário, apagar uma página pelo editor e envio de imagens (elas entram por URL). Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
+> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
+> - **Em aberto:** envio de imagens (elas entram por URL) e outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
 
 ## Como rodar
 
@@ -54,6 +56,16 @@ O botão de exportar baixa um zip com um projeto cargo-leptos. O `src/page.rs` t
 
 O canvas e a página exportada usam o mesmo crate `pb_blocks`, então o markup de cada bloco existe uma vez só. A página de [arquitetura](docs/architecture.md) explica essa e as outras decisões de projeto.
 
+## Contas
+
+Com `AUTH_MODE=accounts`, a página pertence à conta que a criou e ninguém mais consegue abri-la. A conta é um usuário do GitHub: a mesma pessoa encontra as mesmas páginas em qualquer navegador. O Itzamna não pede nenhuma permissão ao GitHub e guarda só o id numérico e o login do usuário.
+
+Sem entrar, dá para experimentar o editor e exportar o resultado. Esse rascunho fica no navegador e vai para a conta quando você entra. Nenhuma página é apagada sozinha: só o dono apaga.
+
+Quem perde o acesso ao usuário do GitHub perde o acesso às páginas daqui. Exporte as que importam.
+
+O [guia de deploy](docs/deploy.md#accounts-with-github), em inglês, mostra como ligar.
+
 ## Idiomas
 
 O editor está disponível em inglês e em português do Brasil. Vale o idioma escolhido na barra superior, depois o que o navegador pede e, por fim, o inglês.
@@ -72,7 +84,8 @@ A documentação em `docs/` é em inglês.
 | `crates/pb_i18n` | Os textos do editor em cada idioma. |
 | `src/editor` | Paleta, canvas, arrastar e soltar, inspetor, barra superior. |
 | `src/state` | Estado do editor e histórico de desfazer. |
-| `src/api` | Server functions e persistência em SQLite. |
+| `src/api` | Server functions: o que o navegador pode pedir ao servidor. |
+| `src/server` | Rotas, controle de acesso, login, persistência em SQLite e backups. |
 | `tests/e2e` | Testes de navegador (Puppeteer). |
 
 ## Testes
@@ -83,11 +96,11 @@ cargo test -p itzamna --no-default-features --features ssr   # servidor e estado
 cargo test -p pb_export -- --ignored     # checa os tipos de um projeto exportado; leva minutos
 ```
 
-Hidratação, arrastar e soltar, edição na página, salvamento automático e troca de idioma precisam de um navegador de verdade: veja [tests/e2e](tests/e2e/README.md).
+Hidratação, arrastar e soltar, edição na página, salvamento automático, contas e troca de idioma precisam de um navegador de verdade: veja [tests/e2e](tests/e2e/README.md).
 
 ## Deploy
 
-O repositório traz um script que gera um binário único e autocontido, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso sobre autenticação no começo desta página.
+O repositório traz um script que gera um binário único e autocontido, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
 
 ## Como contribuir
 
