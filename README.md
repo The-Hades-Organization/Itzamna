@@ -22,14 +22,30 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
-> Itzamna is pre-1.0 and has no published release: you run it from source, and the format of saved pages can still change.
+> Itzamna is pre-1.0: the format of saved pages can still change between versions. Keep a copy of the database before you update.
 >
 > - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
 > - **Still open:** image upload (images are referenced by URL), and ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
 
 ## Quick start
 
-You need [rustup](https://rustup.rs) and Node.js 20 or newer (for Tailwind CSS). `rust-toolchain.toml` pins the nightly toolchain and the wasm target.
+### With the release binary
+
+The [latest release](https://github.com/The-Hades-Organization/Itzamna/releases/latest) has one Linux x86_64 file with everything inside. It needs glibc 2.34 or newer, as in Debian 12 and Ubuntu 22.04.
+
+```sh
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.1.0
+curl -fL --remote-name-all "$base/itzamna-0.1.0-x86_64" "$base/SHA256SUMS"
+sha256sum --check SHA256SUMS
+chmod +x itzamna-0.1.0-x86_64
+./itzamna-0.1.0-x86_64       # http://127.0.0.1:3000
+```
+
+This starts the default mode, which has no login and listens only on your machine. To use another port and stay local, set both variables: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.1.0-x86_64`. Read the warning above before you open it to other people.
+
+### From source
+
+On other systems, or to change the code, you need [rustup](https://rustup.rs) and Node.js 20 or newer (for Tailwind CSS). `rust-toolchain.toml` pins the nightly toolchain and the wasm target.
 
 ```sh
 rustup toolchain install     # installs what rust-toolchain.toml pins
@@ -38,7 +54,9 @@ npm install
 cargo leptos watch           # http://127.0.0.1:3000
 ```
 
-The database, `data/page-builder.db`, is created on the first run. Set `DATABASE_URL` to keep it somewhere else, for example `sqlite:///var/data/page-builder.db`.
+### Where the pages are
+
+The database, `data/page-builder.db`, is created on the first run in the directory you start Itzamna from. Set `DATABASE_URL` to keep it somewhere else, for example `sqlite:///var/data/page-builder.db`.
 
 ## Blocks
 
@@ -98,7 +116,7 @@ Hydration, drag and drop, inline editing, autosave, accounts and language switch
 
 ## Deploy
 
-The repository has a script that builds a single self-contained binary, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
+You can host the release binary. The repository also has the script that builds it, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
 
 ## Contributing
 
