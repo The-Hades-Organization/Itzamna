@@ -1,0 +1,16 @@
+name: Feature request
+description: Propose a new block, an editor feature or a change in the exported project.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What you are trying to build, and why the editor does not cover it today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: The block, feature or behavior you have in mind, if any.
