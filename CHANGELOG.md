@@ -19,3 +19,4 @@ No version has been released yet.
 - **Deploy.** A script that builds a self-contained Linux binary, a Hephaestus app description, a Dockerfile and a Render blueprint. `HOST` chooses the interface to listen on.
 - **Security.** Requests from other sites cannot write, pages cannot be framed, and answers with somebody's pages are not cached.
 - **Repository.** English documentation with a Brazilian Portuguese README, contribution and security guides, MIT license, issue and pull request templates, CI and Dependabot.
+- Link to the website in both READMEs.
