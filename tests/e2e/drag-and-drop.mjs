@@ -1,21 +1,18 @@
-import puppeteer from 'puppeteer-core';
-const results = [];
-const check = (n, p, d='') => { results.push(p); console.log(`${p?'PASS':'FAIL'}  ${n}${d?'  — '+d:''}`); };
+import { URL, check, finish, firefox, launch, settle } from './browser.mjs';
 
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome-stable', headless:true,
-  args:['--no-sandbox','--disable-gpu','--window-size=1600,1200'] });
+const browser = await launch();
 const page = await browser.newPage();
-await page.setViewport({ width:1600, height:1200 });
+// Tall enough in Firefox for both ends of a drag: the mouse cannot leave the window.
+await page.setViewport({ width:1600, height: firefox ? 4000 : 1200 });
 const notFound = [];
 page.on('response', r => { if (r.status() === 404) notFound.push(r.url()); });
-await page.goto('http://127.0.0.1:3000/', { waitUntil:'networkidle0' });
-await page.setDragInterception(true);
+await page.goto(URL, { waitUntil:'networkidle0' });
+if (!firefox) await page.setDragInterception(true);
 
-const settle = (ms=350) => new Promise(r => setTimeout(r, ms));
 const kinds = () => page.$$eval('.pb-canvas > [data-pb-block]',
-  els => els.map(e => e.querySelector('[draggable="true"]')?.textContent.trim()));
+  els => els.map(e => e.dataset.pbKind));
 const frames = () => page.$$('.pb-canvas > [data-pb-block]');
-/** Indice do slot atualmente marcado como destino, ou null. */
+/** Index of the slot currently marked as the destination, or null. */
 const activeSlot = () => page.evaluate(() => {
   const el = [...document.querySelectorAll('.pb-canvas > [data-pb-slot]')]
     .find(e => e.className.includes('bg-primary'));
@@ -23,12 +20,13 @@ const activeSlot = () => page.evaluate(() => {
 });
 
 /**
- * Arrasta `src` e solta sobre `target`.
- * Devolve o indice que o indicador marcava no instante do drop — o invariante
- * que importa e' que o bloco caia exatamente ali, e nao numa posicao
- * recalculada depois.
+ * Drags `src` and drops it on `target`.
+ * Returns the index the indicator was marking at the moment of the drop — the
+ * invariant that matters is that the block lands exactly there, and not at a
+ * position recomputed afterwards.
  */
 async function dragOnto(src, target) {
+  if (firefox) return dragWithMouse(src, target);
   const data = await src.drag({ x: 0, y: 0 });
   await target.dragEnter(data);
   await target.dragOver(data);
@@ -40,56 +38,79 @@ async function dragOnto(src, target) {
   return promised;
 }
 
-const palette = k => page.evaluateHandle(kk =>
-  [...document.querySelectorAll('aside button')].find(b => b.textContent.includes(kk)), k)
-  .then(h => h.asElement());
+/**
+ * The same in Firefox, which has no drag interception. The mouse starts a real
+ * drag and moves it over the canvas, but headless Firefox never delivers the
+ * drop, on any page. Only that last event is dispatched by hand.
+ */
+async function dragWithMouse(src, target) {
+  const center = async el => {
+    const { x, y, width, height } = await el.boundingBox();
+    return [x + width / 2, y + height / 2];
+  };
+  const [x, y] = await center(src);
+  const [tx, ty] = await center(target);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 10, y + 10, { steps: 3 });
+  await page.mouse.move(tx, ty, { steps: 10 });
+  await settle(150);
+  const promised = await activeSlot();
+  await page.mouse.up();
+  await src.evaluate((from, to, clientX, clientY) => {
+    const event = type => new DragEvent(type, { bubbles: true, cancelable: true, clientX, clientY });
+    to.dispatchEvent(event('drop'));
+    from.dispatchEvent(event('dragend'));
+  }, target, tx, ty);
+  await settle();
+  return promised;
+}
+
+/** Finds a palette item by the kind of block, which is the same in every language. */
+const palette = kind => page.$(`[data-pb-palette="${kind}"]`);
 
 const start = await kinds();
-check('estado inicial tem 8 blocos', start.length === 8, start.join(','));
+check('the starter page has 8 blocks', start.length === 8, start.join(','));
 
-// --- inserir da paleta ---
-let promised = await dragOnto(await palette('Números'), (await frames())[2]);
-check('indicador marca uma posicao durante o arraste', promised !== null, `slot ${promised}`);
+// --- insert from the palette ---
+let promised = await dragOnto(await palette('stats'), (await frames())[2]);
+check('the indicator marks a position during the drag', promised !== null, `slot ${promised}`);
 let now = await kinds();
-check('bloco novo foi inserido', now.length === 9, `${now.length} blocos`);
-check('bloco caiu exatamente onde o indicador prometia',
-      now[promised] === 'Números', `slot ${promised} -> ${now[promised]}`);
-check('indicador some depois do drop', (await activeSlot()) === null);
+check('the new block was inserted', now.length === 9, `${now.length} blocks`);
+check('the block landed exactly where the indicator promised',
+      now[promised] === 'stats', `slot ${promised} -> ${now[promised]}`);
+check('the indicator goes away after the drop', (await activeSlot()) === null);
 
-// --- reordenar ---
-const from = now.indexOf('Números');
-const handle = (await frames())[from].$('[draggable="true"]').then(h => h) ;
+// --- reorder ---
+const from = now.indexOf('stats');
 const h = await (await frames())[from].$('[draggable="true"]');
 promised = await dragOnto(h, (await frames())[6]);
 now = await kinds();
-check('reordenar nao duplica nem perde blocos', now.length === 9, `${now.length} blocos`);
-check('bloco reordenado caiu onde o indicador prometia',
-      now[promised] === 'Números' || now[promised - 1] === 'Números',
+check('reordering neither duplicates nor loses blocks', now.length === 9, `${now.length} blocks`);
+check('the reordered block landed where the indicator promised',
+      now[promised] === 'stats' || now[promised - 1] === 'stats',
       `slot ${promised} -> ${now.slice(Math.max(0,promised-1), promised+1).join(',')}`);
 
-// --- fallback acessivel ---
+// --- accessible fallback ---
 const first = (await kinds())[0];
 await page.evaluate(() => document.querySelector('.pb-canvas > [data-pb-block]').click());
 await settle(200);
 await page.evaluate(() => [...document.querySelector('.pb-canvas > [data-pb-block]')
   .querySelectorAll('button')].find(b => b.textContent.trim() === '↓').click());
 await settle();
-check('botao ↓ move o bloco uma posicao', (await kinds())[1] === first, (await kinds()).slice(0,3).join(','));
+check('the ↓ button moves the block one position', (await kinds())[1] === first, (await kinds()).slice(0,3).join(','));
 
-// --- duplicar e remover ---
+// --- duplicate and remove ---
 const n = (await kinds()).length;
 await page.evaluate(() => [...document.querySelector('.pb-canvas > [data-pb-block]')
   .querySelectorAll('button')].find(b => b.textContent.trim() === '⧉').click());
 await settle();
-check('botao ⧉ duplica', (await kinds()).length === n + 1, `${n} -> ${(await kinds()).length}`);
+check('the ⧉ button duplicates', (await kinds()).length === n + 1, `${n} -> ${(await kinds()).length}`);
 await page.evaluate(() => [...document.querySelector('.pb-canvas > [data-pb-block]')
   .querySelectorAll('button')].find(b => b.textContent.trim() === '✕').click());
 await settle();
-check('botao ✕ remove', (await kinds()).length === n);
+check('the ✕ button removes', (await kinds()).length === n);
 
-check('sem 404', notFound.length === 0, notFound.join(','));
+check('no 404s', notFound.length === 0, notFound.join(','));
 
-await browser.close();
-const fails = results.filter(r => !r).length;
-console.log(`\n${results.length - fails}/${results.length} passaram`);
-process.exit(fails ? 1 : 0);
+await finish(browser);
