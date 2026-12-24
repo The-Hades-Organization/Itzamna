@@ -3,6 +3,9 @@ use pb_model::{BlockId, BlockKind, Document};
 
 use super::autosave::Autosave;
 use super::history::History;
+use crate::api::account::Viewer;
+use crate::api::documents::OpenDocument;
+use crate::api::{ApiError, SignInProblem};
 
 /// Preview width of the canvas.
 ///
@@ -44,28 +47,65 @@ pub enum Panel {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SaveState {
     Saved,
+    /// The open page is a starter nobody edited, so there is nothing to save.
+    Draft,
+    /// Nobody is signed in, and every edit is in the browser.
+    Kept,
     Pending,
     Saving,
-    Failed(String),
+    /// `kept` says whether the edits are at least in the browser.
+    Failed {
+        error: ApiError,
+        kept: bool,
+    },
 }
 
 impl SaveState {
     pub fn is_error(&self) -> bool {
-        matches!(self, Self::Failed(_))
+        matches!(self, Self::Failed { .. })
     }
+
+    /// Whether closing the tab now loses no edit.
+    pub fn is_safe_to_leave(&self) -> bool {
+        matches!(
+            self,
+            Self::Saved | Self::Draft | Self::Kept | Self::Failed { kept: true, .. }
+        )
+    }
+}
+
+/// Something the person asked for that did not work, shown until the next try.
+/// Failed saves are not here: they are part of [`SaveState`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Failure {
+    OpenPage(ApiError),
+    DeletePage(ApiError),
+    Export(ApiError),
+    SignIn(SignInProblem),
+    Account(ApiError),
+    /// Work kept in the browser could not go to the account.
+    Recover(ApiError),
 }
 
 /// The whole editor state, shared through context.
 #[derive(Clone, Copy)]
 pub struct EditorState {
-    /// Database id of the open document.
+    /// Who is editing. Does not change while the page is open: signing in and out
+    /// load it again.
+    pub viewer: StoredValue<Viewer>,
+    /// Database id of the open document, or a provisional one while it is a draft.
     pub doc_id: RwSignal<String>,
     pub save_state: RwSignal<SaveState>,
+    pub failure: RwSignal<Option<Failure>>,
+    /// Counts the changes to the list of pages, for what shows it.
+    pub list_changes: RwSignal<u32>,
     pub doc: RwSignal<Document>,
     pub selected: RwSignal<Option<BlockId>>,
     pub viewport: RwSignal<Viewport>,
     /// Drawer open on a narrow screen. See [`Panel`].
     pub panel: RwSignal<Option<Panel>>,
+    /// Whether the strip with the account is showing.
+    pub account_open: RwSignal<bool>,
     /// Insertion position under the cursor during a drag, `None` otherwise.
     pub drop_index: RwSignal<Option<usize>>,
     /// What is being dragged, `None` outside a drag.
@@ -80,19 +120,38 @@ pub struct EditorState {
 }
 
 impl EditorState {
-    pub fn new(id: String, doc: Document) -> Self {
-        Self {
-            doc_id: RwSignal::new(id),
+    pub fn new(page: OpenDocument, viewer: Viewer) -> Self {
+        let state = Self {
+            viewer: StoredValue::new(viewer),
+            doc_id: RwSignal::new(String::new()),
             save_state: RwSignal::new(SaveState::Saved),
-            doc: RwSignal::new(doc),
+            failure: RwSignal::new(None),
+            list_changes: RwSignal::new(0),
+            doc: RwSignal::new(Document::blank("")),
             selected: RwSignal::new(None),
             viewport: RwSignal::new(Viewport::Desktop),
             panel: RwSignal::new(None),
+            account_open: RwSignal::new(false),
             drop_index: RwSignal::new(None),
             drag: RwSignal::new(None),
             history: RwSignal::new(History::default()),
             autosave: Autosave::new(),
-        }
+        };
+        state.open(page);
+        state
+    }
+
+    /// Whether nothing was edited since the page was opened.
+    pub fn is_untouched(&self) -> bool {
+        self.autosave.is_empty() && !self.history.with_untracked(|h| h.can_undo())
+    }
+
+    /// Id of the account the editor was loaded for.
+    pub fn account_id(&self) -> Option<String> {
+        self.viewer.with_value(|v| match v {
+            Viewer::Account(account) => Some(account.id.clone()),
+            Viewer::Guest | Viewer::Everybody => None,
+        })
     }
 
     /// Opens the drawer, or closes it if it was the open one.
@@ -188,7 +247,16 @@ impl EditorState {
     /// Clears the history too: an undo that crossed pages would restore the
     /// blocks of one document inside another. Edits of the previous page that are
     /// still waiting to be saved are sent right away.
-    pub fn open(&self, id: String, doc: Document) {
+    pub fn open(&self, page: OpenDocument) {
+        let OpenDocument {
+            id,
+            doc,
+            updated_at,
+        } = page;
+        let is_draft = updated_at.is_empty();
+        if !is_draft {
+            self.autosave.set_version(id.clone(), updated_at);
+        }
         self.history.update(|h| h.clear());
         self.selected.set(None);
         self.drop_index.set(None);
@@ -197,6 +265,10 @@ impl EditorState {
         self.doc.set(doc);
         if !self.autosave.is_empty() {
             self.save_now();
+        } else if is_draft {
+            self.save_state.set(SaveState::Draft);
+        } else {
+            self.save_state.set(SaveState::Saved);
         }
     }
 }
@@ -222,11 +294,20 @@ pub fn use_editor() -> EditorState {
 mod tests {
     use super::*;
 
+    fn state(doc: Document) -> EditorState {
+        let page = OpenDocument {
+            id: "id".into(),
+            doc,
+            updated_at: "1".into(),
+        };
+        EditorState::new(page, Viewer::Everybody)
+    }
+
     #[test]
     fn an_edit_that_changes_nothing_is_not_recorded() {
         let owner = Owner::new();
         owner.set();
-        let state = EditorState::new("id".into(), Document::starter());
+        let state = state(Document::starter());
         let first = state.doc.with_untracked(|d| d.blocks[0].id);
 
         state.edit(|doc| doc.move_to(first, 0));
@@ -240,7 +321,7 @@ mod tests {
     fn undoing_an_insertion_clears_the_selection() {
         let owner = Owner::new();
         owner.set();
-        let state = EditorState::new("id".into(), Document::blank("page"));
+        let state = state(Document::blank("page"));
         state.edit(|doc| {
             doc.push(BlockKind::Hero.default_props());
         });

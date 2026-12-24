@@ -30,6 +30,7 @@ tw_merge = { version = "0.1", features = ["variant"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
 web-sys = "0.3"
 
 [dependencies]
@@ -46,19 +47,29 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
 web-sys = { workspace = true, features = [
+  "Blob",
   "DataTransfer",
   "DomRect",
   "DragEvent",
   "Element",
   "EventTarget",
+  "Headers",
+  "HtmlAnchorElement",
   "HtmlCollection",
   "HtmlDocument",
   "HtmlElement",
   "HtmlSelectElement",
+  "History",
   "KeyboardEvent",
+  "Location",
   "MouseEvent",
   "Node",
+  "RequestInit",
+  "Response",
+  "Storage",
+  "Url",
   "Window",
 ] }
 
@@ -67,7 +78,13 @@ axum = { version = "0.8", optional = true }
 leptos_axum = { version = "0.8", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "signal", "sync", "time"], optional = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled"], optional = true }
-uuid = { version = "1", features = ["v4"], optional = true }
+uuid = { version = "1", features = ["v4", "v8"], optional = true }
+getrandom = { version = "0.4", optional = true }
+sha2 = { version = "0.11", default-features = false, optional = true }
+# Talks to GitHub at sign-in. `ring` instead of the default `aws-lc-rs`, which
+# needs a C toolchain with CMake and makes the binary larger.
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
 
 # --- single-file deploys (feature embed-site) ---
 include_dir = { version = "0.7", optional = true }
@@ -78,16 +95,21 @@ console_error_panic_hook = { version = "0.1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
 
 [features]
 default = []
-hydrate = ["leptos/hydrate", "dep:console_error_panic_hook"]
+hydrate = ["leptos/hydrate", "dep:console_error_panic_hook", "dep:wasm-bindgen-futures"]
 ssr = [
   "dep:axum",
   "dep:leptos_axum",
   "dep:tokio",
   "dep:sqlx",
   "dep:uuid",
+  "dep:getrandom",
+  "dep:sha2",
+  "dep:ureq",
+  "dep:rustls",
   "dep:pb_export",
   "leptos/ssr",
   "leptos_meta/ssr",
@@ -96,6 +118,9 @@ ssr = [
 # Embeds `target/site` in the server binary, for hosts that deploy a single file.
 # The site has to be built before the server is compiled.
 embed-site = ["ssr", "dep:include_dir", "dep:mime_guess"]
+# Lets FAKE_GITHUB_URL replace GitHub, for the browser tests. Refuses to compile in
+# release.
+fake-github = ["ssr"]
 
 [profile.dev]
 opt-level = 0

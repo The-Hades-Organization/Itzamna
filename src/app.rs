@@ -2,12 +2,14 @@ use leptos::prelude::*;
 use leptos_meta::{Link, MetaTags, Stylesheet, Title, provide_meta_context};
 use leptos_router::StaticSegment;
 use leptos_router::components::{Route, Router, Routes};
+use leptos_router::hooks::use_query_map;
 use pb_blocks::editable::{EditContext, TextEdit};
 
-use crate::api::documents::{OpenDocument, open_latest};
-use crate::editor::{Canvas, Inspector, Palette, Toolbar};
+use crate::api::SignInProblem;
+use crate::api::documents::{Session, open_latest};
+use crate::editor::{AccountPanel, Canvas, Inspector, Notices, Palette, Toolbar};
 use crate::i18n::{initial_locale, provide_i18n, use_i18n};
-use crate::state::{EditorState, use_editor};
+use crate::state::{EditorState, Failure, recover_kept, use_editor};
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
@@ -67,13 +69,12 @@ fn EditorRoute() -> impl IntoView {
                 opened
                     .get()
                     .map(|result| match result {
-                        Ok(open) => view! { <EditorShell open=open /> }.into_any(),
-                        Err(e) => {
-                            let error = e.to_string();
+                        Ok(session) => view! { <EditorShell session=session /> }.into_any(),
+                        Err(error) => {
                             view! {
                                 <div class="grid h-dvh place-items-center p-8 text-center">
                                     <p class="text-sm text-destructive">
-                                        {move || (i18n.t().open_failed)(&error)}
+                                        {move || (i18n.t().open_failed)(&error.text(i18n.t()))}
                                     </p>
                                 </div>
                             }
@@ -86,8 +87,15 @@ fn EditorRoute() -> impl IntoView {
 }
 
 #[component]
-fn EditorShell(open: OpenDocument) -> impl IntoView {
-    let state = EditorState::new(open.id, open.doc);
+fn EditorShell(session: Session) -> impl IntoView {
+    let state = EditorState::new(session.page, session.viewer);
+    // How the sign-in went comes in the address. Both the server and the browser
+    // read it, so the hydrated page matches.
+    let problem = use_query_map().with_untracked(|query| {
+        let slug = query.get("sign_in")?;
+        SignInProblem::from_slug(&slug)
+    });
+    state.failure.set(problem.map(Failure::SignIn));
     provide_context(state);
 
     // Wires up inline editing: the blocks emit the field's path and the new value;
@@ -102,12 +110,15 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
         }),
     });
 
+    recover_kept(state);
     guard_unsaved(state);
     shortcuts(state);
 
     view! {
         <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
             <Toolbar />
+            <AccountPanel />
+            <Notices />
             // On narrow screens the canvas takes the full width and the two panels
             // become overlaid drawers; from `lg` up it is a row of three columns
             // again. Note that the breakpoints here are *viewport* ones (`lg:`),
@@ -144,7 +155,6 @@ fn Backdrop() -> impl IntoView {
 fn guard_unsaved(state: EditorState) {
     #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
-        use crate::state::SaveState;
         use leptos::wasm_bindgen::JsCast;
 
         window_event_listener(leptos::ev::beforeunload, move |ev| {
@@ -154,7 +164,10 @@ fn guard_unsaved(state: EditorState) {
             if let Some(field) = focused.and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
                 let _ = field.blur();
             }
-            if state.save_state.get_untracked() != SaveState::Saved {
+            if state.save_state.with_untracked(|s| s.is_safe_to_leave()) {
+                return;
+            }
+            if !state.keep_before_leaving() {
                 state.save_now();
                 ev.prevent_default();
             }

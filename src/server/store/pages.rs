@@ -1,0 +1,432 @@
+//! The pages of one owner.
+
+use std::sync::Arc;
+
+use pb_model::Document;
+use sha2::{Digest, Sha256};
+use sqlx::{Sqlite, SqlitePool, Transaction};
+use uuid::Uuid;
+
+use super::User;
+use crate::api::ApiError;
+use crate::api::documents::{DocumentSummary, OpenDocument, Saved};
+
+/// The list feeds a `<select>`, which is unusable long before this many entries.
+const LIST_LIMIT: i64 = 200;
+
+/// How many unreadable documents [`Pages::latest`] skips before giving up.
+const MAX_UNREADABLE: i64 = 20;
+
+/// What an account may store. The check of the rate of new pages lives here too,
+/// because only the query knows whether a save creates one.
+///
+/// Reaching a limit refuses the write. It never deletes or cuts what is stored.
+#[derive(Clone)]
+pub struct Quota {
+    pub max_pages: u32,
+    pub max_page_bytes: usize,
+    pub max_db_bytes: i64,
+    pub may_create: Arc<dyn Fn() -> Result<(), ApiError> + Send + Sync>,
+}
+
+/// The pages of one owner: an account, or everybody when they are shared.
+///
+/// The owner is part of every query (`owner_id IS ?`, which also matches the
+/// `NULL` of shared pages), so the page of somebody else is one that does not
+/// exist.
+#[derive(Clone)]
+pub struct Pages {
+    pool: SqlitePool,
+    owner: Option<String>,
+    /// `None` for shared pages.
+    quota: Option<Quota>,
+}
+
+type Tx = Transaction<'static, Sqlite>;
+
+impl Pages {
+    pub(super) fn shared(pool: SqlitePool) -> Self {
+        Self {
+            pool,
+            owner: None,
+            quota: None,
+        }
+    }
+
+    pub(super) fn owned(pool: SqlitePool, user: &User, quota: Quota) -> Self {
+        Self {
+            pool,
+            owner: Some(user.id().into()),
+            quota: Some(quota),
+        }
+    }
+
+    /// The most recently updated pages, at most [`LIST_LIMIT`] of them.
+    pub async fn list(&self) -> Result<Vec<DocumentSummary>, ApiError> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT id, substr(name, 1, 200), updated_at FROM documents
+             WHERE owner_id IS ? ORDER BY updated_at DESC LIMIT ?",
+        )
+        .bind(&self.owner)
+        .bind(LIST_LIMIT)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(ApiError::internal)?;
+
+        Ok(rows
+            .into_iter()
+            .map(|(id, name, updated_at)| DocumentSummary {
+                id,
+                name,
+                updated_at,
+            })
+            .collect())
+    }
+
+    /// The most recently updated page that can be read.
+    ///
+    /// Unreadable ones are skipped: this is the only way into the editor, and one
+    /// bad row must not lock anybody out of every other page.
+    pub async fn latest(&self) -> Result<Option<OpenDocument>, ApiError> {
+        for offset in 0..MAX_UNREADABLE {
+            let row: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT id, doc_json, updated_at FROM documents
+                 WHERE owner_id IS ? ORDER BY updated_at DESC LIMIT 1 OFFSET ?",
+            )
+            .bind(&self.owner)
+            .bind(offset)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(ApiError::internal)?;
+
+            let Some((id, json, updated_at)) = row else {
+                return Ok(None);
+            };
+            match serde_json::from_str(&json) {
+                Ok(doc) => {
+                    return Ok(Some(OpenDocument {
+                        id,
+                        doc,
+                        updated_at,
+                    }));
+                }
+                Err(e) => leptos::logging::error!("skipping unreadable document {id}: {e}"),
+            }
+        }
+        Ok(None)
+    }
+
+    /// The most recent page, creating one from `starter` when there is none.
+    pub async fn latest_or(&self, starter: &Document) -> Result<OpenDocument, ApiError> {
+        if let Some(open) = self.latest().await? {
+            return Ok(open);
+        }
+
+        // The emptiness check and the insert are one statement, so two first visits
+        // at the same time do not create two starter pages.
+        sqlx::query(
+            "INSERT INTO documents (owner_id, id, name, doc_json)
+             SELECT ?1, ?2, ?3, ?4
+             WHERE NOT EXISTS (SELECT 1 FROM documents WHERE owner_id IS ?1)",
+        )
+        .bind(&self.owner)
+        .bind(new_id())
+        .bind(&starter.name)
+        .bind(self.encode(starter)?)
+        .execute(&self.pool)
+        .await
+        .map_err(ApiError::internal)?;
+
+        self.latest()
+            .await?
+            .ok_or_else(|| ApiError::internal("no stored document could be read"))
+    }
+
+    /// The stored page, or `None` if this owner has no such page.
+    pub async fn find(&self, id: &str) -> Result<Option<OpenDocument>, ApiError> {
+        let row: Option<(String, String)> = sqlx::query_as(
+            "SELECT doc_json, updated_at FROM documents WHERE owner_id IS ? AND id = ?",
+        )
+        .bind(&self.owner)
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(ApiError::internal)?;
+        row.map(|(json, updated_at)| {
+            let doc = serde_json::from_str(&json).map_err(ApiError::internal)?;
+            Ok(OpenDocument {
+                id: id.into(),
+                doc,
+                updated_at,
+            })
+        })
+        .transpose()
+    }
+
+    /// Saves a page that exists.
+    ///
+    /// One that does not is an error, because reporting success would leave the
+    /// editor saying "Saved" over work written nowhere.
+    pub async fn save(&self, id: &str, doc: &Document) -> Result<Saved, ApiError> {
+        let json = self.encode(doc)?;
+        let mut tx = self.begin().await?;
+        let saved = self
+            .update(&mut tx, id, &doc.name, &json)
+            .await?
+            .ok_or(ApiError::NotFound)?;
+        tx.commit().await.map_err(ApiError::internal)?;
+        Ok(saved)
+    }
+
+    /// Stores a page for the first time under an id derived from `draft`, the id it
+    /// had in the browser. Repeating the call updates that same page, so an answer
+    /// lost on the way does not leave two.
+    ///
+    /// Only for accounts: shared pages never start as a draft.
+    pub async fn save_new(&self, draft: &str, doc: &Document) -> Result<Saved, ApiError> {
+        let id = self.derived_id(draft, "")?;
+        let json = self.encode(doc)?;
+        let mut tx = self.begin().await?;
+        let saved = match self.update(&mut tx, &id, &doc.name, &json).await? {
+            Some(saved) => saved,
+            None => self.insert(&mut tx, id, &doc.name, &json).await?,
+        };
+        tx.commit().await.map_err(ApiError::internal)?;
+        Ok(saved)
+    }
+
+    /// Stores what a browser kept while it could not save: a draft made without
+    /// signing in, or edits of a page whose session ended.
+    ///
+    /// Never overwrites. `base` is the version the edits were made on; if the page
+    /// changed since then, or is gone, they become a page of their own. Calling it
+    /// again with the same content finds the page of the first call.
+    pub async fn recover(
+        &self,
+        id: &str,
+        base: Option<&str>,
+        doc: &Document,
+    ) -> Result<Saved, ApiError> {
+        let json = self.encode(doc)?;
+        let by_draft = self.derived_id(id, "")?;
+        let by_content = self.derived_id(id, &json)?;
+        let mut tx = self.begin().await?;
+
+        let already: Option<(String, String)> = sqlx::query_as(
+            "SELECT id, updated_at FROM documents
+             WHERE owner_id IS ?1 AND (id = ?2 OR (id IN (?3, ?4) AND doc_json = ?5))",
+        )
+        .bind(&self.owner)
+        .bind(&by_content)
+        .bind(id)
+        .bind(&by_draft)
+        .bind(&json)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(ApiError::internal)?;
+        if let Some((id, updated_at)) = already {
+            return Ok(Saved { id, updated_at });
+        }
+
+        let unchanged: Option<i64> = sqlx::query_scalar(
+            "SELECT 1 FROM documents WHERE owner_id IS ? AND id = ? AND updated_at = ?",
+        )
+        .bind(&self.owner)
+        .bind(id)
+        .bind(base)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(ApiError::internal)?;
+        let updated = match unchanged {
+            Some(_) => self.update(&mut tx, id, &doc.name, &json).await?,
+            None => None,
+        };
+        let saved = match updated {
+            Some(saved) => saved,
+            None => self.insert(&mut tx, by_content, &doc.name, &json).await?,
+        };
+        tx.commit().await.map_err(ApiError::internal)?;
+        Ok(saved)
+    }
+
+    /// Stores a new page.
+    pub async fn create(&self, doc: &Document) -> Result<Saved, ApiError> {
+        let json = self.encode(doc)?;
+        let mut tx = self.begin().await?;
+        let saved = self.insert(&mut tx, new_id(), &doc.name, &json).await?;
+        tx.commit().await.map_err(ApiError::internal)?;
+        Ok(saved)
+    }
+
+    pub async fn delete(&self, id: &str) -> Result<(), ApiError> {
+        let result = sqlx::query("DELETE FROM documents WHERE owner_id IS ? AND id = ?")
+            .bind(&self.owner)
+            .bind(id)
+            .execute(&self.pool)
+            .await
+            .map_err(ApiError::internal)?;
+        if result.rows_affected() == 0 {
+            return Err(ApiError::NotFound);
+        }
+        Ok(())
+    }
+
+    /// Takes the write lock up front, so what a limit was checked against cannot
+    /// change before the write.
+    async fn begin(&self) -> Result<Tx, ApiError> {
+        self.pool
+            .begin_with("BEGIN IMMEDIATE")
+            .await
+            .map_err(ApiError::internal)
+    }
+
+    /// `None` if the owner has no such page.
+    async fn update(
+        &self,
+        tx: &mut Tx,
+        id: &str,
+        name: &str,
+        json: &str,
+    ) -> Result<Option<Saved>, ApiError> {
+        let size: Option<i64> = sqlx::query_scalar(
+            "SELECT length(CAST(doc_json AS BLOB)) FROM documents
+             WHERE owner_id IS ? AND id = ?",
+        )
+        .bind(&self.owner)
+        .bind(id)
+        .fetch_optional(&mut **tx)
+        .await
+        .map_err(ApiError::internal)?;
+        let Some(size) = size else {
+            return Ok(None);
+        };
+        // A full database still takes edits that do not make it grow.
+        if let Some(quota) = &self.quota
+            && json.len() as i64 > size
+        {
+            check_space(tx, quota).await?;
+        }
+        // The date doubles as the version of the page, so each save has to move it
+        // forward, even two in the same millisecond or after the clock went back.
+        let updated_at: String = sqlx::query_scalar(
+            "UPDATE documents SET name = ?, doc_json = ?, updated_at = max(
+                 strftime('%Y-%m-%d %H:%M:%f', 'now'),
+                 strftime('%Y-%m-%d %H:%M:%f', updated_at, '+0.001 seconds')
+             )
+             WHERE owner_id IS ? AND id = ? RETURNING updated_at",
+        )
+        .bind(name)
+        .bind(json)
+        .bind(&self.owner)
+        .bind(id)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(ApiError::internal)?;
+        let id = id.into();
+        Ok(Some(Saved { id, updated_at }))
+    }
+
+    async fn insert(
+        &self,
+        tx: &mut Tx,
+        id: String,
+        name: &str,
+        json: &str,
+    ) -> Result<Saved, ApiError> {
+        if let Some(quota) = &self.quota {
+            let pages: i64 =
+                sqlx::query_scalar("SELECT count(*) FROM documents WHERE owner_id IS ?")
+                    .bind(&self.owner)
+                    .fetch_one(&mut **tx)
+                    .await
+                    .map_err(ApiError::internal)?;
+            if pages >= i64::from(quota.max_pages) {
+                return Err(ApiError::TooManyPages {
+                    limit: quota.max_pages,
+                });
+            }
+            check_space(tx, quota).await?;
+            (quota.may_create)()?;
+        }
+        let updated_at: String = sqlx::query_scalar(
+            "INSERT INTO documents (owner_id, id, name, doc_json, updated_at)
+             VALUES (?, ?, ?, ?, strftime('%Y-%m-%d %H:%M:%f', 'now')) RETURNING updated_at",
+        )
+        .bind(&self.owner)
+        .bind(&id)
+        .bind(name)
+        .bind(json)
+        .fetch_one(&mut **tx)
+        .await
+        .map_err(ApiError::internal)?;
+        Ok(Saved { id, updated_at })
+    }
+
+    /// The id under which this account stores something that had an id of its own in
+    /// the browser. Mixing in the account means that whatever the browser proposes
+    /// can neither hit nor reveal the page of somebody else.
+    fn derived_id(&self, draft: &str, content: &str) -> Result<String, ApiError> {
+        let owner = self.owner.as_deref().ok_or(ApiError::NotFound)?;
+        let draft = Uuid::try_parse(draft).map_err(|_| ApiError::InvalidPage)?;
+        let mut hasher = Sha256::new();
+        hasher.update(format!("{owner} {draft} "));
+        hasher.update(content);
+        let digest = hasher.finalize();
+        let bytes = std::array::from_fn(|i| digest[i]);
+        Ok(uuid::Builder::from_custom_bytes(bytes)
+            .into_uuid()
+            .to_string())
+    }
+
+    fn encode(&self, doc: &Document) -> Result<String, ApiError> {
+        let json = encode(doc)?;
+        match &self.quota {
+            Some(quota) if json.len() > quota.max_page_bytes => Err(ApiError::PageTooLarge {
+                limit_kb: (quota.max_page_bytes / 1024) as u32,
+            }),
+            _ => Ok(json),
+        }
+    }
+}
+
+/// Refuses growth once the database is as large as the server allows.
+///
+/// Counts the space in use and not the size of the file, which does not shrink
+/// when something is deleted: SQLite reuses that space.
+async fn check_space(tx: &mut Tx, quota: &Quota) -> Result<(), ApiError> {
+    let used: i64 = sqlx::query_scalar(
+        "SELECT (page_count - freelist_count) * page_size
+         FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(ApiError::internal)?;
+    if used >= quota.max_db_bytes {
+        return Err(ApiError::StorageFull);
+    }
+    Ok(())
+}
+
+pub fn new_id() -> String {
+    Uuid::new_v4().to_string()
+}
+
+/// Serializes a document for storage.
+///
+/// JSON has no infinity: `serde_json` writes it as `null`, which then fails to
+/// load as a number. A theme value too large for `f32` arrives as infinity, so
+/// without this check it would be stored as a page that never opens again.
+fn encode(doc: &Document) -> Result<String, ApiError> {
+    let t = &doc.theme;
+    let numbers = [
+        t.primary.l,
+        t.primary.c,
+        t.primary.h,
+        t.neutral_hue,
+        t.radius_rem,
+    ];
+    if !numbers.iter().all(|n| n.is_finite()) {
+        return Err(ApiError::InvalidPage);
+    }
+    serde_json::to_string(doc).map_err(ApiError::internal)
+}

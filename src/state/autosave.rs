@@ -4,6 +4,7 @@
 //! (every step of a slider is one). Saving on each would flood the server; saving
 //! only at the end would lose work.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use futures_util::lock::Mutex;
@@ -11,7 +12,12 @@ use leptos::prelude::*;
 use pb_model::Document;
 
 use super::editor::{EditorState, SaveState};
-use crate::api::documents::save_document;
+use super::local::{self, Kept};
+use crate::api::ApiError;
+use crate::api::account::Viewer;
+use crate::api::documents::{
+    Saved, delete_document, recover_document, save_document, save_new_document,
+};
 
 /// How long the page has to stay unchanged before it is saved.
 #[cfg(feature = "hydrate")]
@@ -44,11 +50,23 @@ impl Queue {
             }
         }
     }
+
+    /// Follows a page that got its definitive id.
+    fn rename(&mut self, old: &str, new: &str) {
+        for (id, _) in &mut self.0 {
+            if id == old {
+                *id = new.into();
+            }
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(super) struct Autosave {
     queue: StoredValue<Queue>,
+    /// Version each page has on the server, by id. A page without one is a draft:
+    /// the server does not have it.
+    versions: StoredValue<HashMap<String, String>>,
     /// Held while saving. Two saves on their way at the same time could reach
     /// the server out of order, and the older one would win.
     turn: StoredValue<Arc<Mutex<()>>>,
@@ -60,6 +78,7 @@ impl Autosave {
     pub(super) fn new() -> Self {
         Self {
             queue: StoredValue::new(Queue::default()),
+            versions: StoredValue::default(),
             turn: StoredValue::new(Arc::new(Mutex::new(()))),
             #[cfg(feature = "hydrate")]
             timer: StoredValue::new(None),
@@ -68,6 +87,16 @@ impl Autosave {
 
     pub(super) fn is_empty(&self) -> bool {
         self.queue.with_value(|q| q.0.is_empty())
+    }
+
+    pub(super) fn set_version(&self, id: String, version: String) {
+        self.versions.update_value(|v| {
+            v.insert(id, version);
+        });
+    }
+
+    fn version(&self, id: &str) -> Option<String> {
+        self.versions.with_value(|v| v.get(id).cloned())
     }
 }
 
@@ -80,13 +109,7 @@ impl EditorState {
 
         #[cfg(feature = "hydrate")]
         {
-            let state = *self;
-            self.cancel_timer();
-            let timer = leptos::leptos_dom::helpers::set_timeout_with_handle(
-                move || state.save_now(),
-                DELAY,
-            );
-            self.autosave.timer.set_value(timer.ok());
+            self.save_after(DELAY);
         }
     }
 
@@ -103,8 +126,10 @@ impl EditorState {
 
     /// Saves what is waiting and says whether nothing was left behind.
     ///
-    /// A page that fails to save stays in the queue, and the next flush tries it
-    /// again.
+    /// Without an account "saving" means keeping the page in the browser. A page
+    /// that fails to save stays in the queue, and the next flush tries it again;
+    /// with an account it is also kept in the browser, so that it survives signing
+    /// in again or closing the tab.
     pub async fn flush(self) -> bool {
         self.cancel_timer();
         let turn = self.autosave.turn.get_value();
@@ -119,11 +144,33 @@ impl EditorState {
             return true;
         }
 
+        if self.viewer.with_value(|v| *v == Viewer::Guest) {
+            let kept = self.keep(&pages);
+            if !kept {
+                self.autosave.queue.update_value(|q| q.put_back(pages));
+            }
+            self.save_state.set(match kept {
+                true => SaveState::Kept,
+                false => SaveState::Failed {
+                    error: ApiError::BrowserStorage,
+                    kept,
+                },
+            });
+            return kept;
+        }
+
         self.save_state.set(SaveState::Saving);
         while let Some((id, doc)) = pages.first().cloned() {
-            if let Err(e) = save_document(id, doc).await {
+            if let Err(error) = self.send(id, doc).await {
+                let kept = self.keep(&pages);
                 self.autosave.queue.update_value(|q| q.put_back(pages));
-                self.save_state.set(SaveState::Failed(e.to_string()));
+                // The server said when to come back, so nobody has to edit again
+                // for the save to be retried.
+                #[cfg(feature = "hydrate")]
+                if let ApiError::RateLimited { retry_after_secs } = error {
+                    self.save_after(std::time::Duration::from_secs(retry_after_secs.into()));
+                }
+                self.save_state.set(SaveState::Failed { error, kept });
                 return false;
             }
             pages.remove(0);
@@ -137,6 +184,100 @@ impl EditorState {
         true
     }
 
+    /// Sends one page, and records where it landed.
+    async fn send(self, id: String, doc: Document) -> Result<(), ApiError> {
+        let account = self.account_id();
+        let Saved {
+            id: landed,
+            updated_at,
+        } = if self.autosave.version(&id).is_none() {
+            save_new_document(id.clone(), doc, account).await?
+        } else {
+            match save_document(id.clone(), doc.clone(), account.clone()).await {
+                // Deleted from another device while it was being edited here. The
+                // edits become a new page instead of being lost.
+                Err(ApiError::NotFound) if account.is_some() => {
+                    recover_document(id.clone(), None, doc, account).await?
+                }
+                result => result?,
+            }
+        };
+        self.autosave.set_version(landed.clone(), updated_at);
+        if landed != id {
+            self.autosave.queue.update_value(|q| q.rename(&id, &landed));
+            if self.doc_id.with_untracked(|open| *open == id) {
+                self.doc_id.set(landed);
+            }
+        }
+        local::forget(&id);
+        Ok(())
+    }
+
+    /// Keeps pages in the browser, and says whether it worked. With shared pages it
+    /// never does: there is no account to give them back to.
+    fn keep(&self, pages: &[Unsaved]) -> bool {
+        let owner = match self.viewer.get_value() {
+            Viewer::Everybody => return false,
+            Viewer::Guest => None,
+            Viewer::Account(account) => Some(account.id),
+        };
+        // Not `all`, which would stop at the first failure.
+        pages
+            .iter()
+            .filter(|(id, doc)| {
+                !local::keep(&Kept {
+                    owner: owner.clone(),
+                    id: id.clone(),
+                    base: self.autosave.version(id),
+                    doc: doc.clone(),
+                    at: local::now(),
+                })
+            })
+            .count()
+            == 0
+    }
+
+    /// Keeps what is waiting in the browser, for a tab about to close. Returns
+    /// whether that is enough to let it go.
+    pub fn keep_before_leaving(&self) -> bool {
+        let kept = self.autosave.queue.with_value(|q| self.keep(&q.0));
+        kept && self.viewer.with_value(|v| *v == Viewer::Guest)
+    }
+
+    /// Drops what is waiting, once the account it belongs to is gone.
+    pub fn forget_everything(&self) {
+        self.cancel_timer();
+        self.autosave.queue.set_value(Queue::default());
+        self.save_state.set(SaveState::Saved);
+    }
+
+    /// Deletes the open page for good.
+    pub async fn delete_open_page(self) -> Result<(), ApiError> {
+        let id = self.doc_id.get_untracked();
+        // An edit saved after the page is gone would bring it back.
+        self.cancel_timer();
+        let turn = self.autosave.turn.get_value();
+        let _turn = turn.lock().await;
+        match delete_document(id.clone(), self.account_id()).await {
+            Ok(()) | Err(ApiError::NotFound) => {}
+            Err(e) => return Err(e),
+        }
+        self.autosave
+            .queue
+            .update_value(|q| q.0.retain(|(other, _)| *other != id));
+        local::forget(&id);
+        Ok(())
+    }
+
+    #[cfg(feature = "hydrate")]
+    fn save_after(&self, delay: std::time::Duration) {
+        let state = *self;
+        self.cancel_timer();
+        let timer =
+            leptos::leptos_dom::helpers::set_timeout_with_handle(move || state.save_now(), delay);
+        self.autosave.timer.set_value(timer.ok());
+    }
+
     fn cancel_timer(&self) {
         #[cfg(feature = "hydrate")]
         if let Some(timer) = self.autosave.timer.try_update_value(Option::take).flatten() {
@@ -148,9 +289,18 @@ impl EditorState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::documents::OpenDocument;
 
     fn page(name: &str) -> Document {
         Document::blank(name)
+    }
+
+    fn open(name: &str, version: &str) -> OpenDocument {
+        OpenDocument {
+            id: name.into(),
+            doc: page(name),
+            updated_at: version.into(),
+        }
     }
 
     fn waiting(queue: &Queue) -> Vec<(&str, &str)> {
@@ -182,11 +332,11 @@ mod tests {
     fn switching_pages_keeps_the_unsaved_edit_of_the_previous_one() {
         let owner = Owner::new();
         owner.set();
-        let state = EditorState::new("a".into(), page("a"));
+        let state = EditorState::new(open("a", "1"), Viewer::Everybody);
         assert!(state.autosave.is_empty());
 
         state.edit(|doc| doc.name = "edited".into());
-        state.open("b".into(), page("b"));
+        state.open(open("b", "1"));
 
         // The page just opened has nothing to save, and the state still says that
         // something is unsaved.
@@ -195,5 +345,28 @@ mod tests {
             .queue
             .with_value(|q| assert_eq!(waiting(q), [("a", "edited")]));
         assert_eq!(state.save_state.get_untracked(), SaveState::Pending);
+    }
+
+    #[test]
+    fn a_page_the_server_does_not_have_is_a_draft_until_it_is_edited() {
+        let owner = Owner::new();
+        owner.set();
+        let state = EditorState::new(open("a", ""), Viewer::Guest);
+        assert_eq!(state.save_state.get_untracked(), SaveState::Draft);
+        assert!(state.save_state.get_untracked().is_safe_to_leave());
+        assert!(state.autosave.is_empty() && state.autosave.version("a").is_none());
+
+        state.open(open("b", "1"));
+        assert_eq!(state.save_state.get_untracked(), SaveState::Saved);
+        state.edit(|doc| doc.name = "edited".into());
+        assert!(!state.save_state.get_untracked().is_safe_to_leave());
+    }
+
+    #[test]
+    fn edits_waiting_follow_the_page_to_its_definitive_id() {
+        let mut queue = Queue::default();
+        queue.put("draft".into(), page("newer"));
+        queue.rename("draft", "stored");
+        assert_eq!(waiting(&queue), [("stored", "newer")]);
     }
 }

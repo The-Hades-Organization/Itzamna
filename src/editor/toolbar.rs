@@ -4,9 +4,12 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use pb_i18n::{Locale, Messages};
 
-use crate::api::documents::{create_document, list_documents, load_document};
+use crate::api::account::Viewer;
+use crate::api::documents::{create_document, list_documents, load_document, open_latest};
+use crate::editor::account::AccountButton;
+use crate::editor::download::download_project;
 use crate::i18n::use_i18n;
-use crate::state::{Panel, SaveState, Viewport, use_editor};
+use crate::state::{Failure, Panel, SaveState, Viewport, use_editor};
 
 fn viewport_name(m: &'static Messages, viewport: Viewport) -> &'static str {
     match viewport {
@@ -16,12 +19,14 @@ fn viewport_name(m: &'static Messages, viewport: Viewport) -> &'static str {
     }
 }
 
-fn save_state_text(m: &'static Messages, state: &SaveState) -> String {
+/// Why a save failed is too long for the bar: [`Notices`](super::Notices) shows it.
+fn save_state_text(m: &'static Messages, state: &SaveState) -> &'static str {
     match state {
-        SaveState::Saved => m.saved.into(),
-        SaveState::Pending => m.unsaved.into(),
-        SaveState::Saving => m.saving.into(),
-        SaveState::Failed(error) => (m.save_failed)(error),
+        SaveState::Saved => m.saved,
+        SaveState::Draft => m.draft,
+        SaveState::Kept => m.kept,
+        SaveState::Pending | SaveState::Failed { .. } => m.unsaved,
+        SaveState::Saving => m.saving,
     }
 }
 
@@ -29,9 +34,11 @@ fn save_state_text(m: &'static Messages, state: &SaveState) -> String {
 fn save_state_slug(state: &SaveState) -> &'static str {
     match state {
         SaveState::Saved => "saved",
+        SaveState::Draft => "draft",
+        SaveState::Kept => "kept",
         SaveState::Pending => "pending",
         SaveState::Saving => "saving",
-        SaveState::Failed(_) => "failed",
+        SaveState::Failed { .. } => "failed",
     }
 }
 
@@ -39,15 +46,15 @@ fn save_state_slug(state: &SaveState) -> &'static str {
 pub fn Toolbar() -> impl IntoView {
     let state = use_editor();
     let i18n = use_i18n();
-    // Incremented after creating or renaming, so that the list refreshes.
-    let refresh = RwSignal::new(0u32);
-    // Why the last attempt to open or create a page failed.
-    let failure = RwSignal::new(None::<String>);
+    let refresh = state.list_changes;
+    let failure = state.failure;
+    // Without an account there is a single page, the draft.
+    let has_pages = state.viewer.with_value(|v| *v != Viewer::Guest);
     let docs = Resource::new(move || refresh.get(), |_| list_documents());
 
     // The list comes from the database, so a new name only shows up in it after
     // the save. Reloading when the field changes would bring the old one back.
-    Effect::new(move |known: Option<(String, String)>| {
+    Effect::new(move |known: Option<(String, String, bool)>| {
         let saved = state.save_state.with(|s| *s == SaveState::Saved);
         if let Some(known) = &known
             && !saved
@@ -57,6 +64,8 @@ pub fn Toolbar() -> impl IntoView {
         let now = (
             state.doc_id.get_untracked(),
             state.doc.with_untracked(|d| d.name.clone()),
+            // The first save is what puts a draft in the list.
+            saved,
         );
         if known.is_some_and(|known| known != now) {
             refresh.update(|n| *n += 1);
@@ -75,8 +84,8 @@ pub fn Toolbar() -> impl IntoView {
             // edit. If that fails the page stays open: its edits are only here.
             if state.flush().await {
                 match load_document(id).await {
-                    Ok(opened) => return state.open(opened.id, opened.doc),
-                    Err(e) => failure.set(Some(e.to_string())),
+                    Ok(opened) => return state.open(opened),
+                    Err(e) => failure.set(Some(Failure::OpenPage(e))),
                 }
             }
             select.set_value(&state.doc_id.get_untracked());
@@ -92,11 +101,31 @@ pub fn Toolbar() -> impl IntoView {
             }
             match create_document(name.into(), locale).await {
                 Ok(opened) => {
-                    state.open(opened.id, opened.doc);
+                    state.open(opened);
                     refresh.update(|n| *n += 1);
                 }
-                Err(e) => failure.set(Some(e.to_string())),
+                Err(e) => failure.set(Some(Failure::OpenPage(e))),
             }
+        });
+    };
+
+    let delete_page = move || {
+        let name = state.doc.with_untracked(|d| d.name.clone());
+        let question = (i18n.t_untracked().delete_page_confirm)(&name);
+        if !window().confirm_with_message(&question).unwrap_or(false) {
+            return;
+        }
+        let locale = i18n.locale_untracked();
+        failure.set(None);
+        spawn_local(async move {
+            if let Err(e) = state.delete_open_page().await {
+                return failure.set(Some(Failure::DeletePage(e)));
+            }
+            match open_latest(locale).await {
+                Ok(session) => state.open(session.page),
+                Err(e) => failure.set(Some(Failure::OpenPage(e))),
+            }
+            refresh.update(|n| *n += 1);
         });
     };
 
@@ -127,7 +156,22 @@ pub fn Toolbar() -> impl IntoView {
                     {move || {
                         docs.get()
                             .and_then(Result::ok)
+                            .filter(|_| has_pages)
                             .map(|list| {
+                                // A draft is in no list, and neither is the oldest of
+                                // very many pages.
+                                let ids: Vec<_> = list.iter().map(|d| d.id.clone()).collect();
+                                let unlisted = move || {
+                                    let id = state.doc_id.get();
+                                    (!ids.contains(&id))
+                                        .then(|| {
+                                            view! {
+                                                <option value=id prop:selected=true>
+                                                    {move || state.doc.with(|d| d.name.clone())}
+                                                </option>
+                                            }
+                                        })
+                                };
                                 view! {
                                     <select
                                         class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 lg:max-w-44"
@@ -135,6 +179,7 @@ pub fn Toolbar() -> impl IntoView {
                                         data-pb="page-switcher"
                                         on:change:target=move |ev| open_doc(ev.target())
                                     >
+                                        {unlisted}
                                         {list
                                             .into_iter()
                                             .map(|d| {
@@ -150,15 +195,29 @@ pub fn Toolbar() -> impl IntoView {
                             })
                     }}
                 </Transition>
-                <button
-                    type="button"
-                    class="h-9 shrink-0 rounded-md border border-input px-2.5 text-xs font-medium transition-colors hover:bg-accent lg:h-8"
-                    title=i18n.text(|m| m.new_page_hint)
-                    data-pb="new-page"
-                    on:click=move |_| new_doc()
-                >
-                    {i18n.text(|m| m.new_page)}
-                </button>
+                {has_pages
+                    .then(|| {
+                        view! {
+                            <ToolbarButton
+                                label=i18n.text(|m| m.new_page_hint)
+                                action="new-page"
+                                disabled=false
+                                on_click=new_doc
+                            >
+                                {i18n.text(|m| m.new_page)}
+                            </ToolbarButton>
+                            <ToolbarButton
+                                label=i18n.text(|m| m.delete_page_hint)
+                                action="delete-page"
+                                disabled=Signal::derive(move || {
+                                    state.save_state.with(|s| *s == SaveState::Draft)
+                                })
+                                on_click=delete_page
+                            >
+                                {i18n.text(|m| m.delete_page)}
+                            </ToolbarButton>
+                        }
+                    })}
                 </div>
                 <PanelToggle panel=Panel::Inspector label=i18n.text(|m| m.settings)>"⚙"</PanelToggle>
             </div>
@@ -190,22 +249,10 @@ pub fn Toolbar() -> impl IntoView {
                     .collect_view()}
             </div>
 
-            <div class="flex items-center gap-2 overflow-x-auto lg:overflow-visible">
-                {move || {
-                    failure
-                        .get()
-                        .map(|error| {
-                            view! {
-                                <span
-                                    role="alert"
-                                    data-pb="page-error"
-                                    class="shrink-0 text-xs whitespace-nowrap text-destructive"
-                                >
-                                    {move || (i18n.t().page_open_failed)(&error)}
-                                </span>
-                            }
-                        })
-                }}
+            // The export button stays out of the strip that scrolls: it is how people
+            // take their work with them, so it has to be in sight.
+            <div class="flex min-w-0 items-center gap-2">
+                <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:overflow-visible">
                 <span data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
                     let s = state.save_state.get();
                     format!(
@@ -230,6 +277,8 @@ pub fn Toolbar() -> impl IntoView {
                     {i18n.text(|m| m.redo)}
                 </ToolbarButton>
                 <LanguageSelect />
+                <AccountButton />
+                </div>
                 <ExportButton />
             </div>
         </header>
@@ -279,14 +328,26 @@ fn LanguageSelect() -> impl IntoView {
 
 /// Downloads the Leptos project generated from the open document.
 ///
-/// It is a plain link to an Axum route, not a server function: the browser takes
-/// care of downloading the zip without the bytes going through the function call
-/// protocol.
+/// Sends the document as it is on screen instead of asking for the stored one, so
+/// it always works: without an account, with edits still waiting, or when the
+/// server refuses to save.
 #[component]
 fn ExportButton() -> impl IntoView {
     let state = use_editor();
     let i18n = use_i18n();
     let hosting = RwSignal::new(true);
+    let busy = RwSignal::new(false);
+    let export = move || {
+        busy.set(true);
+        state.failure.set(None);
+        spawn_local(async move {
+            let doc = state.doc.get_untracked();
+            if let Err(e) = download_project(&doc, hosting.get_untracked()).await {
+                state.failure.set(Some(Failure::Export(e)));
+            }
+            busy.set(false);
+        });
+    };
 
     view! {
         <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2">
@@ -302,19 +363,15 @@ fn ExportButton() -> impl IntoView {
                 />
                 {i18n.text(|m| m.deploy_configs)}
             </label>
-            <a
-                class="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 lg:h-8"
-                href=move || {
-                    format!(
-                        "/export/{}.zip?hosting={}",
-                        state.doc_id.get(),
-                        if hosting.get() { "1" } else { "0" },
-                    )
-                }
-                download=""
+            <button
+                type="button"
+                class="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40 lg:h-8"
+                data-pb="export"
+                disabled=busy
+                on:click=move |_| export()
             >
                 {i18n.text(|m| m.export)}
-            </a>
+            </button>
         </div>
     }
 }

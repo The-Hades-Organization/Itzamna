@@ -7,6 +7,8 @@ pub mod api;
 pub mod app;
 pub mod editor;
 pub mod i18n;
+#[cfg(feature = "ssr")]
+pub mod server;
 pub mod state;
 
 #[cfg(feature = "hydrate")]
