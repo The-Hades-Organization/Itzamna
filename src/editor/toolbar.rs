@@ -8,6 +8,7 @@ use crate::api::account::Viewer;
 use crate::api::documents::{create_document, list_documents, load_document, open_latest};
 use crate::editor::account::AccountButton;
 use crate::editor::download::download_project;
+use crate::editor::icons::{Glyph, ToolbarIcon};
 use crate::i18n::use_i18n;
 use crate::state::{Failure, Panel, SaveState, Viewport, use_editor};
 
@@ -131,21 +132,24 @@ pub fn Toolbar() -> impl IntoView {
 
     view! {
         // On narrow screens the bar stacks into two rows and each one scrolls
-        // horizontally; from `lg` up it is a single row again.
-        <header class="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-3 py-2 lg:h-14 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-4 lg:py-0">
+        // horizontally. From `lg` up it is a single row, and what does not fit goes to
+        // a second one: names, languages and accounts vary too much in length for a
+        // fixed width, and a group that shrinks spills over the next.
+        <header class="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-3 py-2 lg:min-h-14 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-4 lg:px-4">
             // The two drawer buttons stay pinned to the edges and only the middle
             // scrolls: with everything in the same scrolling strip, "Settings" left
             // the screen and the inspector became unreachable on a phone.
             <div class="flex items-center gap-2 lg:contents">
                 <PanelToggle panel=Panel::Palette label=i18n.text(|m| m.blocks)>"☰"</PanelToggle>
                 <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
-                // Below `lg` only the icon shows; the name stays for screen readers.
+                // Where space is short only the icon shows; the name stays for screen
+                // readers.
                 <img src="/icon.svg" alt="" width="28" height="28" class="size-7 shrink-0" />
-                <span class="sr-only text-sm font-semibold tracking-tight lg:not-sr-only">
+                <span class="sr-only text-sm font-semibold tracking-tight 2xl:not-sr-only">
                     "Itzamna"
                 </span>
                 <input
-                    class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-52"
+                    class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-40 2xl:w-52"
                     prop:value=move || state.doc.with(|d| d.name.clone())
                     aria-label=i18n.text(|m| m.page_name)
                     data-pb="page-name"
@@ -176,7 +180,7 @@ pub fn Toolbar() -> impl IntoView {
                                 };
                                 view! {
                                     <select
-                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 lg:max-w-44"
+                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 2xl:max-w-44"
                                         aria-label=i18n.text(|m| m.switch_page)
                                         data-pb="page-switcher"
                                         on:change:target=move |ev| open_doc(ev.target())
@@ -206,6 +210,7 @@ pub fn Toolbar() -> impl IntoView {
                                 disabled=false
                                 on_click=new_doc
                             >
+                                <ToolbarIcon glyph=Glyph::Plus />
                                 {i18n.text(|m| m.new_page)}
                             </ToolbarButton>
                             <ToolbarButton
@@ -216,6 +221,7 @@ pub fn Toolbar() -> impl IntoView {
                                 })
                                 on_click=delete_page
                             >
+                                <ToolbarIcon glyph=Glyph::Trash />
                                 {i18n.text(|m| m.delete_page)}
                             </ToolbarButton>
                         }
@@ -253,12 +259,12 @@ pub fn Toolbar() -> impl IntoView {
 
             // The export button stays out of the strip that scrolls: it is how people
             // take their work with them, so it has to be in sight.
-            <div class="flex min-w-0 items-center gap-2">
-                <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:overflow-visible">
+            <div class="flex min-w-0 items-center gap-2 lg:ml-auto lg:shrink-0">
+                <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
                 <span data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
                     let s = state.save_state.get();
                     format!(
-                        "shrink-0 text-xs whitespace-nowrap {}",
+                        "shrink-0 text-xs whitespace-nowrap lg:min-w-16 lg:text-right {}",
                         if s.is_error() { "text-destructive" } else { "text-muted-foreground" },
                     )
                 }>{move || state.save_state.with(|s| save_state_text(i18n.t(), s))}</span>
@@ -268,7 +274,8 @@ pub fn Toolbar() -> impl IntoView {
                     disabled=Signal::derive(move || !state.can_undo())
                     on_click=move || state.undo()
                 >
-                    {i18n.text(|m| m.undo)}
+                    <ToolbarIcon glyph=Glyph::Undo />
+                    <span class="sr-only 2xl:not-sr-only">{i18n.text(|m| m.undo)}</span>
                 </ToolbarButton>
                 <ToolbarButton
                     label=i18n.text(|m| m.redo_hint)
@@ -276,7 +283,8 @@ pub fn Toolbar() -> impl IntoView {
                     disabled=Signal::derive(move || !state.can_redo())
                     on_click=move || state.redo()
                 >
-                    {i18n.text(|m| m.redo)}
+                    <ToolbarIcon glyph=Glyph::Redo />
+                    <span class="sr-only 2xl:not-sr-only">{i18n.text(|m| m.redo)}</span>
                 </ToolbarButton>
                 <LanguageSelect />
                 <AccountButton />
@@ -367,11 +375,12 @@ fn ExportButton() -> impl IntoView {
             </label>
             <button
                 type="button"
-                class="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40 lg:h-8"
+                class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40 lg:h-8"
                 data-pb="export"
                 disabled=busy
                 on:click=move |_| export()
             >
+                <ToolbarIcon glyph=Glyph::Download />
                 {i18n.text(|m| m.export)}
             </button>
         </div>
@@ -393,7 +402,7 @@ fn ToolbarButton(
             title=label
             data-pb=action
             disabled=disabled
-            class="h-9 shrink-0 rounded-md border border-input bg-background px-3 text-xs font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 lg:h-8"
+            class="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium whitespace-nowrap transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 lg:h-8"
             on:click=move |_| on_click()
         >
             {children()}

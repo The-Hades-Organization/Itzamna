@@ -3,6 +3,7 @@ pub mod canvas;
 pub mod dnd;
 mod download;
 pub mod fields;
+mod icons;
 pub mod inspector;
 pub mod notices;
 pub mod palette;

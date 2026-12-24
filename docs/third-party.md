@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Lucide
 
-The icon paths in `crates/pb_blocks/src/icon.rs` come from [Lucide](https://lucide.dev). Some Lucide icons derive from Feather, whose license is part of the same text.
+The icon paths in `crates/pb_blocks/src/icon.rs` and `src/editor/icons.rs` come from [Lucide](https://lucide.dev). Some Lucide icons derive from Feather, whose license is part of the same text.
 
 ```text
 ISC License
