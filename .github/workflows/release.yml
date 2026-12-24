@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - scripts/build-release.sh
+      - scripts/release-notes.sh
       - scripts/release.Dockerfile
       - rust-toolchain.toml
       # The regular CI runs neither cargo-leptos nor Tailwind, so a dependency that
@@ -18,6 +19,7 @@ on:
       - Cargo.lock
       - package.json
       - package-lock.json
+      - public/**
       - style/**
       - src/server/embedded.rs
 
@@ -44,10 +46,7 @@ jobs:
               echo "::error::the tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
               exit 1
             fi
-            if ! grep -qF "## [$version]" CHANGELOG.md; then
-              echo "::error::CHANGELOG.md has no section for $version"
-              exit 1
-            fi
+            scripts/release-notes.sh "$version"
           fi
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - run: scripts/build-release.sh --version "$VERSION" --out dist
@@ -115,20 +114,16 @@ jobs:
           (cd dist && sha256sum --check --strict SHA256SUMS)
           test "$(find dist -type f | wc -l)" -eq 2
       - name: Take the notes from the changelog
-        run: |
-          awk -v heading="## [${TAG#v}]" '
-            index($0, heading) == 1 { found = 1; next }
-            found && /^## / { exit }
-            found { print }
-          ' CHANGELOG.md >notes.md
-          grep -q '[^[:space:]]' notes.md || {
-            echo "::error::CHANGELOG.md has no section for ${TAG#v}"
-            exit 1
-          }
+        run: scripts/release-notes.sh "${TAG#v}" >notes.md
       # A published version never changes. A draft is what an interrupted run leaves.
       - name: Create the release
         run: |
-          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if ! draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>error.txt)"; then
+            cat error.txt
+            # Any other error says nothing about the release, so it stops here.
+            grep -qx 'release not found' error.txt
+            draft=
+          fi
           case "$draft" in
             false)
               echo "::error::$TAG is already published; release a new version instead"
