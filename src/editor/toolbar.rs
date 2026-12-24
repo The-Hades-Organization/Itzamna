@@ -145,11 +145,11 @@ pub fn Toolbar() -> impl IntoView {
                 // Where space is short only the icon shows; the name stays for screen
                 // readers.
                 <img src="/icon.svg" alt="" width="28" height="28" class="size-7 shrink-0" />
-                <span class="sr-only text-sm font-semibold tracking-tight 2xl:not-sr-only">
+                <span class="sr-only text-sm font-semibold tracking-tight min-[1700px]:not-sr-only">
                     "Itzamna"
                 </span>
                 <input
-                    class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-40 2xl:w-52"
+                    class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-40 min-[1700px]:w-52"
                     prop:value=move || state.doc.with(|d| d.name.clone())
                     aria-label=i18n.text(|m| m.page_name)
                     data-pb="page-name"
@@ -180,7 +180,7 @@ pub fn Toolbar() -> impl IntoView {
                                 };
                                 view! {
                                     <select
-                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 2xl:max-w-44"
+                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 min-[1700px]:max-w-44"
                                         aria-label=i18n.text(|m| m.switch_page)
                                         data-pb="page-switcher"
                                         on:change:target=move |ev| open_doc(ev.target())
@@ -275,7 +275,7 @@ pub fn Toolbar() -> impl IntoView {
                     on_click=move || state.undo()
                 >
                     <ToolbarIcon glyph=Glyph::Undo />
-                    <span class="sr-only 2xl:not-sr-only">{i18n.text(|m| m.undo)}</span>
+                    <span class="sr-only min-[1700px]:not-sr-only">{i18n.text(|m| m.undo)}</span>
                 </ToolbarButton>
                 <ToolbarButton
                     label=i18n.text(|m| m.redo_hint)
@@ -284,7 +284,7 @@ pub fn Toolbar() -> impl IntoView {
                     on_click=move || state.redo()
                 >
                     <ToolbarIcon glyph=Glyph::Redo />
-                    <span class="sr-only 2xl:not-sr-only">{i18n.text(|m| m.redo)}</span>
+                    <span class="sr-only min-[1700px]:not-sr-only">{i18n.text(|m| m.redo)}</span>
                 </ToolbarButton>
                 <LanguageSelect />
                 <AccountButton />
