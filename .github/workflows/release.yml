@@ -11,8 +11,15 @@ on:
       - scripts/build-release.sh
       - scripts/release.Dockerfile
       - rust-toolchain.toml
+      # The regular CI runs neither cargo-leptos nor Tailwind, so a dependency that
+      # breaks them would only show up on the tag.
+      - .cargo/config.toml
+      - Cargo.toml
+      - Cargo.lock
       - package.json
       - package-lock.json
+      - style/**
+      - src/server/embedded.rs
 
 concurrency:
   group: release-${{ github.ref }}
@@ -28,13 +35,19 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Read the version and check the tag against it
+      - name: Read the version, and check the tag and the changelog against it
         run: |
           version="$(sed -n '/^\[package\]/,/^\[/{s/^version = "\(.*\)"/\1/p}' Cargo.toml)"
           test -n "$version"
-          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF_NAME != "v$version" ]]; then
-            echo "::error::the tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
-            exit 1
+          if [[ $GITHUB_REF == refs/tags/* ]]; then
+            if [[ $GITHUB_REF_NAME != "v$version" ]]; then
+              echo "::error::the tag is $GITHUB_REF_NAME, but Cargo.toml has version $version"
+              exit 1
+            fi
+            if ! grep -qF "## [$version]" CHANGELOG.md; then
+              echo "::error::CHANGELOG.md has no section for $version"
+              exit 1
+            fi
           fi
           echo "VERSION=$version" >>"$GITHUB_ENV"
       - run: scripts/build-release.sh --version "$VERSION" --out dist
@@ -53,7 +66,7 @@ jobs:
 
           base="http://$HOST:$PORT"
           get() { curl -fsS --max-time 30 -o "$2" -w '%{content_type}' "$base$1"; }
-          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused -o page.html "$base/"
+          curl -fsS --max-time 30 --retry 30 --retry-delay 1 --retry-connrefused -o page.html "$base/"
           grep -q data-pb-block page.html
           test -s data/page-builder.db
 
@@ -112,10 +125,18 @@ jobs:
             echo "::error::CHANGELOG.md has no section for ${TAG#v}"
             exit 1
           }
-      - name: Create the release or update its files
+      # A published version never changes. A draft is what an interrupted run leaves.
+      - name: Create the release
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --title "$TAG" --notes-file notes.md --verify-tag
-          fi
+          draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          case "$draft" in
+            false)
+              echo "::error::$TAG is already published; release a new version instead"
+              exit 1
+              ;;
+            true) gh release delete "$TAG" --yes ;;
+          esac
+          options=()
+          if [[ $TAG == *-* ]]; then options+=(--prerelease); fi
+          gh release create "$TAG" dist/* --title "$TAG" --notes-file notes.md --verify-tag "${options[@]}"
+          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = false
