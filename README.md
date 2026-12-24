@@ -4,109 +4,95 @@
 
 # Itzamna
 
-Gerador visual de landing pages, inteiro em Rust. Você arrasta blocos para o
-canvas, edita os textos direto na página, ajusta o tema — e exporta um projeto
-**cargo-leptos + Axum completo e hospedável**.
+[![CI](https://github.com/The-Hades-Organization/Itzamna/actions/workflows/ci.yml/badge.svg)](https://github.com/The-Hades-Organization/Itzamna/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Rust nightly](https://img.shields.io/badge/rust-nightly-orange.svg)
 
-São 22 blocos em cinco grupos: essenciais (navegação, hero, benefícios, CTA,
-rodapé), conteúdo (FAQ, lista, números, texto, comparativo, abas, passo a passo,
-texto + imagem, citação), conversão (planos, captura de e-mail, formulário),
-prova social (depoimentos, logos, equipe) e mídia (galeria, vídeo).
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Stack: [Leptos](https://leptos.dev) 0.8 (SSR + hydration), Axum, SQLite,
-Tailwind CSS v4. Os componentes seguem a linguagem visual do
-[rust-ui](https://rust-ui.com) (MIT).
+Itzamna is a visual landing page builder written in Rust. You drag blocks onto a canvas, edit the text in place, adjust the theme, and export a complete [Leptos](https://leptos.dev) + Axum project that you can build, change and host yourself.
 
-## Rodar
+It is for Rust developers who want to assemble a page visually and still own ordinary code at the end. The exported project does not depend on a running Itzamna.
 
-Requer Node (para o Tailwind) e a toolchain fixada em `rust-toolchain.toml`.
+[Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
-```bash
-rustup target add wasm32-unknown-unknown
+> [!WARNING]
+> **Itzamna has no authentication.** Anyone who can reach the server can read, change, delete and export every page. Run it on your own machine, or put access control in front of it (a VPN, an SSH tunnel, or a reverse proxy that requires login). Setting `PORT` makes the server listen on every network interface instead of `127.0.0.1`; add `HOST=127.0.0.1` to keep it local.
+
+> [!NOTE]
+> Itzamna is pre-1.0 and has no published release: you run it from source, and the format of saved pages can still change.
+>
+> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, autosave to SQLite, several pages, desktop, tablet and phone previews, and project export.
+> - **Still open:** user accounts, deleting a page from the editor, and image upload (images are referenced by URL). The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
+
+## Quick start
+
+You need [rustup](https://rustup.rs) and Node.js 20 or newer (for Tailwind CSS). `rust-toolchain.toml` pins the nightly toolchain and the wasm target.
+
+```sh
+rustup toolchain install     # installs what rust-toolchain.toml pins
 cargo install --locked cargo-leptos
 npm install
-
-cargo leptos watch     # http://127.0.0.1:3000
+cargo leptos watch           # http://127.0.0.1:3000
 ```
 
-O banco (`data/page-builder.db`) é criado sozinho na primeira execução.
+The database, `data/page-builder.db`, is created on the first run. Set `DATABASE_URL` to keep it somewhere else, for example `sqlite:///var/data/page-builder.db`.
 
-## A decisão que sustenta o resto
+## Blocks
 
-O markup dos blocos existe **uma única vez**. O crate `pb_blocks` é renderizado
-no canvas do editor *e* vai vendorizado dentro do projeto exportado — o codegen
-não emite nenhum `view!` em string, só a composição e as props por extenso. É
-isso que impede o editor e o export de divergirem, e o teste
-`generated_project_compiles` é o que mantém a promessa honesta.
-
-A diferença entre os dois lados é a feature `editable` de `pb_blocks`: ligada, os
-textos viram `contenteditable`; desligada, viram nós de texto comuns e nenhuma
-linha de código de edição chega ao wasm publicado.
-
-## Estrutura
-
-| Caminho | O que é |
+| Group | Blocks |
 |---|---|
-| `crates/pb_model` | `Document`, `Theme`, props dos blocos. Sem dependência de UI. |
-| `crates/pb_blocks` | Os 22 blocos e as primitivas de UI. Compartilhado com o export. |
-| `crates/pb_export` | Codegen do `src/page.rs` e montagem do zip. Só servidor. |
-| `src/editor` | Paleta, canvas, drag-and-drop, inspetor, barra superior. |
-| `src/state` | `EditorState`, histórico de undo/redo. |
-| `src/api` | Server functions de persistência (SQLite). |
+| Essentials | Navigation, hero, features, call to action, footer |
+| Content | FAQ, checklist, stats, rich text, comparison, feature tabs, steps, text with image, quote |
+| Conversion | Pricing, newsletter, contact form |
+| Social proof | Testimonials, client logos, team |
+| Media | Gallery, video |
 
-## Quatro detalhes que não são óbvios
+## What you export
 
-**A edição inline só grava no `blur`.** Escrever no signal a cada tecla
-re-renderizaria o bloco e destruiria o caret — um debounce não resolveria, só
-adiaria. Enquanto o campo tem foco, o DOM é a fonte da verdade. De quebra, o
-undo fica com uma entrada por edição, e não por caractere.
+The export button downloads a zip with a cargo-leptos project. `src/page.rs` holds your page as one component per block with its props written out, and `crates/pb_blocks` holds the source of the blocks. A checkbox adds a `Dockerfile`, a `docker-compose.yml` and a `fly.toml`.
 
-**O drop usa o índice que o indicador mostrou**, e não um recalculado na hora do
-`drop`. Recalcular abre a chance de o bloco cair num lugar diferente daquele que
-a linha azul prometia.
+The canvas and the exported page render the same `pb_blocks` crate, so the block markup exists only once. [Architecture](docs/architecture.md) explains this and the other design decisions.
 
-**Os blocos usam container queries (`@container`), não breakpoints de viewport.**
-É o que faz a prévia de tablet/celular funcionar só estreitando o canvas, sem
-iframe — e deixa a página exportada reutilizável dentro de qualquer coluna.
+## Languages
 
-**As abas de recursos trocam por CSS, não por JavaScript.** Um `<input
-type="radio">` escondido por aba e as variantes `peer-checked/tabN:` do Tailwind
-dão conta — o que mantém a página exportada inteiramente estática. O preço é o
-teto de cinco abas em `MAX_TABS`: o Tailwind só enxerga classes escritas
-literalmente no fonte, então cada aba possível tem a sua linha em
-`tab_classes()`. Um `format!("peer/tab{i}")` compilaria e não geraria CSS nenhum.
+The editor is available in English and Brazilian Portuguese. It uses the language you picked in the toolbar, then the one your browser asks for, then English.
 
-## Testes
+New pages and new blocks start in the language of the interface. Changing it does not translate text already written. Each page also has a language of its own, set in the Theme tab and declared in the exported HTML. Pages saved before this option existed open as Brazilian Portuguese.
 
-```bash
-cargo test -p pb_model -p pb_export           # modelo e codegen
-cargo test -p pb_export -- --ignored          # compila o projeto exportado (~1 min)
+## Project layout
+
+| Path | What it holds |
+|---|---|
+| `crates/pb_model` | The document, the theme and the props of each block. No UI dependency. |
+| `crates/pb_blocks` | The blocks and the UI primitives, shared with the exported project. |
+| `crates/pb_export` | Generation of `src/page.rs` and of the zip. Server only. |
+| `crates/pb_i18n` | The strings of the editor in each language. |
+| `src/editor` | Palette, canvas, drag and drop, inspector, toolbar. |
+| `src/state` | Editor state and undo history. |
+| `src/api` | Server functions and SQLite persistence. |
+| `tests/e2e` | Browser tests (Puppeteer). |
+
+## Tests
+
+```sh
+cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
+cargo test -p itzamna --no-default-features --features ssr   # server and editor state
+cargo test -p pb_export -- --ignored     # type-checks an exported project; takes minutes
 ```
 
-Hidratação, drag-and-drop, `contenteditable` e autosave não dão para testar em
-Rust; ficam em `tests/e2e/` (Puppeteer). Veja o README de lá.
-
-## No celular
-
-O editor é usável no telefone. Abaixo de `lg` a paleta e o inspetor deixam de
-ser colunas e viram gavetas sobrepostas, abertas pelos dois botões que ficam
-presos nas pontas da barra superior; o canvas ocupa a largura toda. Como
-arrastar não existe em touch, a paleta adiciona o bloco ao fim ao toque, e a
-reordenação fica com os botões ↑/↓ da moldura do bloco.
-
-Vale reparar que aqui os cortes são de **viewport** (`lg:`), ao contrário dos
-blocos, que respondem à largura do canvas por container query. São duas coisas
-diferentes no mesmo projeto: o chrome do editor reage ao aparelho, o conteúdo da
-página reage ao espaço em que está desenhado.
+Hydration, drag and drop, inline editing, autosave and language switching need a real browser: see [tests/e2e](tests/e2e/README.md).
 
 ## Deploy
 
-Há um `Dockerfile` e um `render.yaml` prontos na raiz — o serviço sobe no Render
-como blueprint, sem formulário a preencher. Passo a passo, persistência do
-SQLite e como testar a imagem localmente: [`DEPLOY.md`](DEPLOY.md).
+The repository has a script that builds a single self-contained binary, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the authentication warning at the top of this page first.
 
-## Licença dos componentes
+## Contributing
 
-As classes Tailwind dos componentes de UI vêm do rust-ui (MIT), os ícones do
-[Lucide](https://lucide.dev) (ISC) e as marcas das redes sociais do
-[Simple Icons](https://simpleicons.org) (CC0).
+Issues and pull requests are welcome in English or Brazilian Portuguese. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+## License and credits
+
+Itzamna is released under the [MIT License](LICENSE), including the crates copied into exported projects.
+
+The Tailwind classes of some UI components come from [rust-ui](https://rust-ui.com) (MIT), the icons from [Lucide](https://lucide.dev) (ISC) and the social network logos from [Simple Icons](https://simpleicons.org) (CC0). Their notices are in [docs/third-party.md](docs/third-party.md).

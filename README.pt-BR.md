@@ -1,0 +1,100 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="Itzamna: arraste os blocos, fique com o código. Construtor visual de páginas que exporta um projeto Leptos + Axum completo." width="100%">
+</p>
+
+# Itzamna
+
+[![CI](https://github.com/The-Hades-Organization/Itzamna/actions/workflows/ci.yml/badge.svg)](https://github.com/The-Hades-Organization/Itzamna/actions/workflows/ci.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+![Rust nightly](https://img.shields.io/badge/rust-nightly-orange.svg)
+
+[English](README.md) · **Português (Brasil)**
+
+O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrasta blocos para o canvas, edita os textos direto na página, ajusta o tema e exporta um projeto [Leptos](https://leptos.dev) + Axum completo, para compilar, alterar e hospedar onde quiser.
+
+É para quem programa em Rust, quer montar a página visualmente e, no fim, ficar com código comum na mão. O projeto exportado não depende de um Itzamna rodando.
+
+[Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
+
+> [!WARNING]
+> **O Itzamna não tem autenticação.** Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas. Rode na sua máquina ou ponha um controle de acesso na frente (VPN, túnel SSH ou proxy reverso com login). Com a variável `PORT` definida, o servidor passa a escutar em todas as interfaces de rede, e não só em `127.0.0.1`; acrescente `HOST=127.0.0.1` para mantê-lo local.
+
+> [!NOTE]
+> O Itzamna está antes da 1.0 e ainda não tem release publicada: ele roda a partir do código-fonte, e o formato das páginas salvas ainda pode mudar.
+>
+> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, prévia de desktop, tablet e celular e a exportação do projeto.
+> - **Em aberto:** contas de usuário, apagar uma página pelo editor e envio de imagens (elas entram por URL). Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
+
+## Como rodar
+
+Você precisa do [rustup](https://rustup.rs) e do Node.js 20 ou mais novo (para o Tailwind CSS). O `rust-toolchain.toml` fixa a toolchain nightly e o target wasm.
+
+```sh
+rustup toolchain install     # instala o que o rust-toolchain.toml fixa
+cargo install --locked cargo-leptos
+npm install
+cargo leptos watch           # http://127.0.0.1:3000
+```
+
+O banco, `data/page-builder.db`, é criado na primeira execução. Para guardá-lo em outro lugar, defina `DATABASE_URL`, por exemplo `sqlite:///var/data/page-builder.db`.
+
+## Blocos
+
+| Grupo | Blocos |
+|---|---|
+| Essenciais | Navegação, hero, benefícios, chamada para ação, rodapé |
+| Conteúdo | Perguntas frequentes, lista de itens, números, texto, comparativo, abas de recursos, passo a passo, texto com imagem, citação |
+| Conversão | Planos, captura de e-mail, formulário de contato |
+| Prova social | Depoimentos, logos de clientes, equipe |
+| Mídia | Galeria, vídeo |
+
+## O que você exporta
+
+O botão de exportar baixa um zip com um projeto cargo-leptos. O `src/page.rs` traz a sua página, um componente por bloco com as props por extenso, e o `crates/pb_blocks` traz o código dos blocos. Uma caixa de seleção acrescenta `Dockerfile`, `docker-compose.yml` e `fly.toml`.
+
+O canvas e a página exportada usam o mesmo crate `pb_blocks`, então o markup de cada bloco existe uma vez só. A página de [arquitetura](docs/architecture.md) explica essa e as outras decisões de projeto.
+
+## Idiomas
+
+O editor está disponível em inglês e em português do Brasil. Vale o idioma escolhido na barra superior, depois o que o navegador pede e, por fim, o inglês.
+
+Páginas e blocos novos nascem no idioma da interface. Trocar o idioma não traduz o que já foi escrito. Cada página também tem um idioma próprio, definido na aba Tema e declarado no HTML exportado. Páginas salvas antes dessa opção abrem como português do Brasil.
+
+A documentação em `docs/` é em inglês.
+
+## Estrutura
+
+| Caminho | O que tem |
+|---|---|
+| `crates/pb_model` | O documento, o tema e as props de cada bloco. Sem dependência de UI. |
+| `crates/pb_blocks` | Os blocos e as primitivas de UI, compartilhados com o projeto exportado. |
+| `crates/pb_export` | Geração do `src/page.rs` e do zip. Só no servidor. |
+| `crates/pb_i18n` | Os textos do editor em cada idioma. |
+| `src/editor` | Paleta, canvas, arrastar e soltar, inspetor, barra superior. |
+| `src/state` | Estado do editor e histórico de desfazer. |
+| `src/api` | Server functions e persistência em SQLite. |
+| `tests/e2e` | Testes de navegador (Puppeteer). |
+
+## Testes
+
+```sh
+cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
+cargo test -p itzamna --no-default-features --features ssr   # servidor e estado do editor
+cargo test -p pb_export -- --ignored     # checa os tipos de um projeto exportado; leva minutos
+```
+
+Hidratação, arrastar e soltar, edição na página, salvamento automático e troca de idioma precisam de um navegador de verdade: veja [tests/e2e](tests/e2e/README.md).
+
+## Deploy
+
+O repositório traz um script que gera um binário único e autocontido, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso sobre autenticação no começo desta página.
+
+## Como contribuir
+
+Issues e pull requests são bem-vindos em português ou inglês. Leia antes o [CONTRIBUTING.md](CONTRIBUTING.md#contribuindo-com-o-itzamna) e reporte vulnerabilidades de forma privada, como descreve o [SECURITY.md](SECURITY.md#política-de-segurança).
+
+## Licença e créditos
+
+O Itzamna sai sob a [licença MIT](LICENSE), que vale também para os crates copiados para os projetos exportados.
+
+As classes Tailwind de alguns componentes de UI vêm do [rust-ui](https://rust-ui.com) (MIT), os ícones do [Lucide](https://lucide.dev) (ISC) e os logos das redes sociais do [Simple Icons](https://simpleicons.org) (CC0). Os avisos de licença estão em [docs/third-party.md](docs/third-party.md).
