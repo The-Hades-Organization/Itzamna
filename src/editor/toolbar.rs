@@ -139,7 +139,9 @@ pub fn Toolbar() -> impl IntoView {
             <div class="flex items-center gap-2 lg:contents">
                 <PanelToggle panel=Panel::Palette label=i18n.text(|m| m.blocks)>"☰"</PanelToggle>
                 <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
-                <span class="hidden text-sm font-semibold tracking-tight lg:inline">
+                // Below `lg` only the icon shows; the name stays for screen readers.
+                <img src="/icon.svg" alt="" width="28" height="28" class="size-7 shrink-0" />
+                <span class="sr-only text-sm font-semibold tracking-tight lg:not-sr-only">
                     "Itzamna"
                 </span>
                 <input
