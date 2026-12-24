@@ -1,10 +1,5 @@
-# Blueprint do Render.
-#
-# No painel: New > Blueprint > aponte para este repositorio. O Render le este
-# arquivo e cria o servico ja configurado, sem preencher formulario.
-#
-# Tudo que muda entre um deploy e outro esta' aqui ou no Dockerfile — o codigo
-# nao tem nada especifico do Render, so' o respeito a variavel PORT.
+# Render blueprint. In the dashboard: New > Blueprint, then select this repository.
+# See docs/deploy.md.
 
 services:
   - type: web
@@ -14,23 +9,18 @@ services:
     region: oregon
     dockerfilePath: ./Dockerfile
 
-    # A raiz e' o editor. Serve de health check porque exercita o caminho
-    # completo: rota do Leptos, SSR e uma leitura no SQLite.
+    # The editor itself: covers the route, server rendering and a SQLite read.
     healthCheckPath: /
 
     envVars:
-      # O caminho aponta para dentro de /var/data — o ponto de montagem do
-      # disco. Com disco, o banco sobrevive a deploys; sem disco, o diretorio
-      # existe do mesmo jeito e o banco e' recriado vazio a cada arranque.
+      # /var/data is the mount point of the disk below. Without the disk, the
+      # database is created empty on each start.
       - key: DATABASE_URL
         value: sqlite:///var/data/page-builder.db
 
-    # ATENCAO: o sistema de arquivos do Render e' efemero. No plano free os
-    # documentos salvos somem a cada deploy, restart ou hibernacao (o free
-    # hiberna apos ~15 min sem trafego).
-    #
-    # Para persistir de verdade: troque `plan: free` por `plan: starter` e
-    # descomente o bloco abaixo. Disco nao e' oferecido no plano free.
+    # The free plan has a temporary file system: saved pages are lost on each
+    # deploy, restart or hibernation. To keep them, change the plan to `starter`
+    # and uncomment the disk.
     #
     # disk:
     #   name: page-builder-data

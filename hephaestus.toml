@@ -1,0 +1,21 @@
+# Desired state of the app for Hephaestus. See docs/deploy.md.
+#
+# There is no [domains] section on purpose: the editor has no login, so anyone
+# who reaches it can change or delete every page.
+version = 1
+
+[app]
+name = "itzamna"
+port = 9030
+memory_max_mb = 256
+cpu_quota_percent = 100
+workdir_data = false
+instances = 1
+
+[deploy]
+# SQLite has a single writer process here: never run two versions side by side.
+strategy = "restart"
+health_url = "http://127.0.0.1:9030/pkg/itzamna.css"
+
+[env]
+expect = ["DATABASE_URL", "HOST", "LEPTOS_ENV"]
