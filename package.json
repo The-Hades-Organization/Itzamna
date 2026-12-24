@@ -1,5 +1,5 @@
 {
-  "name": "page-builder",
+  "name": "itzamna",
   "private": true,
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",

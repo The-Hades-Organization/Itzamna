@@ -1,5 +1,5 @@
 [package]
-name = "page_builder"
+name = "itzamna"
 version = "0.1.0"
 edition = "2024"
 
@@ -105,7 +105,7 @@ codegen-units = 1
 panic = "abort"
 
 [package.metadata.leptos]
-output-name = "page_builder"
+output-name = "itzamna"
 site-root = "target/site"
 site-pkg-dir = "pkg"
 tailwind-input-file = "style/main.css"

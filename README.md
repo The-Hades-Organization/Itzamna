@@ -1,4 +1,4 @@
-# Page Builder
+# Itzamna
 
 Gerador visual de landing pages, inteiro em Rust. Você arrasta blocos para o
 canvas, edita os textos direto na página, ajusta o tema — e exporta um projeto

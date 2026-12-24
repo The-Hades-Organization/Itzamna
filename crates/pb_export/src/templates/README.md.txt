@@ -1,6 +1,6 @@
 # __NAME__
 
-Landing page em Rust + [Leptos](https://leptos.dev), gerada pelo Page Builder.
+Landing page em Rust + [Leptos](https://leptos.dev), gerada pelo Itzamna.
 Daqui em diante e' um projeto comum: `src/page.rs` e' a pagina, e os blocos sao
 componentes normais em `crates/pb_blocks`.
 

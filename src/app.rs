@@ -31,9 +31,9 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
 
     view! {
-        <Stylesheet id="leptos" href="/pkg/page_builder.css" />
+        <Stylesheet id="leptos" href="/pkg/itzamna.css" />
         <Link rel="icon" type_="image/svg+xml" href="/favicon.svg" />
-        <Title text="Page Builder" />
+        <Title text="Itzamna" />
         <Router>
             <Routes fallback=|| view! { <p class="p-8">"Página não encontrada"</p> }>
                 <Route path=StaticSegment("") view=EditorRoute />

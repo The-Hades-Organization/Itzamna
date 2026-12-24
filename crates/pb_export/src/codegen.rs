@@ -70,7 +70,7 @@ pub fn page_rs(doc: &Document) -> String {
     out.push_str(
         "//! A landing page.\n\
          //!\n\
-         //! Gerado pelo Page Builder — mas daqui em diante e' codigo comum: edite a\n\
+         //! Gerado pelo Itzamna — mas daqui em diante e' codigo comum: edite a\n\
          //! vontade, os blocos sao componentes normais de `pb_blocks`.\n\
          //!\n\
          //! O `block=BlockId(n)` identifica o bloco dentro da pagina. Ele so' tem\n\

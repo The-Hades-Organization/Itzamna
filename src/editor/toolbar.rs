@@ -44,7 +44,7 @@ pub fn Toolbar() -> impl IntoView {
                 <PanelToggle panel=Panel::Palette label="Blocos">"☰"</PanelToggle>
                 <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
                 <span class="hidden text-sm font-semibold tracking-tight lg:inline">
-                    "Page Builder"
+                    "Itzamna"
                 </span>
                 <input
                     class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-52"

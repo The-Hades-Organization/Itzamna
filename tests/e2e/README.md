@@ -9,7 +9,7 @@ Chrome de verdade.
 ```bash
 # 1. suba o servidor
 cargo leptos build && \
-  LEPTOS_SITE_ROOT=target/site LEPTOS_SITE_ADDR=127.0.0.1:3000 ./target/debug/page_builder &
+  LEPTOS_SITE_ROOT=target/site LEPTOS_SITE_ADDR=127.0.0.1:3000 ./target/debug/itzamna &
 
 # 2. instale o driver e rode
 cd tests/e2e && npm install

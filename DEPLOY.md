@@ -74,10 +74,10 @@ já compiladas.
 São **duas cozidas**, porque o `cargo leptos` compila duas vezes:
 
 ```
-cargo build --package=page_builder --bin=page_builder \
+cargo build --package=itzamna --bin=itzamna \
             --no-default-features --features=ssr --release
 
-cargo build --package=page_builder --lib --target-dir=target/front \
+cargo build --package=itzamna --lib --target-dir=target/front \
             --target=wasm32-unknown-unknown \
             --no-default-features --features=hydrate --profile=wasm-release
 ```
@@ -127,14 +127,14 @@ Railway ou Heroku.
 Vale a pena antes de gastar um deploy: o build é o mesmo.
 
 ```bash
-docker build -t page-builder .
-docker run --rm -p 8080:8080 -e PORT=8080 page-builder
+docker build -t itzamna .
+docker run --rm -p 8080:8080 -e PORT=8080 itzamna
 ```
 
 `http://localhost:8080` deve mostrar o editor. Vale conferir três coisas, que
 são exatamente as que quebram calado num deploy:
 
-- `/pkg/page_builder.css` volta com dezenas de KB, e não vazio — se vier vazio,
+- `/pkg/itzamna.css` volta com dezenas de KB, e não vazio — se vier vazio,
   o Tailwind não rodou;
 - o HTML de `/` já vem com os blocos renderizados (`data-pb-block`), o que prova
   que o SSR e o SQLite subiram;
@@ -143,7 +143,7 @@ são exatamente as que quebram calado num deploy:
 Para exercitar também a persistência com disco:
 
 ```bash
-docker run --rm -p 8080:8080 -e PORT=8080 -v pb-data:/var/data page-builder
+docker run --rm -p 8080:8080 -e PORT=8080 -v pb-data:/var/data itzamna
 ```
 
 O banco fica em `/var/data/page-builder.db` e sobrevive à recriação do
@@ -156,7 +156,7 @@ container — é o mesmo mecanismo do disco do Render.
 | `PORT` | — | Injetada pelo Render. Vence o `site-addr`. |
 | `DATABASE_URL` | `sqlite:///var/data/page-builder.db` | Arquivo do SQLite. O diretório é criado no arranque. |
 | `LEPTOS_SITE_ROOT` | `./site` | Onde o `cargo leptos build` deixou os assets. |
-| `LEPTOS_OUTPUT_NAME` | `page_builder` | Nome do bundle wasm/CSS servido em `/pkg`. |
+| `LEPTOS_OUTPUT_NAME` | `itzamna` | Nome do bundle wasm/CSS servido em `/pkg`. |
 | `LEPTOS_ENV` | `PROD` | Desliga o que é de desenvolvimento. |
 
 ## Limitação conhecida do plano free

@@ -11,7 +11,7 @@ async fn main() {
     use leptos::logging::log;
     use leptos::prelude::*;
     use leptos_axum::{LeptosRoutes, generate_route_list};
-    use page_builder::app::{App, shell};
+    use itzamna::app::{App, shell};
 
     let db_url = std::env::var("DATABASE_URL")
         .unwrap_or_else(|_| "sqlite://data/page-builder.db".to_string());
@@ -19,7 +19,7 @@ async fn main() {
     {
         let _ = tokio::fs::create_dir_all(dir).await;
     }
-    page_builder::api::db::init(&db_url)
+    itzamna::api::db::init(&db_url)
         .await
         .expect("falha ao abrir o banco");
 
@@ -64,7 +64,7 @@ async fn export_handler(
     axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
 ) -> Result<(axum::http::HeaderMap, Vec<u8>), (axum::http::StatusCode, String)> {
     use axum::http::{HeaderMap, StatusCode, header};
-    use page_builder::api::documents::load_document;
+    use itzamna::api::documents::load_document;
     use pb_export::{ExportOptions, export_zip, slug};
 
     let Some(id) = file.strip_suffix(".zip") else {

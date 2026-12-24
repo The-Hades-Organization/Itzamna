@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 #
-# Imagem de producao do page-builder (usada pelo Render via render.yaml).
+# Imagem de producao do Itzamna (usada pelo Render via render.yaml).
 #
 # A stage de build parte do Node, e nao do Rust: o Tailwind v4 exige Node >= 20
 # e o que o Debian empacota fica atras disso, enquanto instalar Rust em cima do
@@ -85,13 +85,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY --from=builder /app/target/release/page_builder ./page_builder
+COPY --from=builder /app/target/release/itzamna ./itzamna
 COPY --from=builder /app/target/site ./site
 
 # get_configuration(None) le a configuracao destas variaveis: no container nao
 # existe Cargo.toml de onde herda-las.
 ENV LEPTOS_ENV=PROD \
-    LEPTOS_OUTPUT_NAME=page_builder \
+    LEPTOS_OUTPUT_NAME=itzamna \
     LEPTOS_SITE_ROOT=./site \
     LEPTOS_SITE_PKG_DIR=pkg \
     LEPTOS_SITE_ADDR=0.0.0.0:3000
@@ -101,4 +101,4 @@ ENV LEPTOS_ENV=PROD \
 ENV DATABASE_URL=sqlite:///var/data/page-builder.db
 
 EXPOSE 3000
-CMD ["./page_builder"]
+CMD ["./itzamna"]
