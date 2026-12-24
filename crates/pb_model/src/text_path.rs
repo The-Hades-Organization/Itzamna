@@ -1,13 +1,13 @@
-//! Enderecamento de campos de texto por caminho.
+//! Addressing of text fields by path.
 //!
-//! A edicao inline no canvas precisa dizer "o usuario mudou *este* texto" sem
-//! que o editor conheca o formato de cada bloco. O contrato e' um caminho em
-//! string — `"title"`, `"items.2.question"`, `"columns.0.links.1.label"` — que
-//! o bloco emite ao renderizar e o modelo resolve aqui.
+//! Inline editing on the canvas needs to say "the user changed *this* text"
+//! without the editor knowing the shape of each block. The contract is a string
+//! path — `"title"`, `"items.2.question"`, `"columns.0.links.1.label"` — that the
+//! block emits when rendering and the model resolves here.
 
 use crate::blocks::*;
 
-/// Separa o primeiro segmento do resto do caminho.
+/// Splits the first segment from the rest of the path.
 fn split(path: &str) -> (&str, Option<&str>) {
     match path.split_once('.') {
         Some((head, rest)) => (head, Some(rest)),
@@ -15,7 +15,7 @@ fn split(path: &str) -> (&str, Option<&str>) {
     }
 }
 
-/// Resolve `head` como indice de `items` e delega o resto para `f`.
+/// Resolves `head` as an index into `items` and delegates the rest to `f`.
 fn at<T, R>(items: &mut [T], head: &str, rest: Option<&str>, f: impl FnOnce(&mut T, &str) -> R) -> Option<R> {
     let index: usize = head.parse().ok()?;
     let rest = rest?;
@@ -30,7 +30,7 @@ fn at_ref<'a, T, R>(items: &'a [T], head: &str, rest: Option<&str>, f: impl FnOn
     Some(f(item, rest))
 }
 
-/// Uma lista de textos soltos, endereçada so' pelo indice: `"bullets.2"`.
+/// A list of loose texts, addressed by index alone: `"bullets.2"`.
 fn str_at(items: &mut [String], rest: &str, value: String) -> bool {
     let (i, _) = split(rest);
     i.parse::<usize>()
@@ -68,11 +68,11 @@ fn link_get<'a>(link: &'a Link, path: &str) -> Option<&'a str> {
 }
 
 impl BlockProps {
-    /// Escreve `value` no campo de texto em `path`.
+    /// Writes `value` to the text field at `path`.
     ///
-    /// Devolve `false` se o caminho nao existe neste bloco — o que acontece
-    /// legitimamente quando o tipo do bloco muda enquanto uma edicao inline
-    /// estava aberta, e por isso e' um retorno e nao um panic.
+    /// Returns `false` if the path does not exist in this block — which happens
+    /// legitimately when the block's type changes while an inline edit was open,
+    /// and that is why it is a return value and not a panic.
     pub fn set_text(&mut self, path: &str, value: String) -> bool {
         let (head, rest) = split(path);
         match self {
@@ -376,7 +376,7 @@ impl BlockProps {
         }
     }
 
-    /// Le o campo de texto em `path`. Espelha [`BlockProps::set_text`].
+    /// Reads the text field at `path`. Mirrors [`BlockProps::set_text`].
     pub fn get_text(&self, path: &str) -> Option<&str> {
         let (head, rest) = split(path);
         match self {

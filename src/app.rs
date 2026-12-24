@@ -6,12 +6,13 @@ use pb_blocks::editable::{EditContext, TextEdit};
 
 use crate::api::documents::{OpenDocument, open_latest};
 use crate::editor::{Canvas, Inspector, Palette, Toolbar};
+use crate::i18n::{initial_locale, provide_i18n, use_i18n};
 use crate::state::{EditorState, use_editor};
 
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
-        <html lang="pt-BR">
+        <html lang=initial_locale().tag()>
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -29,32 +30,36 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
+    let i18n = provide_i18n();
 
     view! {
         <Stylesheet id="leptos" href="/pkg/itzamna.css" />
         <Link rel="icon" type_="image/svg+xml" href="/favicon.svg" />
         <Title text="Itzamna" />
         <Router>
-            <Routes fallback=|| view! { <p class="p-8">"Página não encontrada"</p> }>
+            <Routes fallback=move || view! { <p class="p-8">{i18n.text(|m| m.page_not_found)}</p> }>
                 <Route path=StaticSegment("") view=EditorRoute />
             </Routes>
         </Router>
     }
 }
 
-/// Carrega o documento antes de montar o editor.
+/// Loads the document before mounting the editor.
 ///
-/// Como e' um `Resource` lido dentro de `Suspense`, o SSR ja' entrega a pagina
-/// certa na primeira pintura — o editor nunca pisca um documento provisorio.
+/// Since it is a `Resource` read inside `Suspense`, SSR already delivers the right
+/// page on the first paint — the editor never flashes a provisional document.
 #[component]
 fn EditorRoute() -> impl IntoView {
-    let opened = Resource::new(|| (), |_| open_latest());
+    let i18n = use_i18n();
+    // Read untracked: the language decides how the first page is created, and
+    // changing it later must not load the document again over unsaved edits.
+    let opened = Resource::new(|| (), move |_| open_latest(i18n.locale_untracked()));
 
     view! {
-        <Suspense fallback=|| {
+        <Suspense fallback=move || {
             view! {
                 <div class="grid h-dvh place-items-center text-sm text-muted-foreground">
-                    "Carregando…"
+                    {i18n.text(|m| m.loading)}
                 </div>
             }
         }>
@@ -64,10 +69,11 @@ fn EditorRoute() -> impl IntoView {
                     .map(|result| match result {
                         Ok(open) => view! { <EditorShell open=open /> }.into_any(),
                         Err(e) => {
+                            let error = e.to_string();
                             view! {
                                 <div class="grid h-dvh place-items-center p-8 text-center">
                                     <p class="text-sm text-destructive">
-                                        {format!("Não foi possível abrir o editor: {e}")}
+                                        {move || (i18n.t().open_failed)(&error)}
                                     </p>
                                 </div>
                             }
@@ -84,8 +90,8 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
     let state = EditorState::new(open.id, open.doc);
     provide_context(state);
 
-    // Liga a edicao inline: os blocos emitem o caminho do campo e o novo valor;
-    // resolver esse caminho e' responsabilidade do modelo.
+    // Wires up inline editing: the blocks emit the field's path and the new value;
+    // resolving that path is the model's responsibility.
     provide_context(EditContext {
         on_commit: Callback::new(move |edit: TextEdit| {
             state.edit(move |doc| {
@@ -102,11 +108,11 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
     view! {
         <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
             <Toolbar />
-            // Em telas estreitas o canvas ocupa a largura toda e os dois
-            // paineis viram gavetas sobrepostas; a partir de `lg` volta a ser
-            // uma linha de tres colunas. Note que aqui os cortes sao de
-            // *viewport* (`lg:`), ao contrario dos blocos, que respondem a'
-            // largura do canvas por container query.
+            // On narrow screens the canvas takes the full width and the two panels
+            // become overlaid drawers; from `lg` up it is a row of three columns
+            // again. Note that the breakpoints here are *viewport* ones (`lg:`),
+            // unlike the blocks, which respond to the width of the canvas through
+            // container queries.
             <div class="relative flex min-h-0 flex-1">
                 <Palette />
                 <Canvas />
@@ -117,9 +123,9 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
     }
 }
 
-/// Escurece o canvas enquanto uma gaveta esta' aberta, e a fecha ao toque.
+/// Darkens the canvas while a drawer is open, and closes it on tap.
 ///
-/// So' existe abaixo de `lg`: com as colunas fixas nao ha' nada a fechar.
+/// Only exists below `lg`: with fixed columns there is nothing to close.
 #[component]
 fn Backdrop() -> impl IntoView {
     let state = use_editor();
@@ -134,11 +140,11 @@ fn Backdrop() -> impl IntoView {
     }
 }
 
-/// Salvamento automatico com atraso.
+/// Delayed autosave.
 ///
-/// O atraso existe porque uma sessao de edicao produz muitas mudancas por
-/// segundo (cada tecla de slider e' uma). Salvar a cada uma inundaria o
-/// servidor; salvar so' no fim perderia trabalho.
+/// The delay exists because an editing session produces many changes per second
+/// (every step of a slider is one). Saving on each would flood the server; saving
+/// only at the end would lose work.
 fn autosave(state: EditorState) {
     #[cfg(feature = "hydrate")]
     {
@@ -151,12 +157,12 @@ fn autosave(state: EditorState) {
         let pending: StoredValue<Option<TimeoutHandle>> = StoredValue::new(None);
 
         Effect::new(move |previous: Option<()>| {
-            // Acompanha o documento.
+            // Tracks the document.
             let doc = state.doc.get();
 
-            // A primeira execucao apenas registra a dependencia: o documento
-            // recem-carregado ja' esta' salvo, e gravá-lo de volta so' geraria
-            // trafego e mexeria no `updated_at` sem motivo.
+            // The first run only registers the dependency: the document just loaded
+            // is already saved, and writing it back would only generate traffic and
+            // touch `updated_at` for no reason.
             if previous.is_none() {
                 return;
             }
@@ -187,7 +193,7 @@ fn autosave(state: EditorState) {
     let _ = state;
 }
 
-/// Atalhos de teclado globais do editor.
+/// Global keyboard shortcuts of the editor.
 fn shortcuts(state: EditorState) {
     #[cfg(feature = "hydrate")]
     {

@@ -19,14 +19,14 @@ fn ids_are_unique_and_not_recycled() {
     let removed = doc.blocks[1].id;
     doc.remove(removed);
     let fresh = doc.push(BlockKind::Cta.default_props());
-    assert_ne!(fresh, removed, "id removido nao pode ser reaproveitado");
+    assert_ne!(fresh, removed, "a removed id must not be reused");
     assert_eq!(ids(&doc), vec![1, 3, 4]);
 }
 
 #[test]
 fn move_to_forward_accounts_for_own_removal() {
-    // [1,2,3,4]; mover o bloco 1 para a posicao de insercao 3 deve deixar
-    // [2,3,1,4] — nao [2,1,3,4], que seria o resultado de esquecer o ajuste.
+    // [1,2,3,4]; moving block 1 to insertion position 3 must leave [2,3,1,4] —
+    // not [2,1,3,4], which is what forgetting the adjustment would give.
     let mut doc = doc_with(4);
     doc.move_to(BlockId(1), 3);
     assert_eq!(ids(&doc), vec![2, 3, 1, 4]);
@@ -42,8 +42,8 @@ fn move_to_backward_needs_no_adjustment() {
 #[test]
 fn move_to_same_slot_is_a_noop() {
     let mut doc = doc_with(3);
-    doc.move_to(BlockId(2), 1); // ja' esta' no indice 1
-    doc.move_to(BlockId(2), 2); // posicao de insercao logo depois de si mesmo
+    doc.move_to(BlockId(2), 1); // already at index 1
+    doc.move_to(BlockId(2), 2); // insertion position right after itself
     assert_eq!(ids(&doc), vec![1, 2, 3]);
 }
 
@@ -86,7 +86,7 @@ fn every_block_kind_round_trips() {
         let props = kind.default_props();
         let json = serde_json::to_string(&props).unwrap();
         let back: BlockProps = serde_json::from_str(&json).unwrap();
-        assert_eq!(props, back, "falha no round-trip de {}", kind.slug());
+        assert_eq!(props, back, "round trip failed for {}", kind.slug());
         assert_eq!(back.kind(), kind);
     }
 }
@@ -104,7 +104,7 @@ fn theme_emits_both_color_schemes() {
     assert!(css.contains(":root {"));
     assert!(css.contains(".dark {"));
     assert!(css.contains("--primary: oklch(55.00% 0.1800 285.00)"));
-    // a primaria escura e' clareada e dessaturada em relacao a clara
+    // the dark primary is lightened and desaturated relative to the light one
     assert!(css.contains("--primary: oklch(65.00% 0.1530 285.00)"));
 }
 
@@ -116,11 +116,11 @@ fn canvas_theme_is_scoped_so_it_cannot_leak_into_the_builder_ui() {
     assert!(!css.contains(":root"));
 }
 
-/* ------------------------- enderecamento de texto -------------------------- */
+/* ------------------------- text addressing -------------------------- */
 
-/// Todo caminho que os blocos usam para edicao inline. Se um bloco emitir um
-/// caminho fora desta lista, a edicao silenciosamente nao aplica — entao a lista
-/// e' o contrato entre `pb_blocks` e o modelo.
+/// Every path the blocks use for inline editing. If a block emits a path outside
+/// this list, the edit silently does not apply — so the list is the contract
+/// between `pb_blocks` and the model.
 fn editable_paths(kind: BlockKind) -> Vec<&'static str> {
     match kind {
         BlockKind::Navbar => vec!["brand", "cta.label", "cta.href", "links.0.label", "links.2.href"],
@@ -230,13 +230,13 @@ fn every_editable_path_round_trips() {
             let marker = format!("<{path}>");
             assert!(
                 props.set_text(path, marker.clone()),
-                "{}: set_text falhou em `{path}`",
+                "{}: set_text failed at `{path}`",
                 kind.slug()
             );
             assert_eq!(
                 props.get_text(path),
                 Some(marker.as_str()),
-                "{}: get_text divergiu em `{path}`",
+                "{}: get_text disagreed at `{path}`",
                 kind.slug()
             );
         }
@@ -247,23 +247,22 @@ fn every_editable_path_round_trips() {
 fn unknown_paths_are_rejected_instead_of_panicking() {
     for kind in BlockKind::ALL {
         let mut props = kind.default_props();
-        for bad in ["nao_existe", "items.999.title", "items.abc.title", "", "title.extra"] {
+        for bad in ["missing", "items.999.title", "items.abc.title", "", "title.extra"] {
             assert!(
                 !props.set_text(bad, "x".into()),
-                "{}: `{bad}` deveria ser rejeitado",
+                "{}: `{bad}` should be rejected",
                 kind.slug()
             );
-            assert_eq!(props.get_text(bad), None, "{}: `{bad}` nao deveria resolver", kind.slug());
+            assert_eq!(props.get_text(bad), None, "{}: `{bad}` should not resolve", kind.slug());
         }
     }
 }
 
 #[test]
 fn optional_link_edit_is_a_noop_when_the_link_is_absent() {
-    let mut props = BlockProps::Cta(CtaProps {
-        secondary_cta: None,
-        ..CtaProps::default()
-    });
+    let mut props = BlockKind::Cta.default_props();
+    let BlockProps::Cta(CtaProps { secondary_cta, .. }) = &mut props else { unreachable!() };
+    *secondary_cta = None;
     assert!(!props.set_text("secondary_cta.label", "x".into()));
 }
 
@@ -271,7 +270,126 @@ fn optional_link_edit_is_a_noop_when_the_link_is_absent() {
 fn set_text_does_not_disturb_neighbours() {
     let mut props = BlockKind::Features.default_props();
     let before = props.get_text("items.1.title").unwrap().to_string();
-    props.set_text("items.0.title", "mudado".into());
-    assert_eq!(props.get_text("items.0.title"), Some("mudado"));
+    props.set_text("items.0.title", "changed".into());
+    assert_eq!(props.get_text("items.0.title"), Some("changed"));
     assert_eq!(props.get_text("items.1.title"), Some(before.as_str()));
+}
+
+/* -------------------------------- language --------------------------------- */
+
+/// A document as saved before `lang` existed, written out by hand so that a
+/// change to the serializer cannot silently change this fixture too.
+const LEGACY_DOCUMENT: &str = r##"{
+    "name": "Página antiga",
+    "theme": {
+        "primary": { "l": 55.0, "c": 0.18, "h": 285.0 },
+        "neutral_hue": 270.0,
+        "radius_rem": 0.625,
+        "font": "inter",
+        "dark": false
+    },
+    "blocks": [
+        {
+            "id": 1,
+            "props": {
+                "kind": "cta",
+                "variant": "band",
+                "title": "Pronto para começar?",
+                "subtitle": "",
+                "primary_cta": { "label": "Criar minha conta", "href": "#" },
+                "secondary_cta": null
+            }
+        }
+    ],
+    "next_id": 2
+}"##;
+
+#[test]
+fn documents_saved_without_a_language_open_as_portuguese() {
+    let doc: Document = serde_json::from_str(LEGACY_DOCUMENT).unwrap();
+    assert_eq!(doc.lang, Locale::PtBr);
+    assert_eq!(doc.name, "Página antiga");
+    assert_eq!(doc.blocks[0].props.get_text("title"), Some("Pronto para começar?"));
+
+    // From the first save on, the language is written explicitly.
+    let saved = serde_json::to_value(&doc).unwrap();
+    assert_eq!(saved["lang"], "pt-BR");
+}
+
+#[test]
+fn locale_serializes_as_its_tag() {
+    for locale in Locale::ALL {
+        assert_eq!(serde_json::to_value(locale).unwrap(), locale.tag());
+        assert_eq!(Locale::from_tag(locale.tag()), Some(locale));
+    }
+}
+
+#[test]
+fn tags_match_on_the_primary_subtag() {
+    assert_eq!(Locale::from_tag("en-GB"), Some(Locale::En));
+    assert_eq!(Locale::from_tag("PT"), Some(Locale::PtBr));
+    assert_eq!(Locale::from_tag("pt-PT"), Some(Locale::PtBr));
+    for unsupported in ["fr", "", "*", "ptx", "english"] {
+        assert_eq!(Locale::from_tag(unsupported), None, "`{unsupported}`");
+    }
+}
+
+#[test]
+fn the_starter_document_carries_its_language() {
+    assert_eq!(Document::starter().lang, Locale::En);
+    for locale in Locale::ALL {
+        assert_eq!(Document::starter_in(locale).lang, locale);
+    }
+}
+
+/// Everything in the props that is not copy: which fields exist, how long the
+/// lists are, numbers, booleans, and the enum choices.
+fn structure(key: &str, value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+
+    const CHOICES: [&str; 10] = [
+        "kind",
+        "variant",
+        "align",
+        "columns",
+        "icon",
+        "mark",
+        "orientation",
+        "image_side",
+        "ratio",
+        "network",
+    ];
+    match value {
+        // Empty stays empty: a field one language fills in and another leaves
+        // blank renders a different block.
+        Value::String(s) if !CHOICES.contains(&key) => Value::Bool(s.is_empty()),
+        // The items of a list are not choices, even when the list shares its
+        // name with one (`columns` in the comparison table).
+        Value::Array(items) => items.iter().map(|v| structure("", v)).collect(),
+        Value::Object(map) => {
+            Value::Object(map.iter().map(|(k, v)| (k.clone(), structure(k, v))).collect())
+        }
+        other => other.clone(),
+    }
+}
+
+#[test]
+fn every_language_starts_blocks_with_the_same_structure() {
+    for kind in BlockKind::ALL {
+        let reference = kind.default_props_in(Locale::default());
+        for locale in Locale::ALL {
+            let props = kind.default_props_in(locale);
+            assert_eq!(props.kind(), kind, "{} in {}", kind.slug(), locale.tag());
+            assert_eq!(
+                structure("", &serde_json::to_value(&props).unwrap()),
+                structure("", &serde_json::to_value(&reference).unwrap()),
+                "{} differs in {}",
+                kind.slug(),
+                locale.tag()
+            );
+            if locale != Locale::default() {
+                assert_ne!(props, reference, "{} is untranslated in {}", kind.slug(), locale.tag());
+            }
+        }
+    }
 }

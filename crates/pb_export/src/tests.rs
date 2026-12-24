@@ -1,5 +1,5 @@
 use super::*;
-use pb_model::{BlockKind, Document};
+use pb_model::{BlockKind, Document, Locale};
 
 fn paths(files: &[(String, Vec<u8>)]) -> Vec<&str> {
     files.iter().map(|(p, _)| p.as_str()).collect()
@@ -136,6 +136,36 @@ fn every_module_of_the_vendored_crates_travels() {
     // `cargo fmt` fail in the exported project.
     let files = project_files(&Document::starter(), ExportOptions::default());
     assert!(paths(&files).contains(&"crates/pb_model/src/tests.rs"));
+}
+
+#[test]
+fn exported_page_declares_the_language_of_the_document() {
+    let text_of = |doc: &Document, path: &str| {
+        project_files(doc, ExportOptions::default())
+            .into_iter()
+            .find(|(p, _)| p == path)
+            .map(|(_, c)| String::from_utf8(c).unwrap())
+            .unwrap()
+    };
+
+    for (locale, lang, not_found, empty) in [
+        (Locale::En, "<html lang=\"en\">", "Page not found", "This page has no blocks yet."),
+        (
+            Locale::PtBr,
+            "<html lang=\"pt-BR\">",
+            "Página não encontrada",
+            "Esta página ainda não tem blocos.",
+        ),
+    ] {
+        let mut doc = Document::blank("Test");
+        doc.lang = locale;
+        let app = text_of(&doc, "src/app.rs");
+        assert!(app.contains(lang), "{app}");
+        assert!(app.contains(not_found), "{app}");
+        assert!(!app.contains("__"), "a placeholder was left in app.rs: {app}");
+        assert!(text_of(&doc, "src/page.rs").contains(empty));
+        syn::parse_file(&app).expect("app.rs is not valid Rust");
+    }
 }
 
 #[test]

@@ -8,6 +8,7 @@
 
 mod codegen;
 mod rust_literal;
+mod text;
 
 use std::io::{Cursor, Write};
 
@@ -188,6 +189,8 @@ fn app_rs(doc: &Document) -> String {
         // The dark tokens live under `.dark`, so without the class the page
         // would come out light no matter what the editor showed.
         .replace("/*__DARK__*/", if doc.theme.dark { " class=\"dark\"" } else { "" })
+        .replace("__LANG__", doc.lang.tag())
+        .replace("__NOT_FOUND__", &format!("{:?}", text::not_found(doc.lang)))
         .replace("__TITLE__", &format!("{:?}", doc.name))
 }
 

@@ -6,6 +6,7 @@
 
 pub mod blocks;
 pub mod editable;
+pub mod hint;
 pub mod icon;
 pub mod ui;
 mod url;

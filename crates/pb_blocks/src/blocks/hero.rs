@@ -3,6 +3,7 @@ use pb_model::BlockId;
 use pb_model::blocks::{Align, HeroProps as HeroData, HeroVariant};
 
 use crate::editable::Text;
+use crate::hint::MissingImage;
 use crate::ui::{ButtonLink, ButtonSize, ButtonVariant, Container, Section};
 
 #[component]
@@ -101,7 +102,7 @@ fn HeroMedia(image_url: Option<String>) -> impl IntoView {
             .into_any(),
         None => view! {
             <div class="grid aspect-[4/3] w-full place-items-center rounded-xl border border-dashed border-border bg-muted/40 text-sm text-muted-foreground">
-                "Defina a imagem no painel de propriedades"
+                <MissingImage />
             </div>
         }
             .into_any(),

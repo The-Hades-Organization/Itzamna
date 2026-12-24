@@ -1,12 +1,14 @@
-//! Controles do painel de propriedades.
+//! Controls of the properties panel.
 //!
-//! Sao deliberadamente pequenos e nao-genericos: as escolhas viajam por indice
-//! e o chamador faz o mapeamento para o enum do modelo. Um `Select<T>` generico
-//! renderizaria igual e custaria bem mais atrito com o sistema de props do Leptos.
+//! They are deliberately small and non-generic: choices travel by index and the
+//! caller maps them to the model's enum. A generic `Select<T>` would render the
+//! same and cost far more friction with the Leptos props system.
 
 use leptos::prelude::*;
 
-/// Rotulo + controle.
+use crate::i18n::use_i18n;
+
+/// Label + control.
 #[component]
 pub fn Field(#[prop(into)] label: String, children: Children) -> impl IntoView {
     view! {
@@ -39,7 +41,7 @@ pub fn TextInput(
     }
 }
 
-/// Escolha entre poucas opcoes, como botoes segmentados.
+/// Choice between a few options, as segmented buttons.
 #[component]
 pub fn Choice(
     #[prop(into)] label: String,
@@ -126,7 +128,7 @@ pub fn Slider(
     }
 }
 
-/// Cabecalho de um grupo de campos.
+/// Heading of a group of fields.
 #[component]
 pub fn Group(#[prop(into)] title: String, children: Children) -> impl IntoView {
     view! {
@@ -137,7 +139,7 @@ pub fn Group(#[prop(into)] title: String, children: Children) -> impl IntoView {
     }
 }
 
-/// Barra de acoes de um item de lista: subir, descer, remover.
+/// Action bar of a list item: move up, move down, remove.
 #[component]
 pub fn ItemActions(
     #[prop(into)] title: String,
@@ -145,22 +147,23 @@ pub fn ItemActions(
     on_down: impl Fn() + Send + Sync + 'static,
     on_remove: impl Fn() + Send + Sync + 'static,
 ) -> impl IntoView {
+    let i18n = use_i18n();
     let btn = "grid size-8 place-items-center rounded text-sm text-muted-foreground \
                transition-colors hover:bg-accent hover:text-foreground lg:size-6 lg:text-xs";
     view! {
         <div class="flex items-center justify-between gap-2">
             <span class="truncate text-xs font-medium">{title}</span>
             <div class="flex shrink-0 items-center gap-0.5">
-                <button type="button" class=btn title="Subir" on:click=move |_| on_up()>
+                <button type="button" class=btn title=i18n.text(|m| m.move_up) on:click=move |_| on_up()>
                     "↑"
                 </button>
-                <button type="button" class=btn title="Descer" on:click=move |_| on_down()>
+                <button type="button" class=btn title=i18n.text(|m| m.move_down) on:click=move |_| on_down()>
                     "↓"
                 </button>
                 <button
                     type="button"
                     class=format!("{btn} hover:bg-destructive hover:text-destructive-foreground")
-                    title="Remover"
+                    title=i18n.text(|m| m.remove)
                     on:click=move |_| on_remove()
                 >
                     "✕"
@@ -170,7 +173,7 @@ pub fn ItemActions(
     }
 }
 
-/// Botao de "adicionar item" ao fim de uma lista.
+/// "Add item" button at the end of a list.
 #[component]
 pub fn AddButton(#[prop(into)] label: String, on_click: impl Fn() + Send + Sync + 'static) -> impl IntoView {
     view! {
@@ -184,17 +187,17 @@ pub fn AddButton(#[prop(into)] label: String, on_click: impl Fn() + Send + Sync 
     }
 }
 
-/// Uma lista de textos: reordenar, remover, acrescentar.
+/// A list of texts: reorder, remove, add.
 ///
-/// O texto em si e' editado no canvas — aqui so' se mexe na *composicao* da
-/// lista. Aparece em quase todo bloco novo, e escrever isso a mao treze vezes
-/// era a maior fonte de repeticao do painel.
+/// The text itself is edited on the canvas — only the *composition* of the list
+/// changes here. It appears in almost every block, and writing it by hand
+/// thirteen times was the panel's largest source of repetition.
 #[component]
 pub fn StringList(
     #[prop(into)] title: String,
     #[prop(into)] add_label: String,
     items: Vec<String>,
-    /// `(indice, -1 | 1)`
+    /// `(index, -1 | 1)`
     on_move: impl Fn(usize, isize) + Copy + Send + Sync + 'static,
     on_remove: impl Fn(usize) + Copy + Send + Sync + 'static,
     on_add: impl Fn() + Send + Sync + 'static,
@@ -220,7 +223,7 @@ pub fn StringList(
     }
 }
 
-/// Uma caixa por item de uma lista de objetos, com a barra de acoes no topo.
+/// One box per item of a list of objects, with the action bar on top.
 #[component]
 pub fn ItemBox(
     #[prop(into)] title: String,

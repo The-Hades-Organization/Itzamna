@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-/// Identificador de um bloco dentro de um documento.
+/// Identifier of a block within a document.
 ///
-/// E' um contador local ao documento, nao um UUID: os ids so' precisam ser
-/// unicos dentro da pagina, e isso evita depender de `getrandom` no wasm.
+/// It is a counter local to the document, not a UUID: ids only need to be unique
+/// within the page, and this avoids depending on `getrandom` in wasm.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct BlockId(pub u64);

@@ -3,6 +3,7 @@ use pb_model::BlockId;
 use pb_model::blocks::{FeatureTabsProps as FeatureTabsData, IconName, MAX_TABS};
 
 use crate::editable::Text;
+use crate::hint::MissingImage;
 use crate::icon::Icon;
 use crate::ui::{Container, Section, SectionHeading};
 
@@ -168,7 +169,7 @@ pub fn FeatureTabs(block: BlockId, props: FeatureTabsData) -> impl IntoView {
                                                 None => {
                                                     view! {
                                                         <span class="grid size-full place-items-center text-xs text-muted-foreground">
-                                                            "Imagem da aba"
+                                                            <MissingImage />
                                                         </span>
                                                     }
                                                         .into_any()

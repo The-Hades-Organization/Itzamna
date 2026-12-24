@@ -1,14 +1,14 @@
-//! Blocos de midia: galeria de imagens e video.
+//! Media blocks: image gallery and video.
 //!
-//! Imagens e videos entram por URL. Nao ha' upload na v1 — o builder nao tem
-//! storage, e um `<img src>` apontando para fora funciona igual na pagina
-//! exportada.
+//! Images and videos come in by URL. There is no upload in v1 — the builder has
+//! no storage, and an `<img src>` pointing elsewhere works just the same on the
+//! exported page.
 
 use serde::{Deserialize, Serialize};
 
 use super::common::{Columns, Ratio};
 
-/* --------------------------------- galeria ---------------------------------- */
+/* --------------------------------- gallery ---------------------------------- */
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GalleryItem {
@@ -27,25 +27,6 @@ pub struct GalleryProps {
     pub items: Vec<GalleryItem>,
 }
 
-impl Default for GalleryProps {
-    fn default() -> Self {
-        Self {
-            eyebrow: String::new(),
-            title: "Galeria".into(),
-            subtitle: String::new(),
-            columns: Columns::Three,
-            ratio: Ratio::Square,
-            items: (1..=6)
-                .map(|i| GalleryItem {
-                    image_url: String::new(),
-                    alt: format!("Imagem {i}"),
-                    caption: String::new(),
-                })
-                .collect(),
-        }
-    }
-}
-
 /* ---------------------------------- video ----------------------------------- */
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -53,25 +34,11 @@ pub struct VideoProps {
     pub eyebrow: String,
     pub title: String,
     pub subtitle: String,
-    /// URL de *embed* (`/embed/…` no YouTube, `player.vimeo.com` no Vimeo).
-    /// Vazio renderiza so' a capa com o botao de play, que e' o que o canvas
-    /// mostra enquanto ninguem colou um endereco.
+    /// *Embed* URL (`/embed/…` on YouTube, `player.vimeo.com` on Vimeo). Empty
+    /// renders only the cover with the play button, which is what the canvas
+    /// shows until someone pastes an address.
     pub embed_url: String,
     pub thumbnail_url: Option<String>,
     pub ratio: Ratio,
     pub caption: String,
-}
-
-impl Default for VideoProps {
-    fn default() -> Self {
-        Self {
-            eyebrow: String::new(),
-            title: "Veja como funciona".into(),
-            subtitle: "Dois minutos, sem enrolação.".into(),
-            embed_url: String::new(),
-            thumbnail_url: None,
-            ratio: Ratio::Video,
-            caption: String::new(),
-        }
-    }
 }

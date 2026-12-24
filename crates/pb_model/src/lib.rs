@@ -1,11 +1,13 @@
-//! Modelo de documento do page builder.
+//! Document model of the page builder.
 //!
-//! Este crate e' deliberadamente livre de dependencias de UI. Ele descreve
-//! *o que* uma landing page contem; `pb_blocks` descreve como isso e' renderizado
-//! e `pb_export` descreve como isso vira codigo Rust.
+//! This crate is deliberately free of UI dependencies. It describes *what* a
+//! landing page contains; `pb_blocks` describes how that is rendered and
+//! `pb_export` describes how it becomes Rust code.
 
 mod document;
 mod ids;
+mod locale;
+mod starter;
 mod text_path;
 mod theme;
 
@@ -16,6 +18,7 @@ mod tests;
 
 pub use document::{BlockInstance, Document};
 pub use ids::BlockId;
+pub use locale::Locale;
 pub use theme::{FontChoice, Oklch, Theme};
 
 pub use blocks::{BlockKind, BlockProps};

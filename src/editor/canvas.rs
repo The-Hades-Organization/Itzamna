@@ -1,18 +1,26 @@
-//! O canvas: a pagina sendo montada, mais o aparato de selecao e arraste.
+//! The canvas: the page being assembled, plus the selection and drag apparatus.
 //!
-//! Todo o "chrome" (moldura de selecao, alca de arraste, botoes) vive aqui e
-//! nunca em `pb_blocks` — e' o que garante que a pagina exportada saia limpa.
+//! All the "chrome" (selection frame, drag handle, buttons) lives here and never
+//! in `pb_blocks` — which is what guarantees that the exported page is clean.
 
 use leptos::prelude::*;
 use pb_blocks::RenderBlock;
+use pb_blocks::hint::MissingImageHint;
 use pb_model::BlockInstance;
 
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
+use crate::i18n::{I18n, use_i18n};
 use crate::state::{DragPayload, EditorState, use_editor};
 
 #[component]
 pub fn Canvas() -> impl IntoView {
     let state = use_editor();
+    let i18n = use_i18n();
+    provide_context(MissingImageHint(i18n.text(|m| m.image_missing)));
+
+    // The page may be written in a language other than the interface's: declaring
+    // it here keeps pronunciation and hyphenation right inside the canvas.
+    let page_lang = Memo::new(move |_| state.doc.with(|d| d.lang.tag()));
 
     let frame_style = move || match state.viewport.get().width() {
         Some(w) => format!("max-width: {w}px"),
@@ -40,35 +48,37 @@ pub fn Canvas() -> impl IntoView {
                         )
                     }
                     style="font-family: var(--pb-font)"
+                    lang=page_lang
                     on:dragover=move |ev| over_canvas(state, &ev)
-                    on:drop=move |ev| drop_on_canvas(state, &ev)
+                    on:drop=move |ev| drop_on_canvas(state, i18n.locale_untracked(), &ev)
                     on:dragleave=move |ev| leave_canvas(state, &ev)
                 >
-                    {move || render_blocks(state)}
+                    {move || render_blocks(state, i18n)}
                 </div>
             </div>
         </div>
     }
 }
 
-/// Renderiza os blocos, com um slot de drop entre cada par.
+/// Renders the blocks, with a drop slot between each pair.
 ///
-/// Esta funcao le' apenas `doc` — nunca `drop_index`. Ler a posicao de drop aqui
-/// reconstruiria a lista inteira a cada `dragover`, destacando do documento os
-/// nos sobre os quais o arraste esta' acontecendo. Quem observa `drop_index` e'
-/// cada [`DropSlot`], individualmente, e o que muda e' so' a classe dele.
+/// This function only reads `doc` — never `drop_index`. Reading the drop position
+/// here would rebuild the whole list on every `dragover`, detaching from the
+/// document the nodes the drag is happening over. What observes `drop_index` is
+/// each [`DropSlot`], individually, and all that changes is its class. The
+/// language is not read here either, only by the labels that show it.
 ///
-/// A lista e' reconstruida quando o documento muda, em vez de usar `<For>`: a
-/// chave de `<For>` seria o id do bloco, que nao muda quando as *props* mudam,
-/// entao um bloco editado nao seria atualizado.
-fn render_blocks(state: EditorState) -> Vec<AnyView> {
+/// The list is rebuilt when the document changes, instead of using `<For>`: the
+/// key of `<For>` would be the block's id, which does not change when the *props*
+/// do, so an edited block would not be updated.
+fn render_blocks(state: EditorState, i18n: I18n) -> Vec<AnyView> {
     let blocks = state.doc.with(|d| d.blocks.clone());
     let total = blocks.len();
 
     if total == 0 {
         return vec![
             view! { <DropSlot index=0 /> }.into_any(),
-            empty_state(),
+            empty_state(i18n),
         ];
     }
 
@@ -81,7 +91,7 @@ fn render_blocks(state: EditorState) -> Vec<AnyView> {
     out
 }
 
-/// Onde um bloco cairia. Sempre presente no DOM, com altura zero quando inativo.
+/// Where a block would land. Always in the DOM, with zero height when inactive.
 #[component]
 fn DropSlot(index: usize) -> impl IntoView {
     let state = use_editor();
@@ -100,13 +110,13 @@ fn DropSlot(index: usize) -> impl IntoView {
     }
 }
 
-fn empty_state() -> AnyView {
+fn empty_state(i18n: I18n) -> AnyView {
     view! {
         <div class="grid min-h-[60vh] place-items-center p-10 text-center">
             <div class="flex flex-col gap-2">
-                <p class="text-lg font-medium">"Comece escolhendo um bloco"</p>
+                <p class="text-lg font-medium">{i18n.text(|m| m.empty_page_title)}</p>
                 <p class="text-sm text-muted-foreground">
-                    "Abra a paleta e toque num bloco. No computador também dá para arrastar até aqui."
+                    {i18n.text(|m| m.empty_page_body)}
                 </p>
             </div>
         </div>
@@ -114,10 +124,11 @@ fn empty_state() -> AnyView {
         .into_any()
 }
 
-/// Moldura de um bloco no canvas: selecao, alca de arraste e acoes.
+/// Frame of a block on the canvas: selection, drag handle and actions.
 #[component]
 fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView {
     let state = use_editor();
+    let i18n = use_i18n();
     let id = block.id;
     let kind = block.props.kind();
 
@@ -126,6 +137,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
     view! {
         <div
             data-pb-block=id.to_string()
+            data-pb-kind=kind.slug()
             class=move || {
                 let ring = if selected() {
                     "ring-2 ring-primary ring-offset-0"
@@ -135,8 +147,8 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 format!("group/frame relative isolate {ring}")
             }
             on:click=move |ev| {
-                // O canvas limpa a selecao ao receber cliques; parar aqui evita
-                // que selecionar um bloco imediatamente o desselecione.
+                // The canvas clears the selection when clicked; stopping here keeps
+                // selecting a block from immediately deselecting it.
                 ev.stop_propagation();
                 state.select(id);
             }
@@ -154,28 +166,28 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 <span
                     class="hidden cursor-grab rounded px-2 py-1 text-xs font-medium text-muted-foreground select-none active:cursor-grabbing lg:inline"
                     draggable="true"
-                    title="Arraste para reordenar"
+                    title=i18n.text(|m| m.drag_to_reorder)
                     on:dragstart=move |ev| start_drag(state, &ev, DragPayload::Move(id))
                     on:dragend=move |_| end_drag(state)
                 >
-                    {kind.label()}
+                    {move || (i18n.t().block_name)(kind)}
                 </span>
                 <ChromeButton
-                    label="Mover para cima"
+                    label=i18n.text(|m| m.move_up)
                     disabled=Signal::derive(move || index == 0)
                     on_click=move || state.edit(|doc| doc.nudge(id, -1))
                 >
                     "↑"
                 </ChromeButton>
                 <ChromeButton
-                    label="Mover para baixo"
+                    label=i18n.text(|m| m.move_down)
                     disabled=Signal::derive(move || index + 1 >= total)
                     on_click=move || state.edit(|doc| doc.nudge(id, 1))
                 >
                     "↓"
                 </ChromeButton>
                 <ChromeButton
-                    label="Duplicar"
+                    label=i18n.text(|m| m.duplicate)
                     disabled=Signal::derive(|| false)
                     on_click=move || {
                         state.edit(|doc| {
@@ -186,7 +198,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                     "⧉"
                 </ChromeButton>
                 <ChromeButton
-                    label="Remover"
+                    label=i18n.text(|m| m.remove)
                     disabled=Signal::derive(|| false)
                     destructive=true
                     on_click=move || {
@@ -210,7 +222,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
 
 #[component]
 fn ChromeButton(
-    #[prop(into)] label: String,
+    label: Signal<&'static str>,
     #[prop(into)] disabled: Signal<bool>,
     #[prop(optional)] destructive: bool,
     on_click: impl Fn() + 'static,
@@ -225,7 +237,7 @@ fn ChromeButton(
     view! {
         <button
             type="button"
-            title=label.clone()
+            title=label
             aria-label=label
             disabled=disabled
             class=format!(

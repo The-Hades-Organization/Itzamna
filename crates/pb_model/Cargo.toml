@@ -5,8 +5,8 @@ publish = false
 version = "0.1.0"
 edition = "2024"
 
-# Sem dependencia de leptos: este crate compila para wasm e para nativo,
-# e e' consumido tanto pelo builder quanto pelo codegen do export.
+# No leptos dependency: this crate compiles for wasm and for native targets, and
+# is used by both the builder and the export codegen.
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

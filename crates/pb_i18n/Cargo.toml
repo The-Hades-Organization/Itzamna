@@ -1,0 +1,12 @@
+[package]
+name = "pb_i18n"
+license = "MIT"
+publish = false
+version.workspace = true
+edition.workspace = true
+
+# Kept apart from the editor so that the catalog is tested without building
+# leptos, and apart from pb_model so that it does not travel in the exported
+# project, which has no use for the editor's strings.
+[dependencies]
+pb_model = { workspace = true }

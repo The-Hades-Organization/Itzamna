@@ -1,23 +1,23 @@
-//! Mecanica de arraste do canvas.
+//! Drag mechanics of the canvas.
 //!
-//! O arraste nunca move o DOM: ele resolve um *indice de insercao* a partir da
-//! geometria da tela e o restante e' uma mutacao no documento, que o Leptos
-//! re-renderiza. Mexer nos nos diretamente — como faz o componente de
-//! drag-and-drop do rust-ui — brigaria com o sistema reativo, que considera
-//! esses nos seus.
+//! A drag never moves the DOM: it resolves an *insertion index* from the screen
+//! geometry, and the rest is a mutation of the document, which Leptos renders
+//! again. Touching the nodes directly — as rust-ui's drag-and-drop component
+//! does — would fight the reactive system, which considers those nodes its own.
 
 use leptos::prelude::*;
+use pb_model::Locale;
 use wasm_bindgen::JsCast;
 
 use crate::state::{DragPayload, EditorState};
 
-/// Atributo que marca um filho do canvas como bloco posicionavel.
+/// Attribute that marks a child of the canvas as a positionable block.
 pub const BLOCK_ATTR: &str = "data-pb-block";
 
-/// Em que posicao da lista o bloco cairia, dado o Y do cursor.
+/// Where in the list the block would land, given the cursor's Y.
 ///
-/// Percorre os filhos marcados e devolve o indice do primeiro cujo meio esta'
-/// abaixo do cursor; se nenhum estiver, o destino e' o fim da lista.
+/// Walks the marked children and returns the index of the first one whose middle
+/// is below the cursor; if none is, the destination is the end of the list.
 pub fn insertion_index(container: &web_sys::Element, client_y: f64) -> usize {
     let children = container.children();
     let mut index = 0usize;
@@ -37,10 +37,11 @@ pub fn insertion_index(container: &web_sys::Element, client_y: f64) -> usize {
     index
 }
 
-/// Inicia um arraste, registrando o payload no estado.
+/// Starts a drag, recording the payload in the state.
 ///
-/// O `set_data` e' obrigatorio mesmo sem uso: sem ele o Firefox nao dispara o
-/// arraste. O valor em si e' irrelevante — quem carrega a informacao e' o signal.
+/// `set_data` is mandatory even though it is unused: without it Firefox does not
+/// start the drag. The value itself is irrelevant — the signal is what carries
+/// the information.
 pub fn start_drag(state: EditorState, ev: &web_sys::DragEvent, payload: DragPayload) {
     if let Some(dt) = ev.data_transfer() {
         let _ = dt.set_data("text/plain", "pb");
@@ -54,12 +55,12 @@ pub fn end_drag(state: EditorState) {
     state.drop_index.set(None);
 }
 
-/// Trata `dragover` sobre o canvas: marca a posicao de insercao.
+/// Handles `dragover` on the canvas: marks the insertion position.
 pub fn over_canvas(state: EditorState, ev: &web_sys::DragEvent) {
     if state.drag.get_untracked().is_none() {
         return;
     }
-    // Sem `prevent_default` o navegador recusa o drop.
+    // Without `prevent_default` the browser refuses the drop.
     ev.prevent_default();
     if let Some(dt) = ev.data_transfer() {
         dt.set_drop_effect("move");
@@ -72,11 +73,11 @@ pub fn over_canvas(state: EditorState, ev: &web_sys::DragEvent) {
     }
 }
 
-/// Sai do canvas de verdade?
+/// Is the cursor really leaving the canvas?
 ///
-/// `dragleave` borbulha dos filhos, entao mover o cursor de um bloco para o
-/// vizinho dispara o evento no container. Limpar o indicador nesses casos o
-/// faria piscar a cada bloco atravessado.
+/// `dragleave` bubbles from the children, so moving the cursor from one block to
+/// its neighbor fires the event on the container. Clearing the indicator in those
+/// cases would make it flicker on every block crossed.
 pub fn leave_canvas(state: EditorState, ev: &web_sys::DragEvent) {
     let Some(container) = current_target_element(ev) else { return };
     let still_inside = ev
@@ -89,15 +90,17 @@ pub fn leave_canvas(state: EditorState, ev: &web_sys::DragEvent) {
     }
 }
 
-/// Trata `drop` sobre o canvas: aplica a mutacao no documento.
-pub fn drop_on_canvas(state: EditorState, ev: &web_sys::DragEvent) {
+/// Handles `drop` on the canvas: applies the mutation to the document.
+///
+/// `locale` is the language a new block is born in.
+pub fn drop_on_canvas(state: EditorState, locale: Locale, ev: &web_sys::DragEvent) {
     ev.prevent_default();
     let Some(payload) = state.drag.get_untracked() else { return };
 
-    // Prefere o indice que o indicador mostrou. Recalcular aqui pela posicao do
-    // cursor pode divergir do que o usuario viu — basta o ponteiro se mover
-    // entre o ultimo `dragover` e o `drop`, e o bloco cai num lugar diferente
-    // daquele que a linha azul prometia.
+    // Prefers the index the indicator showed. Recomputing it here from the cursor
+    // may disagree with what the user saw — the pointer only has to move between
+    // the last `dragover` and the `drop` for the block to land somewhere other
+    // than where the blue line promised.
     let index = state.drop_index.get_untracked().or_else(|| {
         current_target_element(ev).map(|c| insertion_index(&c, f64::from(ev.client_y())))
     });
@@ -109,7 +112,7 @@ pub fn drop_on_canvas(state: EditorState, ev: &web_sys::DragEvent) {
     match payload {
         DragPayload::New(kind) => {
             let mut new_id = None;
-            state.edit(|doc| new_id = Some(doc.insert(index, kind.default_props())));
+            state.edit(|doc| new_id = Some(doc.insert(index, kind.default_props_in(locale))));
             if let Some(id) = new_id {
                 state.select(id);
             }

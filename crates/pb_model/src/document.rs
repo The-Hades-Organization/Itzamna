@@ -2,32 +2,44 @@ use serde::{Deserialize, Serialize};
 
 use crate::blocks::{BlockKind, BlockProps};
 use crate::ids::BlockId;
+use crate::locale::Locale;
+use crate::starter;
 use crate::theme::Theme;
 
-/// Um bloco posicionado no documento.
+/// A block placed in the document.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BlockInstance {
     pub id: BlockId,
     pub props: BlockProps,
 }
 
-/// Uma landing page.
+/// A landing page.
 ///
-/// O documento nao carrega id de persistencia: quem tem id e' a linha no banco.
-/// Isso mantem o modelo utilizavel offline e no wasm sem depender de geracao de
-/// UUID no cliente.
+/// The document carries no persistence id: the database row is what has one. That
+/// keeps the model usable offline and in wasm without generating UUIDs on the
+/// client.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Document {
     pub name: String,
+    /// Language the page is written in; it becomes the `lang` of the exported
+    /// HTML. Independent from the language of the editor's interface.
+    #[serde(default = "legacy_lang")]
+    pub lang: Locale,
     pub theme: Theme,
     pub blocks: Vec<BlockInstance>,
-    /// Proximo id livre. Serializado para que ids nao sejam reciclados entre sessoes.
+    /// Next free id. Serialized so that ids are not recycled across sessions.
     next_id: u64,
+}
+
+/// Language of documents saved before the `lang` field existed. The builder only
+/// spoke Portuguese back then, so that is what they were written in.
+fn legacy_lang() -> Locale {
+    Locale::PtBr
 }
 
 impl Default for Document {
     fn default() -> Self {
-        Self::blank("Nova página")
+        Self::blank("New page")
     }
 }
 
@@ -35,16 +47,23 @@ impl Document {
     pub fn blank(name: &str) -> Self {
         Self {
             name: name.to_string(),
+            lang: Locale::default(),
             theme: Theme::default(),
             blocks: Vec::new(),
             next_id: 1,
         }
     }
 
-    /// Documento inicial: uma landing page completa, para que o editor nunca abra
-    /// numa tela vazia sem contexto.
+    /// [`Document::starter_in`] in the default language.
     pub fn starter() -> Self {
-        let mut doc = Self::blank("Minha landing page");
+        Self::starter_in(Locale::default())
+    }
+
+    /// Initial document: a complete landing page, so that the editor never opens
+    /// on an empty screen with no context.
+    pub fn starter_in(locale: Locale) -> Self {
+        let mut doc = Self::blank(starter::page_name(locale));
+        doc.lang = locale;
         for kind in [
             BlockKind::Navbar,
             BlockKind::Hero,
@@ -55,7 +74,7 @@ impl Document {
             BlockKind::Cta,
             BlockKind::Footer,
         ] {
-            doc.push(kind.default_props());
+            doc.push(kind.default_props_in(locale));
         }
         doc
     }
@@ -71,7 +90,7 @@ impl Document {
         self.insert(index, props)
     }
 
-    /// Insere um bloco em `index`, saturando no fim da lista.
+    /// Inserts a block at `index`, saturating at the end of the list.
     pub fn insert(&mut self, index: usize, props: BlockProps) -> BlockId {
         let id = self.alloc_id();
         let index = index.min(self.blocks.len());
@@ -101,11 +120,11 @@ impl Document {
         Some(self.insert(index + 1, props))
     }
 
-    /// Move um bloco para a posicao de insercao `target`.
+    /// Moves a block to the insertion position `target`.
     ///
-    /// `target` e' interpretado no *estado atual* da lista — que e' o que o
-    /// drag-and-drop calcula a partir da geometria da tela — e por isso precisa
-    /// ser corrigido depois da remocao quando o bloco vinha de antes do alvo.
+    /// `target` is interpreted against the *current state* of the list — which is
+    /// what drag and drop computes from the screen geometry — so it has to be
+    /// corrected after the removal when the block came from before the target.
     pub fn move_to(&mut self, id: BlockId, target: usize) {
         let Some(from) = self.index_of(id) else { return };
         let target = target.min(self.blocks.len());
@@ -117,10 +136,10 @@ impl Document {
         self.blocks.insert(adjusted, block);
     }
 
-    /// Move um bloco uma posicao para cima ou para baixo.
+    /// Moves a block one position up or down.
     ///
-    /// E' o caminho acessivel (teclado) e o fallback para touch, onde o
-    /// drag-and-drop HTML5 nao funciona.
+    /// This is the accessible (keyboard) path and the fallback for touch, where
+    /// HTML5 drag and drop does not work.
     pub fn nudge(&mut self, id: BlockId, delta: isize) {
         let Some(from) = self.index_of(id) else { return };
         let to = from as isize + delta;

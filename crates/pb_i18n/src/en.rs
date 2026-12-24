@@ -1,0 +1,400 @@
+//! English. The reference catalog, and the fallback.
+
+use pb_model::FontChoice;
+use pb_model::blocks::*;
+
+use crate::Messages;
+
+pub static EN: Messages = Messages {
+    /* Page */
+    loading: "Loading…",
+    page_not_found: "Page not found",
+    open_failed: |error| format!("Could not open the editor: {error}"),
+
+    /* Toolbar */
+    language: "Interface language",
+    page_name: "Page name",
+    switch_page: "Switch page",
+    new_page: "New",
+    new_page_hint: "Create a new page",
+    desktop: "Desktop",
+    tablet: "Tablet",
+    mobile: "Mobile",
+    saved: "Saved",
+    unsaved: "Unsaved",
+    saving: "Saving…",
+    save_failed: |error| format!("Could not save: {error}"),
+    undo: "Undo",
+    undo_hint: "Undo (Ctrl+Z)",
+    redo: "Redo",
+    redo_hint: "Redo (Ctrl+Shift+Z)",
+    deploy_configs: "deploy configs",
+    deploy_configs_hint: "Adds a Dockerfile, docker-compose and fly.toml to the zip",
+    export: "Export",
+
+    /* Palette and canvas */
+    blocks: "Blocks",
+    close: "Close",
+    add_block_hint: "Tap to add to the end of the page, or drag it into place",
+    empty_page_title: "Start by choosing a block",
+    empty_page_body: "Open the palette and tap a block. On a computer you can also drag one here.",
+    drag_to_reorder: "Drag to reorder",
+    move_up: "Move up",
+    move_down: "Move down",
+    duplicate: "Duplicate",
+    remove: "Remove",
+    image_missing: "Set the image URL in the side panel",
+    block_name,
+    block_description,
+    block_group,
+
+    /* Inspector */
+    settings: "Settings",
+    block_tab: "Block",
+    theme_tab: "Theme",
+    nothing_selected: "Tap a block on the page to edit its properties. You edit the text right on the page.",
+    layout: "Layout",
+    variant: "Variant",
+    alignment: "Alignment",
+    columns: "Columns",
+    orientation: "Orientation",
+    ratio: "Aspect ratio",
+    icon: "Icon",
+    actions: "Actions",
+    action: "Action",
+    button: "Button",
+    secondary_button: "Secondary button",
+    link_target: "Link",
+    link_target_of: |label| format!("Link · {label}"),
+    button_target: "Button link",
+    primary_target: "Primary button link",
+    secondary_target: "Secondary button link",
+    cta_target: "CTA link",
+    sticky: "Sticks to the top (on the published page)",
+    logo_url: "Logo URL",
+    image_url: "Image URL",
+    photo_url: "Photo URL",
+    cover_url: "Cover URL",
+    hero_image_url: "Image URL (Text + image variant)",
+    image: "Image",
+    images: "Images",
+    side: "Side",
+    alt_text: "Alt text",
+    links: "Links",
+    link_columns: "Link columns",
+    items: "Items",
+    included_items: "What's included",
+    questions: "Questions",
+    stats: "Numbers",
+    paragraphs: "Paragraphs",
+    steps: "Steps",
+    tabs: "Tabs",
+    paragraph_number: |n| format!("Paragraph {n}"),
+    column_number: |n| format!("Column {n}"),
+    column_count: |n| if n == 1 { "1 column".into() } else { format!("{n} columns") },
+    tab_limit: |n| if n == 1 { "Up to 1 tab.".into() } else { format!("Up to {n} tabs.") },
+    tab_label: "Tab label",
+    highlighted_column: "Highlighted column",
+    no_column: "None",
+    headers: "Headers",
+    rows: "Rows",
+    author: "Author",
+    plans: "Plans",
+    highlighted: "Highlighted",
+    fields: "Fields",
+    field_type: "Type",
+    required: "Required",
+    newsletter_is_visual: "The field is only visual: the exported page does not send the email anywhere.",
+    form_is_visual: "The fields are only visual: the exported page does not submit the form.",
+    testimonials: "Testimonials",
+    stars: "Stars",
+    logos: "Logos",
+    desaturate_logos: "Desaturate the logos",
+    people: "People",
+    network: "Network",
+    address: "Address",
+    remove_network: "Remove network",
+    video: "Video",
+    embed_url: "Embed URL",
+    embed_url_help: "Use the embed address (with /embed/), not the one in the browser's address bar. While it is empty, the block shows the cover with a play button.",
+
+    /* Inspector: buttons that add to a list */
+    add_item: "+ Item",
+    add_link: "+ Link",
+    add_column: "+ Column",
+    add_row: "+ Row",
+    add_question: "+ Question",
+    add_stat: "+ Number",
+    add_paragraph: "+ Paragraph",
+    add_tab: "+ Tab",
+    add_step: "+ Step",
+    add_plan: "+ Plan",
+    add_field: "+ Field",
+    add_testimonial: "+ Testimonial",
+    add_logo: "+ Logo",
+    add_person: "+ Person",
+    add_network: "+ Social network",
+    add_image: "+ Image",
+
+    /* Theme */
+    page: "Page",
+    page_language: "Page language",
+    page_language_help: "Sets the language the exported page declares to browsers and search engines. It does not translate your text.",
+    brand_color: "Brand color",
+    hue: "Hue",
+    saturation: "Saturation",
+    lightness: "Lightness",
+    neutrals_and_shape: "Neutrals and shape",
+    neutral_hue: "Neutral hue",
+    rounding: "Rounding",
+    font: "Font",
+    dark_mode: "Dark mode",
+    presets: "Presets",
+    violet: "Violet",
+    emerald: "Emerald",
+    amber: "Amber",
+    blue: "Blue",
+    pink: "Pink",
+    graphite: "Graphite",
+
+    /* Names of the choices each block offers */
+    align,
+    icon_name,
+    ratio_name,
+    font_name,
+    navbar_variant,
+    hero_variant,
+    cta_variant,
+    footer_variant,
+    faq_variant,
+    newsletter_variant,
+    testimonials_variant,
+    steps_orientation,
+    image_side,
+    cell_mark,
+    field_kind,
+
+    /* Copy given to what the inspector and the toolbar create */
+    new_page_name: "New page",
+    new_link: "New link",
+    learn_more: "Learn more",
+    talk_to_someone: "Talk to someone",
+    get_started: "Get started",
+    new_item: "New item",
+    first_item: "First item",
+    new_column: "New column",
+    new_benefit: "New benefit",
+    new_benefit_description: "Describe the benefit in one sentence.",
+    new_question: "New question?",
+    new_answer: "The answer goes here.",
+    new_stat_label: "describe the metric",
+    new_paragraph: "New paragraph. Click it on the page to edit.",
+    new_tab: "New tab",
+    new_tab_title: "Tab title",
+    new_tab_description: "Describe the feature in a sentence or two.",
+    new_step: "New step",
+    new_step_description: "What happens in this step.",
+    new_plan: "New plan",
+    new_plan_price: "$0",
+    new_plan_period: "/month",
+    new_plan_description: "For anyone who needs…",
+    subscribe: "Subscribe",
+    new_field: "New field",
+    new_quote: "Write what the person said here.",
+    person_name: "Name",
+    person_role: "Role",
+    person_role_city: "Role, city",
+    customer: "Customer",
+    new_image_alt: "Image",
+};
+
+fn block_name(kind: BlockKind) -> &'static str {
+    match kind {
+        BlockKind::Navbar => "Navigation",
+        BlockKind::Hero => "Hero",
+        BlockKind::Features => "Benefits",
+        BlockKind::Cta => "Call to action",
+        BlockKind::Footer => "Footer",
+        BlockKind::Faq => "FAQ",
+        BlockKind::Checklist => "Checklist",
+        BlockKind::Stats => "Numbers",
+        BlockKind::RichText => "Text",
+        BlockKind::Comparison => "Comparison",
+        BlockKind::FeatureTabs => "Feature tabs",
+        BlockKind::Steps => "Step by step",
+        BlockKind::SplitContent => "Text + image",
+        BlockKind::Quote => "Quote",
+        BlockKind::Pricing => "Pricing",
+        BlockKind::Newsletter => "Email capture",
+        BlockKind::ContactForm => "Contact form",
+        BlockKind::Testimonials => "Testimonials",
+        BlockKind::LogoCloud => "Customer logos",
+        BlockKind::Team => "Team",
+        BlockKind::Gallery => "Gallery",
+        BlockKind::Video => "Video",
+    }
+}
+
+fn block_description(kind: BlockKind) -> &'static str {
+    match kind {
+        BlockKind::Navbar => "Top bar with logo, links and CTA",
+        BlockKind::Hero => "Above the fold: title, subtitle and action",
+        BlockKind::Features => "Grid of benefits with icons",
+        BlockKind::Cta => "Conversion band",
+        BlockKind::Footer => "Footer with columns of links",
+        BlockKind::Faq => "Accordion of questions and answers",
+        BlockKind::Checklist => "List with check marks",
+        BlockKind::Stats => "Metrics that stand out",
+        BlockKind::RichText => "Running text",
+        BlockKind::Comparison => "Table of features by column",
+        BlockKind::FeatureTabs => "Tabs with text and image per feature",
+        BlockKind::Steps => "Numbered steps of a process",
+        BlockKind::SplitContent => "Text on one side, image on the other",
+        BlockKind::Quote => "Large quote with its author",
+        BlockKind::Pricing => "Plan cards with price and CTA",
+        BlockKind::Newsletter => "Email field and button (visual)",
+        BlockKind::ContactForm => "Contact fields and submit (visual)",
+        BlockKind::Testimonials => "Testimonials with avatar and rating",
+        BlockKind::LogoCloud => "Strip of customer logos",
+        BlockKind::Team => "Grid of people with photo and role",
+        BlockKind::Gallery => "Mosaic of images with captions",
+        BlockKind::Video => "Embedded player, or a cover with play",
+    }
+}
+
+fn block_group(group: BlockGroup) -> &'static str {
+    match group {
+        BlockGroup::Essentials => "Essentials",
+        BlockGroup::Content => "Content",
+        BlockGroup::Conversion => "Conversion",
+        BlockGroup::SocialProof => "Social proof",
+        BlockGroup::Media => "Media",
+    }
+}
+
+fn align(choice: Align) -> &'static str {
+    match choice {
+        Align::Left => "Left",
+        Align::Center => "Center",
+    }
+}
+
+fn icon_name(icon: IconName) -> &'static str {
+    match icon {
+        IconName::Check => "Check",
+        IconName::Shield => "Shield",
+        IconName::Heart => "Heart",
+        IconName::Zap => "Lightning",
+        IconName::Star => "Star",
+        IconName::Clock => "Clock",
+        IconName::Users => "People",
+        IconName::MessageCircle => "Message",
+        IconName::TrendingUp => "Growth",
+        IconName::Sparkles => "Sparkles",
+        IconName::Bell => "Bell",
+        IconName::Mail => "Email",
+        IconName::Lock => "Lock",
+        IconName::Rocket => "Rocket",
+        IconName::Target => "Target",
+        IconName::ThumbsUp => "Thumbs up",
+    }
+}
+
+fn ratio_name(choice: Ratio) -> &'static str {
+    match choice {
+        Ratio::Square => "Square",
+        Ratio::Video => "16:9",
+        Ratio::Portrait => "Portrait",
+    }
+}
+
+fn font_name(font: FontChoice) -> &'static str {
+    match font {
+        FontChoice::System => "System",
+        FontChoice::Inter => "Inter",
+        FontChoice::Serif => "Serif",
+        FontChoice::Mono => "Monospace",
+    }
+}
+
+fn navbar_variant(choice: NavbarVariant) -> &'static str {
+    match choice {
+        NavbarVariant::Simple => "Simple",
+        NavbarVariant::WithCta => "With CTA",
+    }
+}
+
+fn hero_variant(choice: HeroVariant) -> &'static str {
+    match choice {
+        HeroVariant::Centered => "Centered",
+        HeroVariant::Split => "Text + image",
+        HeroVariant::WithEyebrow => "With badge",
+    }
+}
+
+fn cta_variant(choice: CtaVariant) -> &'static str {
+    match choice {
+        CtaVariant::Band => "Band",
+        CtaVariant::Card => "Card",
+    }
+}
+
+fn footer_variant(choice: FooterVariant) -> &'static str {
+    match choice {
+        FooterVariant::Columns => "Columns",
+        FooterVariant::Minimal => "Minimal",
+    }
+}
+
+fn faq_variant(choice: FaqVariant) -> &'static str {
+    match choice {
+        FaqVariant::Plain => "List",
+        FaqVariant::Card => "Cards",
+    }
+}
+
+fn newsletter_variant(choice: NewsletterVariant) -> &'static str {
+    match choice {
+        NewsletterVariant::Band => "Band",
+        NewsletterVariant::Card => "Card",
+    }
+}
+
+fn testimonials_variant(choice: TestimonialsVariant) -> &'static str {
+    match choice {
+        TestimonialsVariant::Grid => "Grid",
+        TestimonialsVariant::Single => "Spotlight",
+    }
+}
+
+fn steps_orientation(choice: StepsOrientation) -> &'static str {
+    match choice {
+        StepsOrientation::Vertical => "Vertical",
+        StepsOrientation::Horizontal => "Horizontal",
+    }
+}
+
+fn image_side(choice: ImageSide) -> &'static str {
+    match choice {
+        ImageSide::Left => "Image on the left",
+        ImageSide::Right => "Image on the right",
+    }
+}
+
+fn cell_mark(choice: CellMark) -> &'static str {
+    match choice {
+        CellMark::Yes => "Yes",
+        CellMark::No => "No",
+        CellMark::Partial => "Partial",
+        CellMark::Text => "Text",
+    }
+}
+
+fn field_kind(choice: FieldKind) -> &'static str {
+    match choice {
+        FieldKind::Text => "Text",
+        FieldKind::Email => "Email",
+        FieldKind::Phone => "Phone",
+        FieldKind::LongText => "Long text",
+    }
+}

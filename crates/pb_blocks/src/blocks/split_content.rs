@@ -3,6 +3,7 @@ use pb_model::BlockId;
 use pb_model::blocks::{ImageSide, IconName, SplitContentProps as SplitContentData};
 
 use crate::editable::Text;
+use crate::hint::MissingImage;
 use crate::icon::Icon;
 use crate::ui::{ButtonLink, Container, Section};
 
@@ -114,7 +115,7 @@ pub fn SplitContent(block: BlockId, props: SplitContentData) -> impl IntoView {
                         None => {
                             view! {
                                 <span class="grid size-full place-items-center text-xs text-muted-foreground">
-                                    "Cole a URL da imagem no painel"
+                                    <MissingImage />
                                 </span>
                             }
                                 .into_any()

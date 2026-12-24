@@ -1,9 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-/// Uma cor no espaco OKLCH, do jeito que o Tailwind v4 e o shadcn usam.
+/// A color in the OKLCH space, the way Tailwind v4 and shadcn use it.
 ///
-/// `l` e' luminosidade em porcento (0..100), `c` e' croma (0..~0.4) e `h` e' o
-/// matiz em graus (0..360).
+/// `l` is lightness in percent (0..100), `c` is chroma (0..~0.4) and `h` is the
+/// hue in degrees (0..360).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Oklch {
     pub l: f32,
@@ -16,15 +16,15 @@ impl Oklch {
         Self { l, c, h }
     }
 
-    /// Serializa como um valor CSS `oklch(...)`.
+    /// Serializes as a CSS `oklch(...)` value.
     pub fn to_css(self) -> String {
         format!("oklch({:.2}% {:.4} {:.2})", self.l, self.c, self.h)
     }
 
-    /// Texto legivel sobre esta cor: claro sobre cores escuras, escuro sobre claras.
+    /// Readable text over this color: light over dark colors, dark over light ones.
     ///
-    /// O corte em 62% de luminosidade e' empirico e cobre bem o intervalo de cores
-    /// de marca; nao substitui uma checagem real de contraste WCAG.
+    /// The cutoff at 62% lightness is empirical and covers the range of brand
+    /// colors well; it does not replace a real WCAG contrast check.
     fn readable_on(self, neutral_hue: f32) -> Self {
         if self.l > 62.0 {
             Self::new(15.0, 0.02, neutral_hue)
@@ -55,7 +55,7 @@ impl FontChoice {
         }
     }
 
-    /// URL do Google Fonts, quando a fonte nao e' nativa do sistema.
+    /// Google Fonts URL, when the font is not native to the system.
     pub fn google_fonts_href(self) -> Option<&'static str> {
         match self {
             Self::Inter => Some(
@@ -65,24 +65,15 @@ impl FontChoice {
         }
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::System => "Sistema",
-            Self::Inter => "Inter",
-            Self::Serif => "Serifada",
-            Self::Mono => "Monoespacada",
-        }
-    }
-
     pub const ALL: [Self; 4] = [Self::System, Self::Inter, Self::Serif, Self::Mono];
 }
 
-/// Tema do documento.
+/// Theme of the document.
 ///
-/// So' expomos o que faz diferenca visual real: a cor de marca, o matiz dos
-/// neutros, o arredondamento, a fonte e o modo escuro. Todo o resto do conjunto
-/// de tokens shadcn e' *derivado* desses valores em [`Theme::css_block`], para
-/// que nao seja possivel montar uma paleta incoerente pelo editor.
+/// We only expose what makes a real visual difference: the brand color, the hue
+/// of the neutrals, the rounding, the font and dark mode. Every other shadcn
+/// token is *derived* from these values in [`Theme::css_block`], so that the
+/// editor cannot produce an incoherent palette.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Theme {
     pub primary: Oklch,
@@ -93,8 +84,7 @@ pub struct Theme {
 }
 
 impl Default for Theme {
-    /// Paleta padrao: violeta em
-    /// matiz 285 sobre neutros em 270.
+    /// Default palette: violet at hue 285 over neutrals at 270.
     fn default() -> Self {
         Self {
             primary: Oklch::new(55.0, 0.18, 285.0),
@@ -107,8 +97,8 @@ impl Default for Theme {
 }
 
 impl Theme {
-    /// A primaria no modo escuro: mais clara e menos saturada, senao ela vibra
-    /// contra o fundo escuro. (55%/.18 -> 65%/.15)
+    /// The primary in dark mode: lighter and less saturated, otherwise it vibrates
+    /// against the dark background (55%/.18 becomes 65%/.15).
     pub fn primary_dark(&self) -> Oklch {
         Oklch::new(
             (self.primary.l + 10.0).min(90.0),
@@ -117,7 +107,7 @@ impl Theme {
         )
     }
 
-    /// Gera as declaracoes de token para um seletor CSS.
+    /// Generates the token declarations for a CSS selector.
     pub fn css_block(&self, selector: &str, dark: bool) -> String {
         let h = self.neutral_hue;
         let primary = if dark { self.primary_dark() } else { self.primary };
@@ -179,10 +169,10 @@ impl Theme {
         out
     }
 
-    /// Bloco CSS completo (claro + escuro) para um dado seletor raiz.
+    /// Complete CSS block (light + dark) for a given root selector.
     ///
-    /// `root` e' `:root` na pagina exportada e `.pb-canvas` dentro do editor,
-    /// onde o tema do documento nao pode vazar para a UI do builder.
+    /// `root` is `:root` on the exported page and `.pb-canvas` inside the editor,
+    /// where the document's theme must not leak into the builder's UI.
     pub fn to_css(&self, root: &str) -> String {
         let dark_selector = if root == ":root" {
             ".dark".to_string()

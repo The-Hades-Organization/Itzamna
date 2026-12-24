@@ -2,7 +2,7 @@
 
 use leptos::prelude::*;
 use leptos::server_fn::codec::Json;
-use pb_model::Document;
+use pb_model::{Document, Locale};
 use serde::{Deserialize, Serialize};
 
 /// One entry in the list of pages.
@@ -37,19 +37,20 @@ pub async fn list_documents() -> Result<Vec<DocumentSummary>, ServerFnError> {
         .collect())
 }
 
-/// Opens the most recent page, creating a starter one if the database is empty.
+/// Opens the most recent page, creating a starter one in `locale` if the database
+/// is empty.
 ///
 /// It runs on the server during SSR, so the editor renders the right document on
 /// the first paint instead of flashing a placeholder.
 #[server(name = OpenLatest, prefix = "/api")]
-pub async fn open_latest() -> Result<OpenDocument, ServerFnError> {
+pub async fn open_latest(locale: Locale) -> Result<OpenDocument, ServerFnError> {
     if let Some(open) = latest().await? {
         return Ok(open);
     }
 
     // The emptiness check and the insert are one statement, so two first visits
     // at the same time do not create two starter pages.
-    let doc = Document::starter();
+    let doc = Document::starter_in(locale);
     sqlx::query(
         "INSERT INTO documents (id, name, doc_json)
          SELECT ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM documents)",
@@ -96,9 +97,13 @@ pub async fn save_document(id: String, doc: Document) -> Result<(), ServerFnErro
     Ok(())
 }
 
+/// Creates a page with the starter content of `locale`.
 #[server(name = CreateDocument, prefix = "/api")]
-pub async fn create_document(name: String) -> Result<OpenDocument, ServerFnError> {
-    let mut doc = Document::starter();
+pub async fn create_document(
+    name: String,
+    locale: Locale,
+) -> Result<OpenDocument, ServerFnError> {
+    let mut doc = Document::starter_in(locale);
     doc.name = name;
     let id = new_id();
     sqlx::query("INSERT INTO documents (id, name, doc_json) VALUES (?, ?, ?)")
@@ -225,10 +230,11 @@ mod tests {
         db::init(&format!("sqlite://{}", file.display())).await.unwrap();
 
         // Two first visits at once must end up on the same starter page.
-        let (a, b) = tokio::join!(open_latest(), open_latest());
+        let (a, b) = tokio::join!(open_latest(Locale::PtBr), open_latest(Locale::PtBr));
         let first = a.unwrap();
         assert_eq!(first.id, b.unwrap().id);
         assert_eq!(list_documents().await.unwrap().len(), 1);
+        assert_eq!(first.doc, Document::starter_in(Locale::PtBr));
 
         // Saving is visible to a later load.
         let mut doc = first.doc.clone();
@@ -255,9 +261,15 @@ mod tests {
         .execute(db::pool())
         .await
         .unwrap();
-        assert_eq!(open_latest().await.unwrap().id, first.id);
+        assert_eq!(open_latest(Locale::En).await.unwrap().id, first.id);
         let error = load_document("bad".into()).await.unwrap_err().to_string();
         assert!(!error.contains("missing field"), "leaked: {error}");
+
+        // A new page keeps the given name and starts in the given language.
+        let created = create_document("new".into(), Locale::PtBr).await.unwrap();
+        assert_eq!(created.doc.name, "new");
+        assert_eq!(created.doc.lang, Locale::PtBr);
+        assert_eq!(load_document(created.id).await.unwrap().doc, created.doc);
 
         let journal: String =
             sqlx::query_scalar("PRAGMA journal_mode").fetch_one(db::pool()).await.unwrap();

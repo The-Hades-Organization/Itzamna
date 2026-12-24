@@ -3,6 +3,7 @@
 use pb_model::{BlockProps, Document};
 
 use crate::rust_literal::{Rust, Writer};
+use crate::text;
 
 /// Name of the `pb_blocks` component that renders each block.
 fn component(props: &BlockProps) -> &'static str {
@@ -106,7 +107,7 @@ pub fn page_rs(doc: &Document) -> String {
     }
 
     if doc.blocks.is_empty() {
-        out.push_str("        <p>\"Esta página ainda não tem blocos.\"</p>\n");
+        out.push_str(&format!("        <p>{:?}</p>\n", text::empty_page(doc.lang)));
     }
 
     out.push_str("    }\n}\n");

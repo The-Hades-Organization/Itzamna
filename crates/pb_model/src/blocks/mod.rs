@@ -1,4 +1,4 @@
-//! Catalogo de blocos.
+//! Block catalog.
 
 mod common;
 mod content;
@@ -29,7 +29,10 @@ pub use social::{
 
 use serde::{Deserialize, Serialize};
 
-/// Agrupamento usado pela paleta do editor.
+use crate::locale::Locale;
+use crate::starter;
+
+/// Grouping used by the editor's palette.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum BlockGroup {
     Essentials,
@@ -40,15 +43,6 @@ pub enum BlockGroup {
 }
 
 impl BlockGroup {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Essentials => "Essenciais",
-            Self::Content => "Conteúdo",
-            Self::Conversion => "Conversão",
-            Self::SocialProof => "Prova social",
-            Self::Media => "Mídia",
-        }
-    }
     pub const ALL: [Self; 5] = [
         Self::Essentials,
         Self::Content,
@@ -58,8 +52,8 @@ impl BlockGroup {
     ];
 }
 
-/// O *tipo* de um bloco, sem os dados. E' o que a paleta lista e o que o
-/// `dataTransfer` do drag-and-drop carrega.
+/// The *type* of a block, without its data. It is what the palette lists and what
+/// a drag from the palette carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BlockKind {
@@ -113,7 +107,7 @@ impl BlockKind {
         Self::Video,
     ];
 
-    /// Identificador estavel usado no `dataTransfer` do arraste e na persistencia.
+    /// Stable identifier, matching the `kind` tag used in persistence.
     pub fn slug(self) -> &'static str {
         match self {
             Self::Navbar => "navbar",
@@ -145,60 +139,6 @@ impl BlockKind {
         Self::ALL.into_iter().find(|k| k.slug() == slug)
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Navbar => "Navegação",
-            Self::Hero => "Hero",
-            Self::Features => "Benefícios",
-            Self::Cta => "Chamada para ação",
-            Self::Footer => "Rodapé",
-            Self::Faq => "Perguntas frequentes",
-            Self::Checklist => "Lista de itens",
-            Self::Stats => "Números",
-            Self::RichText => "Texto",
-            Self::Comparison => "Comparativo",
-            Self::FeatureTabs => "Abas de recursos",
-            Self::Steps => "Passo a passo",
-            Self::SplitContent => "Texto + imagem",
-            Self::Quote => "Citação",
-            Self::Pricing => "Planos",
-            Self::Newsletter => "Captura de e-mail",
-            Self::ContactForm => "Formulário de contato",
-            Self::Testimonials => "Depoimentos",
-            Self::LogoCloud => "Logos de clientes",
-            Self::Team => "Equipe",
-            Self::Gallery => "Galeria",
-            Self::Video => "Vídeo",
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::Navbar => "Barra superior com logo, links e CTA",
-            Self::Hero => "Primeira dobra: título, subtítulo e ação",
-            Self::Features => "Grade de benefícios com ícone",
-            Self::Cta => "Faixa de conversão",
-            Self::Footer => "Rodapé com colunas de links",
-            Self::Faq => "Accordion de perguntas e respostas",
-            Self::Checklist => "Lista com marcadores de check",
-            Self::Stats => "Métricas em destaque",
-            Self::RichText => "Bloco de texto corrido",
-            Self::Comparison => "Tabela de recursos por coluna",
-            Self::FeatureTabs => "Abas com texto e imagem por recurso",
-            Self::Steps => "Etapas numeradas de um processo",
-            Self::SplitContent => "Texto de um lado, imagem do outro",
-            Self::Quote => "Citação grande com autor",
-            Self::Pricing => "Cards de planos com preço e CTA",
-            Self::Newsletter => "Campo de e-mail e botão (visual)",
-            Self::ContactForm => "Campos de contato e envio (visual)",
-            Self::Testimonials => "Depoimentos com avatar e nota",
-            Self::LogoCloud => "Faixa de logos de clientes",
-            Self::Team => "Grade de pessoas com foto e cargo",
-            Self::Gallery => "Mosaico de imagens com legenda",
-            Self::Video => "Player incorporado ou capa com play",
-        }
-    }
-
     pub fn group(self) -> BlockGroup {
         match self {
             Self::Navbar | Self::Hero | Self::Features | Self::Cta | Self::Footer => {
@@ -219,40 +159,23 @@ impl BlockKind {
         }
     }
 
-    /// Props iniciais ao soltar o bloco no canvas, ja' com copy em pt-BR.
+    /// [`BlockKind::default_props_in`] in the default language.
     pub fn default_props(self) -> BlockProps {
-        match self {
-            Self::Navbar => BlockProps::Navbar(NavbarProps::default()),
-            Self::Hero => BlockProps::Hero(HeroProps::default()),
-            Self::Features => BlockProps::Features(FeaturesProps::default()),
-            Self::Cta => BlockProps::Cta(CtaProps::default()),
-            Self::Footer => BlockProps::Footer(FooterProps::default()),
-            Self::Faq => BlockProps::Faq(FaqProps::default()),
-            Self::Checklist => BlockProps::Checklist(ChecklistProps::default()),
-            Self::Stats => BlockProps::Stats(StatsProps::default()),
-            Self::RichText => BlockProps::RichText(RichTextProps::default()),
-            Self::Comparison => BlockProps::Comparison(ComparisonProps::default()),
-            Self::FeatureTabs => BlockProps::FeatureTabs(FeatureTabsProps::default()),
-            Self::Steps => BlockProps::Steps(StepsProps::default()),
-            Self::SplitContent => BlockProps::SplitContent(SplitContentProps::default()),
-            Self::Quote => BlockProps::Quote(QuoteProps::default()),
-            Self::Pricing => BlockProps::Pricing(PricingProps::default()),
-            Self::Newsletter => BlockProps::Newsletter(NewsletterProps::default()),
-            Self::ContactForm => BlockProps::ContactForm(ContactFormProps::default()),
-            Self::Testimonials => BlockProps::Testimonials(TestimonialsProps::default()),
-            Self::LogoCloud => BlockProps::LogoCloud(LogoCloudProps::default()),
-            Self::Team => BlockProps::Team(TeamProps::default()),
-            Self::Gallery => BlockProps::Gallery(GalleryProps::default()),
-            Self::Video => BlockProps::Video(VideoProps::default()),
-        }
+        self.default_props_in(Locale::default())
+    }
+
+    /// Initial props when the block is dropped on the canvas, with copy already
+    /// written in `locale`.
+    pub fn default_props_in(self, locale: Locale) -> BlockProps {
+        starter::block(locale, self)
     }
 }
 
-/// Os dados de um bloco.
+/// The data of a block.
 ///
-/// Tipado por variante em vez de `HashMap<String, Value>`: o painel de
-/// propriedades e o codegen ganham checagem do compilador, ao custo de um
-/// `match` por bloco em cada um dos tres lugares que percorrem o catalogo.
+/// Typed per variant instead of `HashMap<String, Value>`: the properties panel
+/// and the codegen get compiler checks, at the cost of one `match` arm per block
+/// in each of the three places that walk the catalog.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum BlockProps {

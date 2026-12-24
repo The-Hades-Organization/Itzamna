@@ -1,15 +1,21 @@
-//! Painel de propriedades do bloco selecionado, e editor de tema.
+//! Properties panel of the selected block, and theme editor.
 //!
-//! A edicao inline no canvas ja' cobre todo o *texto*. O que sobra para este
-//! painel e' o que nao tem representacao textual: variantes, contagem de
-//! colunas, icones, destinos de link, imagens e a composicao das listas.
+//! Inline editing on the canvas already covers all the *text*. What is left for
+//! this panel is what has no textual representation: variants, column counts,
+//! icons, link targets, images and the composition of lists.
+//!
+//! The editors take the catalog (`m`) as an argument instead of reading it from
+//! context: they all run inside the panel's reactive closure, which already
+//! rebuilds them when the language changes.
 
 use leptos::prelude::*;
 use pb_blocks::icon::Icon;
+use pb_i18n::{Locale, Messages};
 use pb_model::blocks::*;
 use pb_model::{BlockId, BlockProps, FontChoice, Oklch};
 
 use crate::editor::fields::*;
+use crate::i18n::use_i18n;
 use crate::state::{EditorState, Panel, use_editor};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -21,6 +27,7 @@ enum Tab {
 #[component]
 pub fn Inspector() -> impl IntoView {
     let state = use_editor();
+    let i18n = use_i18n();
     let tab = RwSignal::new(Tab::Block);
 
     let open = move || state.panel.get() == Some(Panel::Inspector);
@@ -35,7 +42,7 @@ pub fn Inspector() -> impl IntoView {
             )
         }>
             <div class="flex shrink-0 gap-1 border-b border-border p-2">
-                {[(Tab::Block, "Bloco"), (Tab::Theme, "Tema")]
+                {[(Tab::Block, i18n.text(|m| m.block_tab)), (Tab::Theme, i18n.text(|m| m.theme_tab))]
                     .into_iter()
                     .map(|(t, label)| {
                         view! {
@@ -61,7 +68,7 @@ pub fn Inspector() -> impl IntoView {
                 <button
                     type="button"
                     class="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent lg:hidden"
-                    aria-label="Fechar"
+                    aria-label=i18n.text(|m| m.close)
                     on:click=move |_| state.close_panel()
                 >
                     "✕"
@@ -70,14 +77,14 @@ pub fn Inspector() -> impl IntoView {
 
             <div class="flex flex-col gap-4 overflow-y-auto p-4">
                 {move || match tab.get() {
-                    Tab::Theme => theme_editor(state),
+                    Tab::Theme => theme_editor(i18n.t(), state),
                     Tab::Block => {
                         match state.selected.get() {
-                            None => empty_hint(),
+                            None => empty_hint(i18n.t()),
                             Some(id) => {
                                 match state.doc.with(|d| d.get(id).map(|b| b.props.clone())) {
-                                    None => empty_hint(),
-                                    Some(props) => block_editor(state, id, props),
+                                    None => empty_hint(i18n.t()),
+                                    Some(props) => block_editor(i18n.t(), state, id, props),
                                 }
                             }
                         }
@@ -88,16 +95,16 @@ pub fn Inspector() -> impl IntoView {
     }
 }
 
-fn empty_hint() -> AnyView {
+fn empty_hint(m: &'static Messages) -> AnyView {
     view! {
         <p class="text-sm text-muted-foreground">
-            "Toque num bloco da página para editar as propriedades dele. Os textos você edita direto na página."
+            {m.nothing_selected}
         </p>
     }
         .into_any()
 }
 
-/* ------------------------------ utilitarios -------------------------------- */
+/* ------------------------------ helpers -------------------------------- */
 
 fn edit_block(state: EditorState, id: BlockId, f: impl FnOnce(&mut BlockProps) + 'static) {
     state.edit(move |doc| {
@@ -107,8 +114,8 @@ fn edit_block(state: EditorState, id: BlockId, f: impl FnOnce(&mut BlockProps) +
     });
 }
 
-/// Edita as props tipadas de um bloco, ignorando silenciosamente se o bloco
-/// mudou de tipo entre a renderizacao do painel e o clique.
+/// Edits the typed props of a block, silently ignoring the case where the block
+/// changed type between the panel's render and the click.
 macro_rules! edit_as {
     ($state:expr, $id:expr, $variant:ident, $f:expr) => {{
         let f = $f;
@@ -120,7 +127,12 @@ macro_rules! edit_as {
     }};
 }
 
-/// Move um item de lista uma posicao, sem sair dos limites.
+/// The options of a [`Choice`], named by one function of the catalog.
+fn names<T, const N: usize>(all: [T; N], name: fn(T) -> &'static str) -> Vec<String> {
+    all.into_iter().map(|v| name(v).to_string()).collect()
+}
+
+/// Moves a list item one position, staying within bounds.
 fn shift<T>(items: &mut Vec<T>, index: usize, delta: isize) {
     let to = index as isize + delta;
     if to < 0 || to as usize >= items.len() {
@@ -136,38 +148,38 @@ fn index_of<T: PartialEq + Copy>(all: &[T], value: T) -> usize {
 
 /* --------------------------------- dispatch -------------------------------- */
 
-fn block_editor(state: EditorState, id: BlockId, props: BlockProps) -> AnyView {
+fn block_editor(m: &'static Messages, state: EditorState, id: BlockId, props: BlockProps) -> AnyView {
     let kind = props.kind();
     let body = match props {
-        BlockProps::Navbar(p) => navbar_editor(state, id, p),
-        BlockProps::Hero(p) => hero_editor(state, id, p),
-        BlockProps::Features(p) => features_editor(state, id, p),
-        BlockProps::Cta(p) => cta_editor(state, id, p),
-        BlockProps::Footer(p) => footer_editor(state, id, p),
-        BlockProps::Faq(p) => faq_editor(state, id, p),
-        BlockProps::Checklist(p) => checklist_editor(state, id, p),
-        BlockProps::Stats(p) => stats_editor(state, id, p),
-        BlockProps::RichText(p) => rich_text_editor(state, id, p),
-        BlockProps::Comparison(p) => comparison_editor(state, id, p),
-        BlockProps::FeatureTabs(p) => feature_tabs_editor(state, id, p),
-        BlockProps::Steps(p) => steps_editor(state, id, p),
-        BlockProps::SplitContent(p) => split_content_editor(state, id, p),
-        BlockProps::Quote(p) => quote_editor(state, id, p),
-        BlockProps::Pricing(p) => pricing_editor(state, id, p),
-        BlockProps::Newsletter(p) => newsletter_editor(state, id, p),
-        BlockProps::ContactForm(p) => contact_form_editor(state, id, p),
-        BlockProps::Testimonials(p) => testimonials_editor(state, id, p),
-        BlockProps::LogoCloud(p) => logo_cloud_editor(state, id, p),
-        BlockProps::Team(p) => team_editor(state, id, p),
-        BlockProps::Gallery(p) => gallery_editor(state, id, p),
-        BlockProps::Video(p) => video_editor(state, id, p),
+        BlockProps::Navbar(p) => navbar_editor(m, state, id, p),
+        BlockProps::Hero(p) => hero_editor(m, state, id, p),
+        BlockProps::Features(p) => features_editor(m, state, id, p),
+        BlockProps::Cta(p) => cta_editor(m, state, id, p),
+        BlockProps::Footer(p) => footer_editor(m, state, id, p),
+        BlockProps::Faq(p) => faq_editor(m, state, id, p),
+        BlockProps::Checklist(p) => checklist_editor(m, state, id, p),
+        BlockProps::Stats(p) => stats_editor(m, state, id, p),
+        BlockProps::RichText(p) => rich_text_editor(m, state, id, p),
+        BlockProps::Comparison(p) => comparison_editor(m, state, id, p),
+        BlockProps::FeatureTabs(p) => feature_tabs_editor(m, state, id, p),
+        BlockProps::Steps(p) => steps_editor(m, state, id, p),
+        BlockProps::SplitContent(p) => split_content_editor(m, state, id, p),
+        BlockProps::Quote(p) => quote_editor(m, state, id, p),
+        BlockProps::Pricing(p) => pricing_editor(m, state, id, p),
+        BlockProps::Newsletter(p) => newsletter_editor(m, state, id, p),
+        BlockProps::ContactForm(p) => contact_form_editor(m, state, id, p),
+        BlockProps::Testimonials(p) => testimonials_editor(m, state, id, p),
+        BlockProps::LogoCloud(p) => logo_cloud_editor(m, state, id, p),
+        BlockProps::Team(p) => team_editor(m, state, id, p),
+        BlockProps::Gallery(p) => gallery_editor(m, state, id, p),
+        BlockProps::Video(p) => video_editor(m, state, id, p),
     };
 
     view! {
         <div class="flex flex-col gap-5">
             <header class="flex flex-col gap-0.5">
-                <span class="text-sm font-semibold">{kind.label()}</span>
-                <span class="text-xs text-muted-foreground">{kind.description()}</span>
+                <span class="text-sm font-semibold">{(m.block_name)(kind)}</span>
+                <span class="text-xs text-muted-foreground">{(m.block_description)(kind)}</span>
             </header>
             {body}
         </div>
@@ -175,27 +187,27 @@ fn block_editor(state: EditorState, id: BlockId, props: BlockProps) -> AnyView {
         .into_any()
 }
 
-/* ------------------------------- essenciais -------------------------------- */
+/* ------------------------------- essentials -------------------------------- */
 
-fn navbar_editor(state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
+fn navbar_editor(m: &'static Messages, state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
     let links = p.links.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=NavbarVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(NavbarVariant::ALL, m.navbar_variant)
                 selected=index_of(&NavbarVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Navbar, move |p: &mut NavbarProps| p.variant = NavbarVariant::ALL[i])
                 }
             />
             <Toggle
-                label="Fixa no topo (na página publicada)"
+                label=m.sticky
                 value=p.sticky
                 on_toggle=move |v| edit_as!(state, id, Navbar, move |p: &mut NavbarProps| p.sticky = v)
             />
             <TextInput
-                label="URL do logo"
+                label=m.logo_url
                 value=p.logo_url.clone().unwrap_or_default()
                 placeholder="https://…"
                 on_input=move |v| {
@@ -206,12 +218,12 @@ fn navbar_editor(state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
                 }
             />
             <TextInput
-                label="Destino do CTA"
+                label=m.cta_target
                 value=p.cta.href.clone()
                 on_input=move |v| edit_as!(state, id, Navbar, move |p: &mut NavbarProps| p.cta.href = v)
             />
         </Group>
-        <Group title="Links">
+        <Group title=m.links>
             {links
                 .into_iter()
                 .enumerate()
@@ -231,7 +243,7 @@ fn navbar_editor(state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
                                 }
                             />
                             <TextInput
-                                label="Destino"
+                                label=m.link_target
                                 value=link.href.clone()
                                 on_input=move |v| {
                                     edit_as!(state, id, Navbar, move |p: &mut NavbarProps| {
@@ -244,9 +256,9 @@ fn navbar_editor(state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Link"
+                label=m.add_link
                 on_click=move || {
-                    edit_as!(state, id, Navbar, |p: &mut NavbarProps| p.links.push(Link::new("Novo link", "#")))
+                    edit_as!(state, id, Navbar, move |p: &mut NavbarProps| p.links.push(Link::new(m.new_link, "#")))
                 }
             />
         </Group>
@@ -254,26 +266,26 @@ fn navbar_editor(state: EditorState, id: BlockId, p: NavbarProps) -> AnyView {
         .into_any()
 }
 
-fn hero_editor(state: EditorState, id: BlockId, p: HeroProps) -> AnyView {
+fn hero_editor(m: &'static Messages, state: EditorState, id: BlockId, p: HeroProps) -> AnyView {
     let has_secondary = p.secondary_cta.is_some();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=HeroVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(HeroVariant::ALL, m.hero_variant)
                 selected=index_of(&HeroVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Hero, move |p: &mut HeroProps| p.variant = HeroVariant::ALL[i])
                 }
             />
             <Choice
-                label="Alinhamento"
-                options=Align::ALL.map(|a| a.label().to_string()).to_vec()
+                label=m.alignment
+                options=names(Align::ALL, m.align)
                 selected=index_of(&Align::ALL, p.align)
                 on_select=move |i| edit_as!(state, id, Hero, move |p: &mut HeroProps| p.align = Align::ALL[i])
             />
             <TextInput
-                label="URL da imagem (variante Texto + imagem)"
+                label=m.hero_image_url
                 value=p.image_url.clone().unwrap_or_default()
                 placeholder="https://…"
                 on_input=move |v| {
@@ -284,19 +296,19 @@ fn hero_editor(state: EditorState, id: BlockId, p: HeroProps) -> AnyView {
                 }
             />
         </Group>
-        <Group title="Ações">
+        <Group title=m.actions>
             <TextInput
-                label="Destino do botão principal"
+                label=m.primary_target
                 value=p.primary_cta.href.clone()
                 on_input=move |v| edit_as!(state, id, Hero, move |p: &mut HeroProps| p.primary_cta.href = v)
             />
             <Toggle
-                label="Botão secundário"
+                label=m.secondary_button
                 value=has_secondary
                 on_toggle=move |v| {
                     edit_as!(
                         state, id, Hero, move |p: &mut HeroProps| p
-                            .secondary_cta = v.then(|| Link::new("Saiba mais", "#"))
+                            .secondary_cta = v.then(|| Link::new(m.learn_more, "#"))
                     )
                 }
             />
@@ -305,7 +317,7 @@ fn hero_editor(state: EditorState, id: BlockId, p: HeroProps) -> AnyView {
                 .map(|cta| {
                     view! {
                         <TextInput
-                            label="Destino do botão secundário"
+                            label=m.secondary_target
                             value=cta.href.clone()
                             on_input=move |v| {
                                 edit_as!(state, id, Hero, move |p: &mut HeroProps| {
@@ -320,20 +332,20 @@ fn hero_editor(state: EditorState, id: BlockId, p: HeroProps) -> AnyView {
         .into_any()
 }
 
-fn features_editor(state: EditorState, id: BlockId, p: FeaturesProps) -> AnyView {
+fn features_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FeaturesProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Colunas"
-                options=Columns::ALL.map(|c| c.label().to_string()).to_vec()
+                label=m.columns
+                options=Columns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                 selected=index_of(&Columns::ALL, p.columns)
                 on_select=move |i| {
                     edit_as!(state, id, Features, move |p: &mut FeaturesProps| p.columns = Columns::ALL[i])
                 }
             />
         </Group>
-        <Group title="Itens">
+        <Group title=m.items>
             {items
                 .into_iter()
                 .enumerate()
@@ -365,12 +377,12 @@ fn features_editor(state: EditorState, id: BlockId, p: FeaturesProps) -> AnyView
                 })
                 .collect_view()}
             <AddButton
-                label="+ Item"
+                label=m.add_item
                 on_click=move || {
-                    edit_as!(state, id, Features, |p: &mut FeaturesProps| p.items.push(FeatureItem {
+                    edit_as!(state, id, Features, move |p: &mut FeaturesProps| p.items.push(FeatureItem {
                         icon: IconName::Star,
-                        title: "Novo benefício".into(),
-                        description: "Descreva o benefício em uma frase.".into(),
+                        title: m.new_benefit.into(),
+                        description: m.new_benefit_description.into(),
                     }))
                 }
             />
@@ -379,32 +391,32 @@ fn features_editor(state: EditorState, id: BlockId, p: FeaturesProps) -> AnyView
         .into_any()
 }
 
-fn cta_editor(state: EditorState, id: BlockId, p: CtaProps) -> AnyView {
+fn cta_editor(m: &'static Messages, state: EditorState, id: BlockId, p: CtaProps) -> AnyView {
     let has_secondary = p.secondary_cta.is_some();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=CtaVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(CtaVariant::ALL, m.cta_variant)
                 selected=index_of(&CtaVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Cta, move |p: &mut CtaProps| p.variant = CtaVariant::ALL[i])
                 }
             />
         </Group>
-        <Group title="Ações">
+        <Group title=m.actions>
             <TextInput
-                label="Destino do botão principal"
+                label=m.primary_target
                 value=p.primary_cta.href.clone()
                 on_input=move |v| edit_as!(state, id, Cta, move |p: &mut CtaProps| p.primary_cta.href = v)
             />
             <Toggle
-                label="Botão secundário"
+                label=m.secondary_button
                 value=has_secondary
                 on_toggle=move |v| {
                     edit_as!(
                         state, id, Cta, move |p: &mut CtaProps| p
-                            .secondary_cta = v.then(|| Link::new("Falar com alguém", "#"))
+                            .secondary_cta = v.then(|| Link::new(m.talk_to_someone, "#"))
                     )
                 }
             />
@@ -413,20 +425,20 @@ fn cta_editor(state: EditorState, id: BlockId, p: CtaProps) -> AnyView {
         .into_any()
 }
 
-fn footer_editor(state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
+fn footer_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
     let columns = p.columns.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=FooterVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(FooterVariant::ALL, m.footer_variant)
                 selected=index_of(&FooterVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Footer, move |p: &mut FooterProps| p.variant = FooterVariant::ALL[i])
                 }
             />
         </Group>
-        <Group title="Colunas de links">
+        <Group title=m.link_columns>
             {columns
                 .into_iter()
                 .enumerate()
@@ -452,7 +464,7 @@ fn footer_editor(state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
                                 .map(|(li, link)| {
                                     view! {
                                         <TextInput
-                                            label=format!("Destino · {}", link.label)
+                                            label=(m.link_target_of)(&link.label)
                                             value=link.href.clone()
                                             on_input=move |v| {
                                                 edit_as!(state, id, Footer, move |p: &mut FooterProps| {
@@ -465,11 +477,11 @@ fn footer_editor(state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
                                 })
                                 .collect_view()}
                             <AddButton
-                                label="+ Link"
+                                label=m.add_link
                                 on_click=move || {
                                     edit_as!(state, id, Footer, move |p: &mut FooterProps| {
                                         if let Some(c) = p.columns.get_mut(ci) {
-                                            c.links.push(Link::new("Novo link", "#"))
+                                            c.links.push(Link::new(m.new_link, "#"))
                                         }
                                     })
                                 }
@@ -479,11 +491,11 @@ fn footer_editor(state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Coluna"
+                label=m.add_column
                 on_click=move || {
-                    edit_as!(state, id, Footer, |p: &mut FooterProps| p.columns.push(FooterColumn {
-                        title: "Nova coluna".into(),
-                        links: vec![Link::new("Novo link", "#")],
+                    edit_as!(state, id, Footer, move |p: &mut FooterProps| p.columns.push(FooterColumn {
+                        title: m.new_column.into(),
+                        links: vec![Link::new(m.new_link, "#")],
                     }))
                 }
             />
@@ -492,22 +504,22 @@ fn footer_editor(state: EditorState, id: BlockId, p: FooterProps) -> AnyView {
         .into_any()
 }
 
-/* -------------------------------- conteudo --------------------------------- */
+/* -------------------------------- content --------------------------------- */
 
-fn faq_editor(state: EditorState, id: BlockId, p: FaqProps) -> AnyView {
+fn faq_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FaqProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=FaqVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(FaqVariant::ALL, m.faq_variant)
                 selected=index_of(&FaqVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Faq, move |p: &mut FaqProps| p.variant = FaqVariant::ALL[i])
                 }
             />
         </Group>
-        <Group title="Perguntas">
+        <Group title=m.questions>
             {items
                 .into_iter()
                 .enumerate()
@@ -525,11 +537,11 @@ fn faq_editor(state: EditorState, id: BlockId, p: FaqProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Pergunta"
+                label=m.add_question
                 on_click=move || {
-                    edit_as!(state, id, Faq, |p: &mut FaqProps| p.items.push(FaqItem {
-                        question: "Nova pergunta?".into(),
-                        answer: "A resposta vai aqui.".into(),
+                    edit_as!(state, id, Faq, move |p: &mut FaqProps| p.items.push(FaqItem {
+                        question: m.new_question.into(),
+                        answer: m.new_answer.into(),
                     }))
                 }
             />
@@ -538,13 +550,13 @@ fn faq_editor(state: EditorState, id: BlockId, p: FaqProps) -> AnyView {
         .into_any()
 }
 
-fn checklist_editor(state: EditorState, id: BlockId, p: ChecklistProps) -> AnyView {
+fn checklist_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ChecklistProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Colunas"
-                options=ChecklistColumns::ALL.map(|c| c.label().to_string()).to_vec()
+                label=m.columns
+                options=ChecklistColumns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                 selected=index_of(&ChecklistColumns::ALL, p.columns)
                 on_select=move |i| {
                     edit_as!(state, id, Checklist, move |p: &mut ChecklistProps| p
@@ -556,7 +568,7 @@ fn checklist_editor(state: EditorState, id: BlockId, p: ChecklistProps) -> AnyVi
                 on_pick=move |icon| edit_as!(state, id, Checklist, move |p: &mut ChecklistProps| p.icon = icon)
             />
         </Group>
-        <Group title="Itens">
+        <Group title=m.items>
             {items
                 .into_iter()
                 .enumerate()
@@ -578,9 +590,9 @@ fn checklist_editor(state: EditorState, id: BlockId, p: ChecklistProps) -> AnyVi
                 })
                 .collect_view()}
             <AddButton
-                label="+ Item"
+                label=m.add_item
                 on_click=move || {
-                    edit_as!(state, id, Checklist, |p: &mut ChecklistProps| p.items.push("Novo item".into()))
+                    edit_as!(state, id, Checklist, move |p: &mut ChecklistProps| p.items.push(m.new_item.into()))
                 }
             />
         </Group>
@@ -588,20 +600,20 @@ fn checklist_editor(state: EditorState, id: BlockId, p: ChecklistProps) -> AnyVi
         .into_any()
 }
 
-fn stats_editor(state: EditorState, id: BlockId, p: StatsProps) -> AnyView {
+fn stats_editor(m: &'static Messages, state: EditorState, id: BlockId, p: StatsProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Colunas"
-                options=Columns::ALL.map(|c| c.label().to_string()).to_vec()
+                label=m.columns
+                options=Columns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                 selected=index_of(&Columns::ALL, p.columns)
                 on_select=move |i| {
                     edit_as!(state, id, Stats, move |p: &mut StatsProps| p.columns = Columns::ALL[i])
                 }
             />
         </Group>
-        <Group title="Números">
+        <Group title=m.stats>
             {items
                 .into_iter()
                 .enumerate()
@@ -619,11 +631,11 @@ fn stats_editor(state: EditorState, id: BlockId, p: StatsProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Número"
+                label=m.add_stat
                 on_click=move || {
-                    edit_as!(state, id, Stats, |p: &mut StatsProps| p.items.push(StatItem {
+                    edit_as!(state, id, Stats, move |p: &mut StatsProps| p.items.push(StatItem {
                         value: "100%".into(),
-                        label: "descreva a métrica".into(),
+                        label: m.new_stat_label.into(),
                     }))
                 }
             />
@@ -632,25 +644,25 @@ fn stats_editor(state: EditorState, id: BlockId, p: StatsProps) -> AnyView {
         .into_any()
 }
 
-fn rich_text_editor(state: EditorState, id: BlockId, p: RichTextProps) -> AnyView {
+fn rich_text_editor(m: &'static Messages, state: EditorState, id: BlockId, p: RichTextProps) -> AnyView {
     let count = p.paragraphs.len();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Alinhamento"
-                options=Align::ALL.map(|a| a.label().to_string()).to_vec()
+                label=m.alignment
+                options=names(Align::ALL, m.align)
                 selected=index_of(&Align::ALL, p.align)
                 on_select=move |i| {
                     edit_as!(state, id, RichText, move |p: &mut RichTextProps| p.align = Align::ALL[i])
                 }
             />
         </Group>
-        <Group title="Parágrafos">
+        <Group title=m.paragraphs>
             {(0..count)
                 .map(|i| {
                     view! {
                         <ItemActions
-                            title=format!("Parágrafo {}", i + 1)
+                            title=(m.paragraph_number)(i + 1)
                             on_up=move || {
                                 edit_as!(state, id, RichText, move |p: &mut RichTextProps| shift(&mut p.paragraphs, i, -1))
                             }
@@ -665,11 +677,11 @@ fn rich_text_editor(state: EditorState, id: BlockId, p: RichTextProps) -> AnyVie
                 })
                 .collect_view()}
             <AddButton
-                label="+ Parágrafo"
+                label=m.add_paragraph
                 on_click=move || {
-                    edit_as!(state, id, RichText, |p: &mut RichTextProps| p
+                    edit_as!(state, id, RichText, move |p: &mut RichTextProps| p
                         .paragraphs
-                        .push("Novo parágrafo. Clique no canvas para editar.".into()))
+                        .push(m.new_paragraph.into()))
                 }
             />
         </Group>
@@ -677,12 +689,13 @@ fn rich_text_editor(state: EditorState, id: BlockId, p: RichTextProps) -> AnyVie
         .into_any()
 }
 
-/* ------------------------------- icone e tema ------------------------------ */
+/* ------------------------------- icon and theme ------------------------------ */
 
 #[component]
 fn IconPicker(current: IconName, on_pick: impl Fn(IconName) + Copy + Send + Sync + 'static) -> impl IntoView {
+    let m = use_i18n().t();
     view! {
-        <Field label="Ícone">
+        <Field label=m.icon>
             <div class="grid grid-cols-8 gap-1">
                 {IconName::ALL
                     .into_iter()
@@ -691,7 +704,7 @@ fn IconPicker(current: IconName, on_pick: impl Fn(IconName) + Copy + Send + Sync
                         view! {
                             <button
                                 type="button"
-                                title=icon.label()
+                                title=(m.icon_name)(icon) aria-label=(m.icon_name)(icon)
                                 class=format!(
                                     "grid aspect-square place-items-center rounded border transition-colors {}",
                                     if active {
@@ -712,13 +725,23 @@ fn IconPicker(current: IconName, on_pick: impl Fn(IconName) + Copy + Send + Sync
     }
 }
 
-fn theme_editor(state: EditorState) -> AnyView {
-    let theme = state.doc.with(|d| d.theme);
+fn theme_editor(m: &'static Messages, state: EditorState) -> AnyView {
+    let (theme, lang) = state.doc.with(|d| (d.theme, d.lang));
 
     view! {
-        <Group title="Cor de marca">
+        <Group title=m.page>
+            <Choice
+                label=m.page_language
+                options=names(Locale::ALL, Locale::native_name)
+                selected=index_of(&Locale::ALL, lang)
+                on_select=move |i| state.edit(move |d| d.lang = Locale::ALL[i])
+            />
+            <p class="text-xs text-muted-foreground">{m.page_language_help}</p>
+        </Group>
+
+        <Group title=m.brand_color>
             <Slider
-                label="Matiz"
+                label=m.hue
                 value=theme.primary.h
                 min=0.0
                 max=360.0
@@ -727,7 +750,7 @@ fn theme_editor(state: EditorState) -> AnyView {
                 on_input=move |v| state.edit(move |d| d.theme.primary.h = v)
             />
             <Slider
-                label="Saturação"
+                label=m.saturation
                 value=theme.primary.c
                 min=0.0
                 max=0.32
@@ -735,7 +758,7 @@ fn theme_editor(state: EditorState) -> AnyView {
                 on_input=move |v| state.edit(move |d| d.theme.primary.c = v)
             />
             <Slider
-                label="Luminosidade"
+                label=m.lightness
                 value=theme.primary.l
                 min=25.0
                 max=85.0
@@ -749,9 +772,9 @@ fn theme_editor(state: EditorState) -> AnyView {
             ></div>
         </Group>
 
-        <Group title="Neutros e forma">
+        <Group title=m.neutrals_and_shape>
             <Slider
-                label="Matiz dos neutros"
+                label=m.neutral_hue
                 value=theme.neutral_hue
                 min=0.0
                 max=360.0
@@ -760,7 +783,7 @@ fn theme_editor(state: EditorState) -> AnyView {
                 on_input=move |v| state.edit(move |d| d.theme.neutral_hue = v)
             />
             <Slider
-                label="Arredondamento"
+                label=m.rounding
                 value=theme.radius_rem
                 min=0.0
                 max=1.5
@@ -769,27 +792,27 @@ fn theme_editor(state: EditorState) -> AnyView {
                 on_input=move |v| state.edit(move |d| d.theme.radius_rem = v)
             />
             <Choice
-                label="Fonte"
-                options=FontChoice::ALL.map(|f| f.label().to_string()).to_vec()
+                label=m.font
+                options=names(FontChoice::ALL, m.font_name)
                 selected=index_of(&FontChoice::ALL, theme.font)
                 on_select=move |i| state.edit(move |d| d.theme.font = FontChoice::ALL[i])
             />
             <Toggle
-                label="Modo escuro"
+                label=m.dark_mode
                 value=theme.dark
                 on_toggle=move |v| state.edit(move |d| d.theme.dark = v)
             />
         </Group>
 
-        <Group title="Predefinições">
+        <Group title=m.presets>
             <div class="grid grid-cols-3 gap-2">
                 {[
-                    ("Violeta", Oklch::new(55.0, 0.18, 285.0), 270.0),
-                    ("Esmeralda", Oklch::new(58.0, 0.15, 162.0), 160.0),
-                    ("Âmbar", Oklch::new(70.0, 0.16, 70.0), 60.0),
-                    ("Azul", Oklch::new(55.0, 0.17, 255.0), 250.0),
-                    ("Rosa", Oklch::new(60.0, 0.20, 5.0), 340.0),
-                    ("Grafite", Oklch::new(40.0, 0.02, 270.0), 270.0),
+                    (m.violet, Oklch::new(55.0, 0.18, 285.0), 270.0),
+                    (m.emerald, Oklch::new(58.0, 0.15, 162.0), 160.0),
+                    (m.amber, Oklch::new(70.0, 0.16, 70.0), 60.0),
+                    (m.blue, Oklch::new(55.0, 0.17, 255.0), 250.0),
+                    (m.pink, Oklch::new(60.0, 0.20, 5.0), 340.0),
+                    (m.graphite, Oklch::new(40.0, 0.02, 270.0), 270.0),
                 ]
                     .into_iter()
                     .map(|(name, color, hue)| {
@@ -820,22 +843,22 @@ fn theme_editor(state: EditorState) -> AnyView {
         .into_any()
 }
 
-/* --------------------------------- conteudo -------------------------------- */
+/* --------------------------------- content -------------------------------- */
 
-fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> AnyView {
+fn comparison_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ComparisonProps) -> AnyView {
     let columns = p.columns.clone();
     let rows = p.rows.clone();
     let n = columns.len();
-    // O destaque e' escolhido pelo nome da coluna, e nao por um indice cru:
-    // "Com a gente" diz o que vai ganhar a faixa colorida, "0" nao diz nada.
+    // The highlight is chosen by column name, not by a raw index: "With us" says
+    // what is getting the colored band, "0" says nothing.
     let mut highlight_options = columns.clone();
-    highlight_options.push("Nenhuma".into());
+    highlight_options.push(m.no_column.into());
     let highlight_selected = if p.highlight < n { p.highlight } else { n };
 
     view! {
-        <Group title="Colunas">
+        <Group title=m.columns>
             <Choice
-                label="Coluna em destaque"
+                label=m.highlighted_column
                 options=highlight_options
                 selected=highlight_selected
                 on_select=move |i| {
@@ -844,8 +867,8 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
             />
         </Group>
         <StringList
-            title="Cabeçalhos"
-            add_label="+ Coluna"
+            title=m.headers
+            add_label=m.add_column
             items=columns
             on_move=move |i, d| {
                 edit_as!(state, id, Comparison, move |p: &mut ComparisonProps| shift(&mut p.columns, i, d))
@@ -853,8 +876,8 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
             on_remove=move |i| {
                 edit_as!(state, id, Comparison, move |p: &mut ComparisonProps| {
                     p.columns.remove(i);
-                    // As celulas acompanham: uma linha com mais celulas do que
-                    // colunas deixaria dados invisiveis presos no documento.
+                    // The cells follow: a row with more cells than columns would
+                    // leave invisible data stuck in the document.
                     for row in &mut p.rows {
                         if i < row.cells.len() {
                             row.cells.remove(i);
@@ -863,15 +886,15 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
                 })
             }
             on_add=move || {
-                edit_as!(state, id, Comparison, |p: &mut ComparisonProps| {
-                    p.columns.push("Nova coluna".into());
+                edit_as!(state, id, Comparison, move |p: &mut ComparisonProps| {
+                    p.columns.push(m.new_column.into());
                     for row in &mut p.rows {
                         row.cells.push(ComparisonCell { mark: CellMark::No, text: String::new() });
                     }
                 })
             }
         />
-        <Group title="Linhas">
+        <Group title=m.rows>
             {rows
                 .into_iter()
                 .enumerate()
@@ -896,8 +919,8 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
                                         .unwrap_or(1);
                                     view! {
                                         <Choice
-                                            label=format!("Coluna {}", c + 1)
-                                            options=CellMark::ALL.map(|m| m.label().to_string()).to_vec()
+                                            label=(m.column_number)(c + 1)
+                                            options=names(CellMark::ALL, m.cell_mark)
                                             selected=current
                                             on_select=move |i| {
                                                 edit_as!(state, id, Comparison, move |p: &mut ComparisonProps| {
@@ -922,13 +945,13 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
                 })
                 .collect_view()}
             <AddButton
-                label="+ Linha"
+                label=m.add_row
                 on_click=move || {
                     edit_as!(state, id, Comparison, move |p: &mut ComparisonProps| {
                         let cells = (0..p.columns.len())
                             .map(|_| ComparisonCell { mark: CellMark::Yes, text: String::new() })
                             .collect();
-                        p.rows.push(ComparisonRow { label: "Novo item".into(), cells });
+                        p.rows.push(ComparisonRow { label: m.new_item.into(), cells });
                     })
                 }
             />
@@ -937,12 +960,12 @@ fn comparison_editor(state: EditorState, id: BlockId, p: ComparisonProps) -> Any
         .into_any()
 }
 
-fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> AnyView {
+fn feature_tabs_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FeatureTabsProps) -> AnyView {
     let tabs = p.tabs.clone();
     let full = tabs.len() >= MAX_TABS;
 
     view! {
-        <Group title="Abas">
+        <Group title=m.tabs>
             {tabs
                 .into_iter()
                 .enumerate()
@@ -959,11 +982,11 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
                                 edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| { p.tabs.remove(i); })
                             }
                         >
-                            // O rotulo da aba se edita aqui, e nao no canvas:
-                            // clicar nele troca de aba, e o mesmo clique nao
-                            // poderia tambem posicionar o cursor para digitar.
+                            // The tab label is edited here, not on the canvas:
+                            // clicking it switches tabs, and the same click could
+                            // not also place the cursor for typing.
                             <TextInput
-                                label="Rótulo da aba"
+                                label=m.tab_label
                                 value=tab.label.clone()
                                 on_input=move |v| {
                                     edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| {
@@ -972,7 +995,7 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
                                 }
                             />
                             <TextInput
-                                label="URL da imagem"
+                                label=m.image_url
                                 value=tab.image_url.clone().unwrap_or_default()
                                 placeholder="https://…"
                                 on_input=move |v| {
@@ -984,8 +1007,8 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
                                 }
                             />
                             <StringList
-                                title="Itens"
-                                add_label="+ Item"
+                                title=m.items
+                                add_label=m.add_item
                                 items=bullets
                                 on_move=move |i, d| {
                                     edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| {
@@ -999,7 +1022,7 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
                                 }
                                 on_add=move || {
                                     edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| {
-                                        if let Some(t) = p.tabs.get_mut(t) { t.bullets.push("Novo item".into()) }
+                                        if let Some(t) = p.tabs.get_mut(t) { t.bullets.push(m.new_item.into()) }
                                     })
                                 }
                             />
@@ -1010,20 +1033,20 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
             {if full {
                 view! {
                     <p class="text-xs text-muted-foreground">
-                        {format!("Máximo de {MAX_TABS} abas.")}
+                        {(m.tab_limit)(MAX_TABS)}
                     </p>
                 }
                     .into_any()
             } else {
                 view! {
                     <AddButton
-                        label="+ Aba"
+                        label=m.add_tab
                         on_click=move || {
-                            edit_as!(state, id, FeatureTabs, |p: &mut FeatureTabsProps| p.tabs.push(FeatureTab {
-                                label: "Nova aba".into(),
-                                title: "Título da aba".into(),
-                                description: "Descreva o recurso em uma frase ou duas.".into(),
-                                bullets: vec!["Primeiro item".into()],
+                            edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| p.tabs.push(FeatureTab {
+                                label: m.new_tab.into(),
+                                title: m.new_tab_title.into(),
+                                description: m.new_tab_description.into(),
+                                bullets: vec![m.first_item.into()],
                                 image_url: None,
                             }))
                         }
@@ -1036,13 +1059,13 @@ fn feature_tabs_editor(state: EditorState, id: BlockId, p: FeatureTabsProps) -> 
         .into_any()
 }
 
-fn steps_editor(state: EditorState, id: BlockId, p: StepsProps) -> AnyView {
+fn steps_editor(m: &'static Messages, state: EditorState, id: BlockId, p: StepsProps) -> AnyView {
     let titles: Vec<String> = p.items.iter().map(|i| i.title.clone()).collect();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Orientação"
-                options=StepsOrientation::ALL.map(|o| o.label().to_string()).to_vec()
+                label=m.orientation
+                options=names(StepsOrientation::ALL, m.steps_orientation)
                 selected=index_of(&StepsOrientation::ALL, p.orientation)
                 on_select=move |i| {
                     edit_as!(state, id, Steps, move |p: &mut StepsProps| p.orientation = StepsOrientation::ALL[i])
@@ -1050,8 +1073,8 @@ fn steps_editor(state: EditorState, id: BlockId, p: StepsProps) -> AnyView {
             />
         </Group>
         <StringList
-            title="Etapas"
-            add_label="+ Etapa"
+            title=m.steps
+            add_label=m.add_step
             items=titles
             on_move=move |i, d| {
                 edit_as!(state, id, Steps, move |p: &mut StepsProps| shift(&mut p.items, i, d))
@@ -1060,9 +1083,9 @@ fn steps_editor(state: EditorState, id: BlockId, p: StepsProps) -> AnyView {
                 edit_as!(state, id, Steps, move |p: &mut StepsProps| { p.items.remove(i); })
             }
             on_add=move || {
-                edit_as!(state, id, Steps, |p: &mut StepsProps| p.items.push(StepItem {
-                    title: "Nova etapa".into(),
-                    description: "O que acontece nesta etapa.".into(),
+                edit_as!(state, id, Steps, move |p: &mut StepsProps| p.items.push(StepItem {
+                    title: m.new_step.into(),
+                    description: m.new_step_description.into(),
                 }))
             }
         />
@@ -1070,31 +1093,31 @@ fn steps_editor(state: EditorState, id: BlockId, p: StepsProps) -> AnyView {
         .into_any()
 }
 
-fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -> AnyView {
-    let paragraphs: Vec<String> = (1..=p.paragraphs.len()).map(|i| format!("Parágrafo {i}")).collect();
+fn split_content_editor(m: &'static Messages, state: EditorState, id: BlockId, p: SplitContentProps) -> AnyView {
+    let paragraphs: Vec<String> = (1..=p.paragraphs.len()).map(m.paragraph_number).collect();
     let bullets = p.bullets.clone();
     let has_cta = p.cta.is_some();
 
     view! {
-        <Group title="Imagem">
+        <Group title=m.image>
             <Choice
-                label="Lado"
-                options=ImageSide::ALL.map(|s| s.label().to_string()).to_vec()
+                label=m.side
+                options=names(ImageSide::ALL, m.image_side)
                 selected=index_of(&ImageSide::ALL, p.image_side)
                 on_select=move |i| {
                     edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p.image_side = ImageSide::ALL[i])
                 }
             />
             <Choice
-                label="Proporção"
-                options=Ratio::ALL.map(|r| r.label().to_string()).to_vec()
+                label=m.ratio
+                options=names(Ratio::ALL, m.ratio_name)
                 selected=index_of(&Ratio::ALL, p.ratio)
                 on_select=move |i| {
                     edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p.ratio = Ratio::ALL[i])
                 }
             />
             <TextInput
-                label="URL da imagem"
+                label=m.image_url
                 value=p.image_url.clone().unwrap_or_default()
                 placeholder="https://…"
                 on_input=move |v| {
@@ -1105,21 +1128,21 @@ fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -
                 }
             />
             <TextInput
-                label="Texto alternativo"
+                label=m.alt_text
                 value=p.image_alt.clone()
                 on_input=move |v| {
                     edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p.image_alt = v)
                 }
             />
         </Group>
-        <Group title="Ação">
+        <Group title=m.action>
             <Toggle
-                label="Botão"
+                label=m.button
                 value=has_cta
                 on_toggle=move |v| {
                     edit_as!(
                         state, id, SplitContent, move |p: &mut SplitContentProps| p
-                            .cta = v.then(|| Link::new("Começar agora", "#"))
+                            .cta = v.then(|| Link::new(m.get_started, "#"))
                     )
                 }
             />
@@ -1128,7 +1151,7 @@ fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -
                 .map(|cta| {
                     view! {
                         <TextInput
-                            label="Destino"
+                            label=m.link_target
                             value=cta.href.clone()
                             on_input=move |v| {
                                 edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| {
@@ -1140,8 +1163,8 @@ fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -
                 })}
         </Group>
         <StringList
-            title="Parágrafos"
-            add_label="+ Parágrafo"
+            title=m.paragraphs
+            add_label=m.add_paragraph
             items=paragraphs
             on_move=move |i, d| {
                 edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| shift(&mut p.paragraphs, i, d))
@@ -1150,14 +1173,14 @@ fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -
                 edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| { p.paragraphs.remove(i); })
             }
             on_add=move || {
-                edit_as!(state, id, SplitContent, |p: &mut SplitContentProps| p
+                edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p
                     .paragraphs
-                    .push("Novo parágrafo. Clique no canvas para editar.".into()))
+                    .push(m.new_paragraph.into()))
             }
         />
         <StringList
-            title="Itens"
-            add_label="+ Item"
+            title=m.items
+            add_label=m.add_item
             items=bullets
             on_move=move |i, d| {
                 edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| shift(&mut p.bullets, i, d))
@@ -1166,18 +1189,18 @@ fn split_content_editor(state: EditorState, id: BlockId, p: SplitContentProps) -
                 edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| { p.bullets.remove(i); })
             }
             on_add=move || {
-                edit_as!(state, id, SplitContent, |p: &mut SplitContentProps| p.bullets.push("Novo item".into()))
+                edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p.bullets.push(m.new_item.into()))
             }
         />
     }
         .into_any()
 }
 
-fn quote_editor(state: EditorState, id: BlockId, p: QuoteProps) -> AnyView {
+fn quote_editor(m: &'static Messages, state: EditorState, id: BlockId, p: QuoteProps) -> AnyView {
     view! {
-        <Group title="Autor">
+        <Group title=m.author>
             <TextInput
-                label="URL da foto"
+                label=m.photo_url
                 value=p.avatar_url.clone().unwrap_or_default()
                 placeholder="https://…"
                 on_input=move |v| {
@@ -1192,12 +1215,12 @@ fn quote_editor(state: EditorState, id: BlockId, p: QuoteProps) -> AnyView {
         .into_any()
 }
 
-/* -------------------------------- conversao -------------------------------- */
+/* -------------------------------- conversion -------------------------------- */
 
-fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
+fn pricing_editor(m: &'static Messages, state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
     let plans = p.plans.clone();
     view! {
-        <Group title="Planos">
+        <Group title=m.plans>
             {plans
                 .into_iter()
                 .enumerate()
@@ -1215,12 +1238,12 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
                             }
                         >
                             <Toggle
-                                label="Em destaque"
+                                label=m.highlighted
                                 value=plan.highlight
                                 on_toggle=move |v| {
                                     edit_as!(state, id, Pricing, move |p: &mut PricingProps| {
-                                        // So' um plano fica em destaque: dois
-                                        // anulariam o proprio sentido do destaque.
+                                        // Only one plan is highlighted: two would
+                                        // defeat the purpose of highlighting.
                                         for (j, plan) in p.plans.iter_mut().enumerate() {
                                             plan.highlight = v && j == pi;
                                         }
@@ -1228,7 +1251,7 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
                                 }
                             />
                             <TextInput
-                                label="Destino do botão"
+                                label=m.button_target
                                 value=plan.cta.href.clone()
                                 on_input=move |v| {
                                     edit_as!(state, id, Pricing, move |p: &mut PricingProps| {
@@ -1237,8 +1260,8 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
                                 }
                             />
                             <StringList
-                                title="Itens inclusos"
-                                add_label="+ Item"
+                                title=m.included_items
+                                add_label=m.add_item
                                 items=features
                                 on_move=move |i, d| {
                                     edit_as!(state, id, Pricing, move |p: &mut PricingProps| {
@@ -1252,7 +1275,7 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
                                 }
                                 on_add=move || {
                                     edit_as!(state, id, Pricing, move |p: &mut PricingProps| {
-                                        if let Some(plan) = p.plans.get_mut(pi) { plan.features.push("Novo item".into()) }
+                                        if let Some(plan) = p.plans.get_mut(pi) { plan.features.push(m.new_item.into()) }
                                     })
                                 }
                             />
@@ -1261,15 +1284,15 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Plano"
+                label=m.add_plan
                 on_click=move || {
-                    edit_as!(state, id, Pricing, |p: &mut PricingProps| p.plans.push(PricingPlan {
-                        name: "Novo plano".into(),
-                        price: "R$ 0".into(),
-                        period: "/mês".into(),
-                        description: "Para quem precisa de…".into(),
-                        features: vec!["Primeiro item".into()],
-                        cta: Link::new("Assinar", "#"),
+                    edit_as!(state, id, Pricing, move |p: &mut PricingProps| p.plans.push(PricingPlan {
+                        name: m.new_plan.into(),
+                        price: m.new_plan_price.into(),
+                        period: m.new_plan_period.into(),
+                        description: m.new_plan_description.into(),
+                        features: vec![m.first_item.into()],
+                        cta: Link::new(m.subscribe, "#"),
                         highlight: false,
                         badge: String::new(),
                     }))
@@ -1280,29 +1303,29 @@ fn pricing_editor(state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
         .into_any()
 }
 
-fn newsletter_editor(state: EditorState, id: BlockId, p: NewsletterProps) -> AnyView {
+fn newsletter_editor(m: &'static Messages, state: EditorState, id: BlockId, p: NewsletterProps) -> AnyView {
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=NewsletterVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(NewsletterVariant::ALL, m.newsletter_variant)
                 selected=index_of(&NewsletterVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Newsletter, move |p: &mut NewsletterProps| p.variant = NewsletterVariant::ALL[i])
                 }
             />
             <p class="text-xs text-muted-foreground">
-                "O campo é visual: a página exportada não envia o e-mail para lugar nenhum."
+                {m.newsletter_is_visual}
             </p>
         </Group>
     }
         .into_any()
 }
 
-fn contact_form_editor(state: EditorState, id: BlockId, p: ContactFormProps) -> AnyView {
+fn contact_form_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ContactFormProps) -> AnyView {
     let fields = p.fields.clone();
     view! {
-        <Group title="Campos">
+        <Group title=m.fields>
             {fields
                 .into_iter()
                 .enumerate()
@@ -1319,8 +1342,8 @@ fn contact_form_editor(state: EditorState, id: BlockId, p: ContactFormProps) -> 
                             }
                         >
                             <Choice
-                                label="Tipo"
-                                options=FieldKind::ALL.map(|k| k.label().to_string()).to_vec()
+                                label=m.field_type
+                                options=names(FieldKind::ALL, m.field_kind)
                                 selected=index_of(&FieldKind::ALL, field.kind)
                                 on_select=move |i| {
                                     edit_as!(state, id, ContactForm, move |p: &mut ContactFormProps| {
@@ -1329,7 +1352,7 @@ fn contact_form_editor(state: EditorState, id: BlockId, p: ContactFormProps) -> 
                                 }
                             />
                             <Toggle
-                                label="Obrigatório"
+                                label=m.required
                                 value=field.required
                                 on_toggle=move |v| {
                                     edit_as!(state, id, ContactForm, move |p: &mut ContactFormProps| {
@@ -1342,10 +1365,10 @@ fn contact_form_editor(state: EditorState, id: BlockId, p: ContactFormProps) -> 
                 })
                 .collect_view()}
             <AddButton
-                label="+ Campo"
+                label=m.add_field
                 on_click=move || {
-                    edit_as!(state, id, ContactForm, |p: &mut ContactFormProps| p.fields.push(FormField {
-                        label: "Novo campo".into(),
+                    edit_as!(state, id, ContactForm, move |p: &mut ContactFormProps| p.fields.push(FormField {
+                        label: m.new_field.into(),
                         placeholder: String::new(),
                         kind: FieldKind::Text,
                         required: false,
@@ -1353,24 +1376,24 @@ fn contact_form_editor(state: EditorState, id: BlockId, p: ContactFormProps) -> 
                 }
             />
             <p class="text-xs text-muted-foreground">
-                "Os campos são visuais: a página exportada não envia o formulário."
+                {m.form_is_visual}
             </p>
         </Group>
     }
         .into_any()
 }
 
-/* ------------------------------- prova social ------------------------------ */
+/* ------------------------------- social proof ------------------------------ */
 
-fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) -> AnyView {
+fn testimonials_editor(m: &'static Messages, state: EditorState, id: BlockId, p: TestimonialsProps) -> AnyView {
     let items = p.items.clone();
     let grid = matches!(p.variant, TestimonialsVariant::Grid);
 
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Variante"
-                options=TestimonialsVariant::ALL.map(|v| v.label().to_string()).to_vec()
+                label=m.variant
+                options=names(TestimonialsVariant::ALL, m.testimonials_variant)
                 selected=index_of(&TestimonialsVariant::ALL, p.variant)
                 on_select=move |i| {
                     edit_as!(state, id, Testimonials, move |p: &mut TestimonialsProps| p.variant = TestimonialsVariant::ALL[i])
@@ -1380,8 +1403,8 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
                 .then(|| {
                     view! {
                         <Choice
-                            label="Colunas"
-                            options=Columns::ALL.map(|c| c.label().to_string()).to_vec()
+                            label=m.columns
+                            options=Columns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                             selected=index_of(&Columns::ALL, p.columns)
                             on_select=move |i| {
                                 edit_as!(state, id, Testimonials, move |p: &mut TestimonialsProps| p.columns = Columns::ALL[i])
@@ -1390,7 +1413,7 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
                     }
                 })}
         </Group>
-        <Group title="Depoimentos">
+        <Group title=m.testimonials>
             {items
                 .into_iter()
                 .enumerate()
@@ -1407,7 +1430,7 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
                             }
                         >
                             <Choice
-                                label="Estrelas"
+                                label=m.stars
                                 options=(0..=5).map(|n| n.to_string()).collect()
                                 selected=item.rating.min(5) as usize
                                 on_select=move |i| {
@@ -1417,7 +1440,7 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
                                 }
                             />
                             <TextInput
-                                label="URL da foto"
+                                label=m.photo_url
                                 value=item.avatar_url.clone().unwrap_or_default()
                                 placeholder="https://…"
                                 on_input=move |v| {
@@ -1433,12 +1456,12 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
                 })
                 .collect_view()}
             <AddButton
-                label="+ Depoimento"
+                label=m.add_testimonial
                 on_click=move || {
-                    edit_as!(state, id, Testimonials, |p: &mut TestimonialsProps| p.items.push(Testimonial {
-                        quote: "Escreva aqui o que a pessoa disse.".into(),
-                        name: "Nome".into(),
-                        role: "Cargo, cidade".into(),
+                    edit_as!(state, id, Testimonials, move |p: &mut TestimonialsProps| p.items.push(Testimonial {
+                        quote: m.new_quote.into(),
+                        name: m.person_name.into(),
+                        role: m.person_role_city.into(),
                         avatar_url: None,
                         rating: 5,
                     }))
@@ -1449,19 +1472,19 @@ fn testimonials_editor(state: EditorState, id: BlockId, p: TestimonialsProps) ->
         .into_any()
 }
 
-fn logo_cloud_editor(state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyView {
+fn logo_cloud_editor(m: &'static Messages, state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Toggle
-                label="Dessaturar os logos"
+                label=m.desaturate_logos
                 value=p.grayscale
                 on_toggle=move |v| {
                     edit_as!(state, id, LogoCloud, move |p: &mut LogoCloudProps| p.grayscale = v)
                 }
             />
         </Group>
-        <Group title="Logos">
+        <Group title=m.logos>
             {items
                 .into_iter()
                 .enumerate()
@@ -1478,7 +1501,7 @@ fn logo_cloud_editor(state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyV
                             }
                         >
                             <TextInput
-                                label="URL do logo"
+                                label=m.logo_url
                                 value=item.image_url.clone()
                                 placeholder="https://…"
                                 on_input=move |v| {
@@ -1492,10 +1515,10 @@ fn logo_cloud_editor(state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyV
                 })
                 .collect_view()}
             <AddButton
-                label="+ Logo"
+                label=m.add_logo
                 on_click=move || {
-                    edit_as!(state, id, LogoCloud, |p: &mut LogoCloudProps| p.items.push(LogoItem {
-                        alt: "Cliente".into(),
+                    edit_as!(state, id, LogoCloud, move |p: &mut LogoCloudProps| p.items.push(LogoItem {
+                        alt: m.customer.into(),
                         image_url: String::new(),
                     }))
                 }
@@ -1505,29 +1528,29 @@ fn logo_cloud_editor(state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyV
         .into_any()
 }
 
-fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
+fn team_editor(m: &'static Messages, state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
     let members = p.members.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Colunas"
-                options=Columns::ALL.map(|c| c.label().to_string()).to_vec()
+                label=m.columns
+                options=Columns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                 selected=index_of(&Columns::ALL, p.columns)
                 on_select=move |i| {
                     edit_as!(state, id, Team, move |p: &mut TeamProps| p.columns = Columns::ALL[i])
                 }
             />
         </Group>
-        <Group title="Pessoas">
+        <Group title=m.people>
             {members
                 .into_iter()
                 .enumerate()
-                .map(|(m, member)| {
+                .map(|(at, member)| {
                     let socials = member.socials.clone();
                     view! {
                         <ItemBox
                             title=member.name.clone()
-                            index=m
+                            index=at
                             on_move=move |i, d| {
                                 edit_as!(state, id, Team, move |p: &mut TeamProps| shift(&mut p.members, i, d))
                             }
@@ -1536,12 +1559,12 @@ fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
                             }
                         >
                             <TextInput
-                                label="URL da foto"
+                                label=m.photo_url
                                 value=member.photo_url.clone().unwrap_or_default()
                                 placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
-                                        if let Some(mm) = p.members.get_mut(m) {
+                                        if let Some(mm) = p.members.get_mut(at) {
                                             mm.photo_url = (!v.is_empty()).then_some(v);
                                         }
                                     })
@@ -1554,24 +1577,24 @@ fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
                                     view! {
                                         <div class="flex flex-col gap-1.5 rounded border border-border p-1.5">
                                             <Choice
-                                                label="Rede"
+                                                label=m.network
                                                 options=SocialNetwork::ALL.map(|n| n.label().to_string()).to_vec()
                                                 selected=index_of(&SocialNetwork::ALL, social.network)
                                                 on_select=move |i| {
                                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
-                                                        if let Some(l) = p.members.get_mut(m).and_then(|mm| mm.socials.get_mut(s)) {
+                                                        if let Some(l) = p.members.get_mut(at).and_then(|mm| mm.socials.get_mut(s)) {
                                                             l.network = SocialNetwork::ALL[i];
                                                         }
                                                     })
                                                 }
                                             />
                                             <TextInput
-                                                label="Endereço"
+                                                label=m.address
                                                 value=social.href.clone()
                                                 placeholder="https://…"
                                                 on_input=move |v| {
                                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
-                                                        if let Some(l) = p.members.get_mut(m).and_then(|mm| mm.socials.get_mut(s)) {
+                                                        if let Some(l) = p.members.get_mut(at).and_then(|mm| mm.socials.get_mut(s)) {
                                                             l.href = v;
                                                         }
                                                     })
@@ -1582,21 +1605,21 @@ fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
                                                 class="self-end text-xs text-muted-foreground hover:text-destructive"
                                                 on:click=move |_| {
                                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
-                                                        if let Some(mm) = p.members.get_mut(m) { mm.socials.remove(s); }
+                                                        if let Some(mm) = p.members.get_mut(at) { mm.socials.remove(s); }
                                                     })
                                                 }
                                             >
-                                                "Remover rede"
+                                                {m.remove_network}
                                             </button>
                                         </div>
                                     }
                                 })
                                 .collect_view()}
                             <AddButton
-                                label="+ Rede social"
+                                label=m.add_network
                                 on_click=move || {
                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
-                                        if let Some(mm) = p.members.get_mut(m) {
+                                        if let Some(mm) = p.members.get_mut(at) {
                                             mm.socials.push(SocialLink {
                                                 network: SocialNetwork::Linkedin,
                                                 href: "#".into(),
@@ -1610,11 +1633,11 @@ fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Pessoa"
+                label=m.add_person
                 on_click=move || {
-                    edit_as!(state, id, Team, |p: &mut TeamProps| p.members.push(TeamMember {
-                        name: "Nome".into(),
-                        role: "Cargo".into(),
+                    edit_as!(state, id, Team, move |p: &mut TeamProps| p.members.push(TeamMember {
+                        name: m.person_name.into(),
+                        role: m.person_role.into(),
                         bio: String::new(),
                         photo_url: None,
                         socials: Vec::new(),
@@ -1626,30 +1649,30 @@ fn team_editor(state: EditorState, id: BlockId, p: TeamProps) -> AnyView {
         .into_any()
 }
 
-/* ---------------------------------- midia ---------------------------------- */
+/* ---------------------------------- media ---------------------------------- */
 
-fn gallery_editor(state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
+fn gallery_editor(m: &'static Messages, state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
     let items = p.items.clone();
     view! {
-        <Group title="Layout">
+        <Group title=m.layout>
             <Choice
-                label="Colunas"
-                options=Columns::ALL.map(|c| c.label().to_string()).to_vec()
+                label=m.columns
+                options=Columns::ALL.map(|c| (m.column_count)(c.count())).to_vec()
                 selected=index_of(&Columns::ALL, p.columns)
                 on_select=move |i| {
                     edit_as!(state, id, Gallery, move |p: &mut GalleryProps| p.columns = Columns::ALL[i])
                 }
             />
             <Choice
-                label="Proporção"
-                options=Ratio::ALL.map(|r| r.label().to_string()).to_vec()
+                label=m.ratio
+                options=names(Ratio::ALL, m.ratio_name)
                 selected=index_of(&Ratio::ALL, p.ratio)
                 on_select=move |i| {
                     edit_as!(state, id, Gallery, move |p: &mut GalleryProps| p.ratio = Ratio::ALL[i])
                 }
             />
         </Group>
-        <Group title="Imagens">
+        <Group title=m.images>
             {items
                 .into_iter()
                 .enumerate()
@@ -1666,7 +1689,7 @@ fn gallery_editor(state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
                             }
                         >
                             <TextInput
-                                label="URL da imagem"
+                                label=m.image_url
                                 value=item.image_url.clone()
                                 placeholder="https://…"
                                 on_input=move |v| {
@@ -1680,11 +1703,11 @@ fn gallery_editor(state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
                 })
                 .collect_view()}
             <AddButton
-                label="+ Imagem"
+                label=m.add_image
                 on_click=move || {
-                    edit_as!(state, id, Gallery, |p: &mut GalleryProps| p.items.push(GalleryItem {
+                    edit_as!(state, id, Gallery, move |p: &mut GalleryProps| p.items.push(GalleryItem {
                         image_url: String::new(),
-                        alt: "Imagem".into(),
+                        alt: m.new_image_alt.into(),
                         caption: String::new(),
                     }))
                 }
@@ -1694,11 +1717,11 @@ fn gallery_editor(state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
         .into_any()
 }
 
-fn video_editor(state: EditorState, id: BlockId, p: VideoProps) -> AnyView {
+fn video_editor(m: &'static Messages, state: EditorState, id: BlockId, p: VideoProps) -> AnyView {
     view! {
-        <Group title="Vídeo">
+        <Group title=m.video>
             <TextInput
-                label="URL de incorporação"
+                label=m.embed_url
                 value=p.embed_url.clone()
                 placeholder="https://www.youtube.com/embed/…"
                 on_input=move |v| {
@@ -1706,10 +1729,10 @@ fn video_editor(state: EditorState, id: BlockId, p: VideoProps) -> AnyView {
                 }
             />
             <p class="text-xs text-muted-foreground">
-                "Use o endereço de incorporação (com /embed/), não o da barra do navegador. Vazio, o bloco mostra a capa com o botão de play."
+                {m.embed_url_help}
             </p>
             <TextInput
-                label="URL da capa"
+                label=m.cover_url
                 value=p.thumbnail_url.clone().unwrap_or_default()
                 placeholder="https://…"
                 on_input=move |v| {
@@ -1720,8 +1743,8 @@ fn video_editor(state: EditorState, id: BlockId, p: VideoProps) -> AnyView {
                 }
             />
             <Choice
-                label="Proporção"
-                options=Ratio::ALL.map(|r| r.label().to_string()).to_vec()
+                label=m.ratio
+                options=names(Ratio::ALL, m.ratio_name)
                 selected=index_of(&Ratio::ALL, p.ratio)
                 on_select=move |i| {
                     edit_as!(state, id, Video, move |p: &mut VideoProps| p.ratio = Ratio::ALL[i])

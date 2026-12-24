@@ -6,6 +6,7 @@
 pub mod api;
 pub mod app;
 pub mod editor;
+pub mod i18n;
 pub mod state;
 
 #[cfg(feature = "hydrate")]

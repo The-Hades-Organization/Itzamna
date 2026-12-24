@@ -1,15 +1,45 @@
-//! Barra superior: pagina aberta, historico, previa, estado do salvamento.
+//! Top bar: open page, history, preview, save state, interface language.
 
 use leptos::prelude::*;
 use leptos::task::spawn_local;
+use pb_i18n::{Locale, Messages};
 
 use crate::api::documents::{create_document, list_documents, load_document};
-use crate::state::{Panel, Viewport, use_editor};
+use crate::i18n::use_i18n;
+use crate::state::{Panel, SaveState, Viewport, use_editor};
+
+fn viewport_name(m: &'static Messages, viewport: Viewport) -> &'static str {
+    match viewport {
+        Viewport::Desktop => m.desktop,
+        Viewport::Tablet => m.tablet,
+        Viewport::Mobile => m.mobile,
+    }
+}
+
+fn save_state_text(m: &'static Messages, state: &SaveState) -> String {
+    match state {
+        SaveState::Saved => m.saved.into(),
+        SaveState::Pending => m.unsaved.into(),
+        SaveState::Saving => m.saving.into(),
+        SaveState::Failed(error) => (m.save_failed)(error),
+    }
+}
+
+/// Name of the state for the end-to-end tests, the same in every language.
+fn save_state_slug(state: &SaveState) -> &'static str {
+    match state {
+        SaveState::Saved => "saved",
+        SaveState::Pending => "pending",
+        SaveState::Saving => "saving",
+        SaveState::Failed(_) => "failed",
+    }
+}
 
 #[component]
 pub fn Toolbar() -> impl IntoView {
     let state = use_editor();
-    // Incrementado apos criar ou renomear, para a lista se atualizar.
+    let i18n = use_i18n();
+    // Incremented after creating or renaming, so that the list refreshes.
     let refresh = RwSignal::new(0u32);
     let docs = Resource::new(move || refresh.get(), |_| list_documents());
 
@@ -25,8 +55,9 @@ pub fn Toolbar() -> impl IntoView {
     };
 
     let new_doc = move || {
+        let (name, locale) = (i18n.t_untracked().new_page_name, i18n.locale_untracked());
         spawn_local(async move {
-            if let Ok(opened) = create_document("Nova página".into()).await {
+            if let Ok(opened) = create_document(name.into(), locale).await {
                 state.open(opened.id, opened.doc);
                 refresh.update(|n| *n += 1);
             }
@@ -34,14 +65,14 @@ pub fn Toolbar() -> impl IntoView {
     };
 
     view! {
-        // Em telas estreitas a barra empilha em duas linhas e cada uma rola na
-        // horizontal; a partir de `lg` volta a ser a linha unica de sempre.
+        // On narrow screens the bar stacks into two rows and each one scrolls
+        // horizontally; from `lg` up it is a single row again.
         <header class="flex shrink-0 flex-col gap-2 border-b border-border bg-card px-3 py-2 lg:h-14 lg:flex-row lg:items-center lg:justify-between lg:gap-4 lg:px-4 lg:py-0">
-            // Os dois botoes de gaveta ficam presos nas bordas e so' o miolo
-            // rola: com tudo na mesma faixa rolavel, o "Ajustes" saia da tela e
-            // o inspetor virava inalcancavel no celular.
+            // The two drawer buttons stay pinned to the edges and only the middle
+            // scrolls: with everything in the same scrolling strip, "Settings" left
+            // the screen and the inspector became unreachable on a phone.
             <div class="flex items-center gap-2 lg:contents">
-                <PanelToggle panel=Panel::Palette label="Blocos">"☰"</PanelToggle>
+                <PanelToggle panel=Panel::Palette label=i18n.text(|m| m.blocks)>"☰"</PanelToggle>
                 <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
                 <span class="hidden text-sm font-semibold tracking-tight lg:inline">
                     "Itzamna"
@@ -49,7 +80,8 @@ pub fn Toolbar() -> impl IntoView {
                 <input
                     class="h-9 w-44 shrink-0 rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 lg:w-52"
                     prop:value=move || state.doc.with(|d| d.name.clone())
-                    aria-label="Nome da página"
+                    aria-label=i18n.text(|m| m.page_name)
+                    data-pb="page-name"
                     on:change=move |ev| {
                         let name = event_target_value(&ev);
                         state.edit(move |doc| doc.name = name);
@@ -64,7 +96,8 @@ pub fn Toolbar() -> impl IntoView {
                                 view! {
                                     <select
                                         class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 lg:max-w-44"
-                                        aria-label="Trocar de página"
+                                        aria-label=i18n.text(|m| m.switch_page)
+                                        data-pb="page-switcher"
                                         on:change=move |ev| open_doc(event_target_value(&ev))
                                     >
                                         {list
@@ -85,13 +118,14 @@ pub fn Toolbar() -> impl IntoView {
                 <button
                     type="button"
                     class="h-9 shrink-0 rounded-md border border-input px-2.5 text-xs font-medium transition-colors hover:bg-accent lg:h-8"
-                    title="Criar uma nova página"
+                    title=i18n.text(|m| m.new_page_hint)
+                    data-pb="new-page"
                     on:click=move |_| new_doc()
                 >
-                    "Nova"
+                    {i18n.text(|m| m.new_page)}
                 </button>
                 </div>
-                <PanelToggle panel=Panel::Inspector label="Ajustes">"⚙"</PanelToggle>
+                <PanelToggle panel=Panel::Inspector label=i18n.text(|m| m.settings)>"⚙"</PanelToggle>
             </div>
 
             <div class="hidden items-center gap-1 rounded-lg border border-border p-0.5 lg:flex">
@@ -111,9 +145,10 @@ pub fn Toolbar() -> impl IntoView {
                                         },
                                     )
                                 }
+                                data-pb-viewport=vp.width().map_or("full".into(), |w| w.to_string())
                                 on:click=move |_| state.viewport.set(vp)
                             >
-                                {vp.label()}
+                                {move || viewport_name(i18n.t(), vp)}
                             </button>
                         }
                     })
@@ -121,48 +156,93 @@ pub fn Toolbar() -> impl IntoView {
             </div>
 
             <div class="flex items-center gap-2 overflow-x-auto lg:overflow-visible">
-                <span class=move || {
+                <span data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
                     let s = state.save_state.get();
                     format!(
                         "shrink-0 text-xs whitespace-nowrap {}",
                         if s.is_error() { "text-destructive" } else { "text-muted-foreground" },
                     )
-                }>{move || state.save_state.get().label()}</span>
+                }>{move || state.save_state.with(|s| save_state_text(i18n.t(), s))}</span>
                 <ToolbarButton
-                    label="Desfazer (Ctrl+Z)"
+                    label=i18n.text(|m| m.undo_hint)
+                    action="undo"
                     disabled=Signal::derive(move || !state.can_undo())
                     on_click=move || state.undo()
                 >
-                    "Desfazer"
+                    {i18n.text(|m| m.undo)}
                 </ToolbarButton>
                 <ToolbarButton
-                    label="Refazer (Ctrl+Shift+Z)"
+                    label=i18n.text(|m| m.redo_hint)
+                    action="redo"
                     disabled=Signal::derive(move || !state.can_redo())
                     on_click=move || state.redo()
                 >
-                    "Refazer"
+                    {i18n.text(|m| m.redo)}
                 </ToolbarButton>
+                <LanguageSelect />
                 <ExportButton />
             </div>
         </header>
     }
 }
 
-/// Baixa o projeto Leptos gerado a partir do documento aberto.
+/// Language of the interface. Shows short codes because the bar has no room to
+/// spare on a phone; the full name is in each option's tooltip and label.
+#[component]
+fn LanguageSelect() -> impl IntoView {
+    let i18n = use_i18n();
+
+    view! {
+        <select
+            class="h-9 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8"
+            title=i18n.text(|m| m.language)
+            aria-label=i18n.text(|m| m.language)
+            data-pb="language"
+            on:change=move |ev| {
+                if let Some(locale) = Locale::from_tag(&event_target_value(&ev)) {
+                    i18n.set(locale);
+                }
+            }
+        >
+            {Locale::ALL
+                .into_iter()
+                .map(|locale| {
+                    let code = match locale {
+                        Locale::En => "EN",
+                        Locale::PtBr => "PT",
+                    };
+                    view! {
+                        <option
+                            value=locale.tag()
+                            title=locale.native_name()
+                            aria-label=locale.native_name()
+                            selected=move || i18n.locale() == locale
+                        >
+                            {code}
+                        </option>
+                    }
+                })
+                .collect_view()}
+        </select>
+    }
+}
+
+/// Downloads the Leptos project generated from the open document.
 ///
-/// E' um link comum para uma rota do Axum, e nao uma server function: o
-/// navegador cuida do download do zip sem que os bytes passem pelo protocolo
-/// de chamada de funcao.
+/// It is a plain link to an Axum route, not a server function: the browser takes
+/// care of downloading the zip without the bytes going through the function call
+/// protocol.
 #[component]
 fn ExportButton() -> impl IntoView {
     let state = use_editor();
+    let i18n = use_i18n();
     let hosting = RwSignal::new(true);
 
     view! {
         <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2">
             <label
                 class="hidden cursor-pointer items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground sm:flex"
-                title="Inclui Dockerfile, docker-compose e fly.toml no zip"
+                title=i18n.text(|m| m.deploy_configs_hint)
             >
                 <input
                     type="checkbox"
@@ -170,7 +250,7 @@ fn ExportButton() -> impl IntoView {
                     prop:checked=move || hosting.get()
                     on:change=move |ev| hosting.set(event_target_checked(&ev))
                 />
-                "configs de deploy"
+                {i18n.text(|m| m.deploy_configs)}
             </label>
             <a
                 class="inline-flex h-9 shrink-0 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 lg:h-8"
@@ -183,7 +263,7 @@ fn ExportButton() -> impl IntoView {
                 }
                 download=""
             >
-                "Exportar"
+                {i18n.text(|m| m.export)}
             </a>
         </div>
     }
@@ -191,7 +271,9 @@ fn ExportButton() -> impl IntoView {
 
 #[component]
 fn ToolbarButton(
-    #[prop(into)] label: String,
+    label: Signal<&'static str>,
+    /// Marks the button for the end-to-end tests.
+    action: &'static str,
     #[prop(into)] disabled: Signal<bool>,
     on_click: impl Fn() + Send + Sync + 'static,
     children: Children,
@@ -200,6 +282,7 @@ fn ToolbarButton(
         <button
             type="button"
             title=label
+            data-pb=action
             disabled=disabled
             class="h-9 shrink-0 rounded-md border border-input bg-background px-3 text-xs font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-40 lg:h-8"
             on:click=move |_| on_click()
@@ -209,18 +292,21 @@ fn ToolbarButton(
     }
 }
 
-/// Abre e fecha uma gaveta lateral. So' aparece abaixo de `lg`, onde a paleta e
-/// o inspetor deixam de ser colunas fixas.
+/// Opens and closes a side drawer. Only shows below `lg`, where the palette and
+/// the inspector stop being fixed columns.
 #[component]
-fn PanelToggle(panel: Panel, #[prop(into)] label: String, children: Children) -> impl IntoView {
+fn PanelToggle(panel: Panel, label: Signal<&'static str>, children: Children) -> impl IntoView {
     let state = use_editor();
-    let title = label.clone();
 
     view! {
         <button
             type="button"
-            title=title
+            title=label
             aria-label=label
+            data-pb=match panel {
+                Panel::Palette => "open-palette",
+                Panel::Inspector => "open-inspector",
+            }
             class=move || {
                 format!(
                     "grid size-9 shrink-0 place-items-center rounded-md border text-sm transition-colors lg:hidden {}",

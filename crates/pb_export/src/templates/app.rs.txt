@@ -8,7 +8,7 @@ use crate::page::LandingPage;
 pub fn shell(options: LeptosOptions) -> impl IntoView {
     view! {
         <!DOCTYPE html>
-        <html lang="pt-BR"/*__DARK__*/>
+        <html lang="__LANG__"/*__DARK__*/>
             <head>
                 <meta charset="utf-8" />
                 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -32,7 +32,7 @@ pub fn App() -> impl IntoView {
         <Stylesheet id="leptos" href="/pkg/landing.css" />
         <Title text=__TITLE__ />
         <Router>
-            <Routes fallback=|| view! { <p class="p-8">"Página não encontrada"</p> }>
+            <Routes fallback=|| view! { <p class="p-8">__NOT_FOUND__</p> }>
                 <Route path=StaticSegment("") view=LandingPage />
             </Routes>
         </Router>
