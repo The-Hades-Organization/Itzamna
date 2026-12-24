@@ -22,7 +22,10 @@ pub fn negotiate(cookie: Option<&str>, accept_language: Option<&str>) -> Locale 
 
 /// The `document.cookie` assignment that saves a choice for a year.
 pub fn set_cookie(locale: Locale) -> String {
-    format!("{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax", locale.tag())
+    format!(
+        "{COOKIE}={}; Path=/; Max-Age=31536000; SameSite=Lax",
+        locale.tag()
+    )
 }
 
 fn from_cookie(header: &str) -> Option<Locale> {
@@ -37,7 +40,9 @@ fn from_accept_language(header: &str) -> Option<Locale> {
     let mut best: Option<(f32, Locale)> = None;
     for range in header.split(',') {
         let mut parts = range.split(';');
-        let Some(locale) = parts.next().and_then(Locale::from_tag) else { continue };
+        let Some(locale) = parts.next().and_then(Locale::from_tag) else {
+            continue;
+        };
         let quality = parts
             .find_map(|p| p.trim().strip_prefix("q="))
             .map_or(1.0, |q| q.trim().parse().unwrap_or(0.0));

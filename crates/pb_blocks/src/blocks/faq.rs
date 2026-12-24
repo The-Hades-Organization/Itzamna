@@ -8,7 +8,13 @@ use crate::ui::{Container, Section, SectionHeading};
 
 #[component]
 pub fn Faq(block: BlockId, props: FaqData) -> impl IntoView {
-    let FaqData { variant, eyebrow, title, subtitle, items } = props;
+    let FaqData {
+        variant,
+        eyebrow,
+        title,
+        subtitle,
+        items,
+    } = props;
     let card = matches!(variant, FaqVariant::Card);
 
     let item_class = if card {
@@ -70,7 +76,10 @@ fn summary_click(ev: web_sys::MouseEvent) {
     #[cfg(feature = "editable")]
     {
         use wasm_bindgen::JsCast;
-        let Some(target) = ev.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok()) else {
+        let Some(target) = ev
+            .target()
+            .and_then(|t| t.dyn_into::<web_sys::Element>().ok())
+        else {
             return;
         };
         if matches!(target.closest(".pb-editable"), Ok(Some(_))) {

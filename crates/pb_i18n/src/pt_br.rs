@@ -92,8 +92,20 @@ pub static PT_BR: Messages = Messages {
     tabs: "Abas",
     paragraph_number: |n| format!("Parágrafo {n}"),
     column_number: |n| format!("Coluna {n}"),
-    column_count: |n| if n == 1 { "1 coluna".into() } else { format!("{n} colunas") },
-    tab_limit: |n| if n == 1 { "Máximo de 1 aba.".into() } else { format!("Máximo de {n} abas.") },
+    column_count: |n| {
+        if n == 1 {
+            "1 coluna".into()
+        } else {
+            format!("{n} colunas")
+        }
+    },
+    tab_limit: |n| {
+        if n == 1 {
+            "Máximo de 1 aba.".into()
+        } else {
+            format!("Máximo de {n} abas.")
+        }
+    },
     tab_label: "Rótulo da aba",
     highlighted_column: "Coluna em destaque",
     no_column: "Nenhuma",

@@ -7,7 +7,14 @@ use crate::ui::{Button, Container, Section, SectionHeading, TextArea, TextField}
 
 #[component]
 pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
-    let ContactFormData { eyebrow, title, subtitle, fields, button_label, note } = props;
+    let ContactFormData {
+        eyebrow,
+        title,
+        subtitle,
+        fields,
+        button_label,
+        note,
+    } = props;
 
     view! {
         <Section id="contato" class="bg-muted/40 py-20">

@@ -98,7 +98,11 @@ impl EditorState {
     /// Opens the drawer, or closes it if it was the open one.
     pub fn toggle_panel(&self, panel: Panel) {
         self.panel.update(|open| {
-            *open = if *open == Some(panel) { None } else { Some(panel) };
+            *open = if *open == Some(panel) {
+                None
+            } else {
+                Some(panel)
+            };
         });
     }
 

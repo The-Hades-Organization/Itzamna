@@ -71,20 +71,17 @@ fn features() -> FeaturesProps {
             FeatureItem {
                 icon: IconName::Zap,
                 title: "Entrega contínua".into(),
-                description: "Do commit ao ar em minutos, sem nenhum passo manual."
-                    .into(),
+                description: "Do commit ao ar em minutos, sem nenhum passo manual.".into(),
             },
             FeatureItem {
                 icon: IconName::Shield,
                 title: "Seguro por padrão".into(),
-                description: "TLS renovado sozinho, segredos versionados e acesso por time."
-                    .into(),
+                description: "TLS renovado sozinho, segredos versionados e acesso por time.".into(),
             },
             FeatureItem {
                 icon: IconName::TrendingUp,
                 title: "Escala sem susto".into(),
-                description: "A infraestrutura acompanha o tráfego sem alguém de plantão."
-                    .into(),
+                description: "A infraestrutura acompanha o tráfego sem alguém de plantão.".into(),
             },
         ],
     }
@@ -140,8 +137,7 @@ fn faq() -> FaqProps {
             },
             FaqItem {
                 question: "Funciona com a minha nuvem?".into(),
-                answer: "Sim. Você conecta a sua conta e os recursos continuam sendo seus."
-                    .into(),
+                answer: "Sim. Você conecta a sua conta e os recursos continuam sendo seus.".into(),
             },
             FaqItem {
                 question: "E se eu quiser sair?".into(),
@@ -207,9 +203,18 @@ fn rich_text() -> RichTextProps {
 }
 
 fn comparison() -> ComparisonProps {
-    let yes = || ComparisonCell { mark: CellMark::Yes, text: String::new() };
-    let no = || ComparisonCell { mark: CellMark::No, text: String::new() };
-    let partial = || ComparisonCell { mark: CellMark::Partial, text: String::new() };
+    let yes = || ComparisonCell {
+        mark: CellMark::Yes,
+        text: String::new(),
+    };
+    let no = || ComparisonCell {
+        mark: CellMark::No,
+        text: String::new(),
+    };
+    let partial = || ComparisonCell {
+        mark: CellMark::Partial,
+        text: String::new(),
+    };
     ComparisonProps {
         eyebrow: "Comparativo".into(),
         title: "Como nos comparamos".into(),
@@ -217,14 +222,29 @@ fn comparison() -> ComparisonProps {
         columns: vec!["Com a gente".into(), "Do jeito antigo".into()],
         highlight: 0,
         rows: vec![
-            ComparisonRow { label: "Deploy a cada push".into(), cells: vec![yes(), no()] },
-            ComparisonRow { label: "Preview por pull request".into(), cells: vec![yes(), no()] },
-            ComparisonRow { label: "Rollback em um clique".into(), cells: vec![yes(), partial()] },
+            ComparisonRow {
+                label: "Deploy a cada push".into(),
+                cells: vec![yes(), no()],
+            },
+            ComparisonRow {
+                label: "Preview por pull request".into(),
+                cells: vec![yes(), no()],
+            },
+            ComparisonRow {
+                label: "Rollback em um clique".into(),
+                cells: vec![yes(), partial()],
+            },
             ComparisonRow {
                 label: "Custo mensal".into(),
                 cells: vec![
-                    ComparisonCell { mark: CellMark::Text, text: "A partir de R$ 89".into() },
-                    ComparisonCell { mark: CellMark::Text, text: "Horas do seu time em YAML".into() },
+                    ComparisonCell {
+                        mark: CellMark::Text,
+                        text: "A partir de R$ 89".into(),
+                    },
+                    ComparisonCell {
+                        mark: CellMark::Text,
+                        text: "Horas do seu time em YAML".into(),
+                    },
                 ],
             },
         ],
@@ -268,7 +288,10 @@ fn feature_tabs() -> FeatureTabsProps {
                 description: "GitHub, GitLab, Slack e o seu provedor de nuvem, \
                               sem plugin e sem cola no meio."
                     .into(),
-                bullets: vec!["Webhooks de entrada e saída".into(), "CLI e API com paridade".into()],
+                bullets: vec![
+                    "Webhooks de entrada e saída".into(),
+                    "CLI e API com paridade".into(),
+                ],
                 image_url: None,
             },
         ],
@@ -284,8 +307,7 @@ fn steps() -> StepsProps {
         items: vec![
             StepItem {
                 title: "Conecte o repositório".into(),
-                description: "Um clique no GitHub ou no GitLab. A stack a gente detecta."
-                    .into(),
+                description: "Um clique no GitHub ou no GitLab. A stack a gente detecta.".into(),
             },
             StepItem {
                 title: "Escolha a região".into(),
@@ -295,8 +317,7 @@ fn steps() -> StepsProps {
             },
             StepItem {
                 title: "Dê push".into(),
-                description: "A partir daí, cada commit na main vira uma versão no ar."
-                    .into(),
+                description: "A partir daí, cada commit na main vira uma versão no ar.".into(),
             },
         ],
     }
@@ -480,11 +501,26 @@ fn logo_cloud() -> LogoCloudProps {
         title: "Empresas que confiam na gente".into(),
         grayscale: true,
         items: vec![
-            LogoItem { alt: "Cliente 1".into(), image_url: String::new() },
-            LogoItem { alt: "Cliente 2".into(), image_url: String::new() },
-            LogoItem { alt: "Cliente 3".into(), image_url: String::new() },
-            LogoItem { alt: "Cliente 4".into(), image_url: String::new() },
-            LogoItem { alt: "Cliente 5".into(), image_url: String::new() },
+            LogoItem {
+                alt: "Cliente 1".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Cliente 2".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Cliente 3".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Cliente 4".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Cliente 5".into(),
+                image_url: String::new(),
+            },
         ],
     }
 }

@@ -13,7 +13,12 @@ use crate::ui::{Avatar, Container, Section};
 /// generate a `QuoteProps` that collides with the model's.
 #[component]
 pub fn PullQuote(block: BlockId, props: QuoteData) -> impl IntoView {
-    let QuoteData { quote, author, role, avatar_url } = props;
+    let QuoteData {
+        quote,
+        author,
+        role,
+        avatar_url,
+    } = props;
 
     view! {
         <Section class="bg-background py-20">

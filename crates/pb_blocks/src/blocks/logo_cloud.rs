@@ -7,7 +7,11 @@ use crate::ui::{Container, Section};
 
 #[component]
 pub fn LogoCloud(block: BlockId, props: LogoCloudData) -> impl IntoView {
-    let LogoCloudData { title, grayscale, items } = props;
+    let LogoCloudData {
+        title,
+        grayscale,
+        items,
+    } = props;
     let filter = if grayscale {
         "opacity-70 grayscale transition hover:opacity-100 hover:grayscale-0"
     } else {

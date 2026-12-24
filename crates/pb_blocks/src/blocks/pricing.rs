@@ -4,12 +4,20 @@ use pb_model::blocks::PricingProps as PricingData;
 
 use crate::editable::Text;
 use crate::icon::Icon;
-use crate::ui::{Badge, ButtonLink, ButtonVariant, Card, Container, Section, SectionHeading, grid_cols};
+use crate::ui::{
+    Badge, ButtonLink, ButtonVariant, Card, Container, Section, SectionHeading, grid_cols,
+};
 use pb_model::blocks::IconName;
 
 #[component]
 pub fn Pricing(block: BlockId, props: PricingData) -> impl IntoView {
-    let PricingData { eyebrow, title, subtitle, plans, note } = props;
+    let PricingData {
+        eyebrow,
+        title,
+        subtitle,
+        plans,
+        note,
+    } = props;
     let columns = grid_cols(plans.len().clamp(1, 4));
 
     view! {

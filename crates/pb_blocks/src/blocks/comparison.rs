@@ -8,7 +8,15 @@ use crate::ui::{Container, Section, SectionHeading, Table};
 
 #[component]
 pub fn Comparison(block: BlockId, props: ComparisonData) -> impl IntoView {
-    let ComparisonData { eyebrow, title, subtitle, columns, highlight, rows, note } = props;
+    let ComparisonData {
+        eyebrow,
+        title,
+        subtitle,
+        columns,
+        highlight,
+        rows,
+        note,
+    } = props;
     let n = columns.len();
 
     view! {

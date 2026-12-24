@@ -55,7 +55,9 @@ mod server {
     pub async fn run() -> Result<(), Box<dyn Error>> {
         let db_url = std::env::var("DATABASE_URL")
             .unwrap_or_else(|_| "sqlite://data/page-builder.db".to_string());
-        db::init(&db_url).await.map_err(|e| format!("cannot open database {db_url}: {e}"))?;
+        db::init(&db_url)
+            .await
+            .map_err(|e| format!("cannot open database {db_url}: {e}"))?;
 
         let mut options = get_configuration(None)?.leptos_options;
         let (host, port) = (env_var("HOST"), env_var("PORT"));
@@ -107,12 +109,15 @@ mod server {
     ) -> Result<SocketAddr, String> {
         let mut addr = configured;
         if let Some(port) = port {
-            let port = port.parse().map_err(|_| format!("PORT is not a port number: {port:?}"))?;
+            let port = port
+                .parse()
+                .map_err(|_| format!("PORT is not a port number: {port:?}"))?;
             addr = SocketAddr::from((Ipv4Addr::UNSPECIFIED, port));
         }
         if let Some(host) = host {
-            let ip: IpAddr =
-                host.parse().map_err(|_| format!("HOST is not an IP address: {host:?}"))?;
+            let ip: IpAddr = host
+                .parse()
+                .map_err(|_| format!("HOST is not an IP address: {host:?}"))?;
             addr.set_ip(ip);
         }
         Ok(addr)
@@ -186,13 +191,19 @@ mod server {
         response
             .headers_mut()
             .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-        let Some(etag) = etag(response.headers()) else { return response };
+        let Some(etag) = etag(response.headers()) else {
+            return response;
+        };
 
         if known.is_some_and(|known| matches_etag(&known, &etag)) {
             // Replacing the body before it is polled skips reading the file.
             *response.status_mut() = StatusCode::NOT_MODIFIED;
             *response.body_mut() = axum::body::Body::empty();
-            for name in [header::CONTENT_LENGTH, header::CONTENT_TYPE, header::CONTENT_ENCODING] {
+            for name in [
+                header::CONTENT_LENGTH,
+                header::CONTENT_TYPE,
+                header::CONTENT_ENCODING,
+            ] {
                 response.headers_mut().remove(name);
             }
         }
@@ -230,8 +241,10 @@ mod server {
         Path(file): Path<String>,
         Query(params): Query<HashMap<String, String>>,
     ) -> Result<Response, (StatusCode, &'static str)> {
-        const FAILED: (StatusCode, &str) =
-            (StatusCode::INTERNAL_SERVER_ERROR, "could not export the page");
+        const FAILED: (StatusCode, &str) = (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "could not export the page",
+        );
 
         let id = file
             .strip_suffix(".zip")
@@ -241,7 +254,9 @@ mod server {
             .await
             .map_err(|_| FAILED)?
             .ok_or((StatusCode::NOT_FOUND, "page not found"))?;
-        let options = ExportOptions { hosting: params.get("hosting").is_some_and(|v| v == "1") };
+        let options = ExportOptions {
+            hosting: params.get("hosting").is_some_and(|v| v == "1"),
+        };
 
         let filename = format!("{}.zip", slug(&doc.name));
         let _permit = EXPORTS.acquire().await.map_err(|_| FAILED)?;
@@ -261,7 +276,10 @@ mod server {
         Ok((
             [
                 (header::CONTENT_TYPE, "application/zip".to_string()),
-                (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{filename}\"")),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{filename}\""),
+                ),
             ],
             bytes,
         )
@@ -281,7 +299,10 @@ mod server {
         fn listen_address_follows_host_and_port() {
             assert_eq!(addr(None, None).unwrap(), "127.0.0.1:3000");
             assert_eq!(addr(None, Some("8080")).unwrap(), "0.0.0.0:8080");
-            assert_eq!(addr(Some("127.0.0.1"), Some("8080")).unwrap(), "127.0.0.1:8080");
+            assert_eq!(
+                addr(Some("127.0.0.1"), Some("8080")).unwrap(),
+                "127.0.0.1:8080"
+            );
             assert_eq!(addr(Some("0.0.0.0"), None).unwrap(), "0.0.0.0:3000");
             assert_eq!(addr(Some("::1"), Some("8080")).unwrap(), "[::1]:8080");
         }

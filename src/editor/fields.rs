@@ -175,7 +175,10 @@ pub fn ItemActions(
 
 /// "Add item" button at the end of a list.
 #[component]
-pub fn AddButton(#[prop(into)] label: String, on_click: impl Fn() + Send + Sync + 'static) -> impl IntoView {
+pub fn AddButton(
+    #[prop(into)] label: String,
+    on_click: impl Fn() + Send + Sync + 'static,
+) -> impl IntoView {
     view! {
         <button
             type="button"

@@ -3,8 +3,10 @@ use pb_model::blocks::{BlockGroup, BlockKind};
 
 use crate::*;
 
-const SOURCES: [(Locale, &str); 2] =
-    [(En, include_str!("en.rs")), (PtBr, include_str!("pt_br.rs"))];
+const SOURCES: [(Locale, &str); 2] = [
+    (En, include_str!("en.rs")),
+    (PtBr, include_str!("pt_br.rs")),
+];
 
 /// The fixed strings of a catalog, read from its source. Rust has no way to walk
 /// the fields of a struct, and a hand-written list of them would be one more
@@ -26,9 +28,17 @@ fn every_language_is_covered_by_these_tests() {
 fn no_text_is_blank() {
     for (locale, source) in SOURCES {
         let texts = fixed_texts(source);
-        assert!(texts.len() > 100, "the catalog of {} was not parsed", locale.tag());
+        assert!(
+            texts.len() > 100,
+            "the catalog of {} was not parsed",
+            locale.tag()
+        );
         for (key, text) in texts {
-            assert!(!text.trim().is_empty(), "`{key}` is blank in {}", locale.tag());
+            assert!(
+                !text.trim().is_empty(),
+                "`{key}` is blank in {}",
+                locale.tag()
+            );
         }
     }
 }
@@ -44,7 +54,10 @@ fn identical_texts_are_deliberate() {
         .into_iter()
         .zip(fixed_texts(SOURCES[1].1))
         .filter(|(en, pt)| {
-            assert_eq!(en.0, pt.0, "keep the keys in the same order in every language");
+            assert_eq!(
+                en.0, pt.0,
+                "keep the keys in the same order in every language"
+            );
             en.1 == pt.1
         })
         .map(|(en, _)| en.0)
@@ -76,7 +89,11 @@ fn block_names_are_unique_within_a_language() {
         names.sort_unstable();
         names.dedup();
         assert_eq!(names.len(), BlockKind::ALL.len(), "{}", locale.tag());
-        assert!(BlockGroup::ALL.iter().all(|g| !(m.block_group)(*g).is_empty()));
+        assert!(
+            BlockGroup::ALL
+                .iter()
+                .all(|g| !(m.block_group)(*g).is_empty())
+        );
     }
 }
 

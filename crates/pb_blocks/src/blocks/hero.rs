@@ -23,7 +23,11 @@ pub fn Hero(block: BlockId, props: HeroData) -> impl IntoView {
     let centered = !split && matches!(align, Align::Center);
     let show_eyebrow = matches!(variant, HeroVariant::WithEyebrow) && !eyebrow.is_empty();
 
-    let text_align = if centered { "items-center text-center" } else { "items-start text-left" };
+    let text_align = if centered {
+        "items-center text-center"
+    } else {
+        "items-start text-left"
+    };
 
     let copy = view! {
         <div class=format!("flex flex-col gap-6 {text_align}")>

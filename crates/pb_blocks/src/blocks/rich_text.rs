@@ -7,7 +7,11 @@ use crate::ui::{Container, Section};
 
 #[component]
 pub fn RichText(block: BlockId, props: RichTextData) -> impl IntoView {
-    let RichTextData { title, paragraphs, align } = props;
+    let RichTextData {
+        title,
+        paragraphs,
+        align,
+    } = props;
     let align_class = match align {
         Align::Center => "items-center text-center",
         Align::Left => "items-start text-left",

@@ -92,8 +92,20 @@ pub static EN: Messages = Messages {
     tabs: "Tabs",
     paragraph_number: |n| format!("Paragraph {n}"),
     column_number: |n| format!("Column {n}"),
-    column_count: |n| if n == 1 { "1 column".into() } else { format!("{n} columns") },
-    tab_limit: |n| if n == 1 { "Up to 1 tab.".into() } else { format!("Up to {n} tabs.") },
+    column_count: |n| {
+        if n == 1 {
+            "1 column".into()
+        } else {
+            format!("{n} columns")
+        }
+    },
+    tab_limit: |n| {
+        if n == 1 {
+            "Up to 1 tab.".into()
+        } else {
+            format!("Up to {n} tabs.")
+        }
+    },
     tab_label: "Tab label",
     highlighted_column: "Highlighted column",
     no_column: "None",

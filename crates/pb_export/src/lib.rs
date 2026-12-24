@@ -62,7 +62,8 @@ impl From<std::io::Error> for ExportError {
 /// directory and run `cargo check` on it.
 pub fn project_files(doc: &Document, options: ExportOptions) -> Vec<(String, Vec<u8>)> {
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-    let mut add = |path: &str, content: String| files.push((path.to_string(), content.into_bytes()));
+    let mut add =
+        |path: &str, content: String| files.push((path.to_string(), content.into_bytes()));
 
     add("Cargo.toml", cargo_toml());
     add("rust-toolchain.toml", RUST_TOOLCHAIN.to_string());
@@ -151,7 +152,11 @@ pub fn slug(name: &str) -> String {
         out.push(mapped);
     }
     let trimmed = out.trim_matches('-').to_string();
-    if trimmed.is_empty() { "landing-page".to_string() } else { trimmed }
+    if trimmed.is_empty() {
+        "landing-page".to_string()
+    } else {
+        trimmed
+    }
 }
 
 /* --------------------------------- templates -------------------------------- */
@@ -188,7 +193,14 @@ fn app_rs(doc: &Document) -> String {
         .replace("/*__FONTS__*/", &fonts)
         // The dark tokens live under `.dark`, so without the class the page
         // would come out light no matter what the editor showed.
-        .replace("/*__DARK__*/", if doc.theme.dark { " class=\"dark\"" } else { "" })
+        .replace(
+            "/*__DARK__*/",
+            if doc.theme.dark {
+                " class=\"dark\""
+            } else {
+                ""
+            },
+        )
         .replace("__LANG__", doc.lang.tag())
         .replace("__NOT_FOUND__", &format!("{:?}", text::not_found(doc.lang)))
         .replace("__TITLE__", &format!("{:?}", doc.name))

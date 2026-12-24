@@ -110,7 +110,11 @@ impl Theme {
     /// Generates the token declarations for a CSS selector.
     pub fn css_block(&self, selector: &str, dark: bool) -> String {
         let h = self.neutral_hue;
-        let primary = if dark { self.primary_dark() } else { self.primary };
+        let primary = if dark {
+            self.primary_dark()
+        } else {
+            self.primary
+        };
         let primary_fg = primary.readable_on(h);
 
         let vars: Vec<(&str, String)> = if dark {
@@ -124,13 +128,19 @@ impl Theme {
                 ("--primary", primary.to_css()),
                 ("--primary-foreground", primary_fg.to_css()),
                 ("--secondary", Oklch::new(18.0, 0.02, h).to_css()),
-                ("--secondary-foreground", Oklch::new(95.0, 0.005, h).to_css()),
+                (
+                    "--secondary-foreground",
+                    Oklch::new(95.0, 0.005, h).to_css(),
+                ),
                 ("--muted", Oklch::new(18.0, 0.02, h).to_css()),
                 ("--muted-foreground", Oklch::new(65.0, 0.015, h).to_css()),
                 ("--accent", Oklch::new(20.0, 0.02, h).to_css()),
                 ("--accent-foreground", Oklch::new(95.0, 0.005, h).to_css()),
                 ("--destructive", Oklch::new(62.0, 0.20, 27.0).to_css()),
-                ("--destructive-foreground", Oklch::new(98.0, 0.0, 0.0).to_css()),
+                (
+                    "--destructive-foreground",
+                    Oklch::new(98.0, 0.0, 0.0).to_css(),
+                ),
                 ("--border", Oklch::new(24.0, 0.015, h).to_css()),
                 ("--input", Oklch::new(24.0, 0.015, h).to_css()),
                 ("--ring", primary.to_css()),
@@ -152,7 +162,10 @@ impl Theme {
                 ("--accent", Oklch::new(95.0, 0.01, h).to_css()),
                 ("--accent-foreground", Oklch::new(15.0, 0.02, h).to_css()),
                 ("--destructive", Oklch::new(58.0, 0.22, 27.0).to_css()),
-                ("--destructive-foreground", Oklch::new(98.0, 0.0, 0.0).to_css()),
+                (
+                    "--destructive-foreground",
+                    Oklch::new(98.0, 0.0, 0.0).to_css(),
+                ),
                 ("--border", Oklch::new(90.0, 0.01, h).to_css()),
                 ("--input", Oklch::new(90.0, 0.01, h).to_css()),
                 ("--ring", primary.to_css()),

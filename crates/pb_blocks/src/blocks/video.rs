@@ -9,7 +9,15 @@ use crate::url::safe_url;
 
 #[component]
 pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
-    let VideoData { eyebrow, title, subtitle, embed_url, thumbnail_url, ratio, caption } = props;
+    let VideoData {
+        eyebrow,
+        title,
+        subtitle,
+        embed_url,
+        thumbnail_url,
+        ratio,
+        caption,
+    } = props;
     let frame_title = title.clone();
     let frame = format!(
         "relative overflow-hidden rounded-2xl border border-border bg-muted {}",

@@ -110,8 +110,11 @@ impl EditorState {
         let turn = self.autosave.turn.get_value();
         let _turn = turn.lock().await;
 
-        let mut pages =
-            self.autosave.queue.try_update_value(|q| std::mem::take(&mut q.0)).unwrap_or_default();
+        let mut pages = self
+            .autosave
+            .queue
+            .try_update_value(|q| std::mem::take(&mut q.0))
+            .unwrap_or_default();
         if pages.is_empty() {
             return true;
         }
@@ -151,7 +154,11 @@ mod tests {
     }
 
     fn waiting(queue: &Queue) -> Vec<(&str, &str)> {
-        queue.0.iter().map(|(id, doc)| (id.as_str(), doc.name.as_str())).collect()
+        queue
+            .0
+            .iter()
+            .map(|(id, doc)| (id.as_str(), doc.name.as_str()))
+            .collect()
     }
 
     #[test]
@@ -183,7 +190,10 @@ mod tests {
 
         // The page just opened has nothing to save, and the state still says that
         // something is unsaved.
-        state.autosave.queue.with_value(|q| assert_eq!(waiting(q), [("a", "edited")]));
+        state
+            .autosave
+            .queue
+            .with_value(|q| assert_eq!(waiting(q), [("a", "edited")]));
         assert_eq!(state.save_state.get_untracked(), SaveState::Pending);
     }
 }

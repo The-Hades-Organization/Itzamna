@@ -16,14 +16,24 @@ fn split(path: &str) -> (&str, Option<&str>) {
 }
 
 /// Resolves `head` as an index into `items` and delegates the rest to `f`.
-fn at<T, R>(items: &mut [T], head: &str, rest: Option<&str>, f: impl FnOnce(&mut T, &str) -> R) -> Option<R> {
+fn at<T, R>(
+    items: &mut [T],
+    head: &str,
+    rest: Option<&str>,
+    f: impl FnOnce(&mut T, &str) -> R,
+) -> Option<R> {
     let index: usize = head.parse().ok()?;
     let rest = rest?;
     let item = items.get_mut(index)?;
     Some(f(item, rest))
 }
 
-fn at_ref<'a, T, R>(items: &'a [T], head: &str, rest: Option<&str>, f: impl FnOnce(&'a T, &str) -> R) -> Option<R> {
+fn at_ref<'a, T, R>(
+    items: &'a [T],
+    head: &str,
+    rest: Option<&str>,
+    f: impl FnOnce(&'a T, &str) -> R,
+) -> Option<R> {
     let index: usize = head.parse().ok()?;
     let rest = rest?;
     let item = items.get(index)?;
@@ -42,7 +52,10 @@ fn str_at(items: &mut [String], rest: &str, value: String) -> bool {
 
 fn str_at_ref<'a>(items: &'a [String], rest: &str) -> Option<&'a str> {
     let (i, _) = split(rest);
-    i.parse::<usize>().ok().and_then(|i| items.get(i)).map(String::as_str)
+    i.parse::<usize>()
+        .ok()
+        .and_then(|i| items.get(i))
+        .map(String::as_str)
 }
 
 fn link_set(link: &mut Link, path: &str, value: String) -> bool {
@@ -90,9 +103,10 @@ impl BlockProps {
                 ("title", None) => set(&mut p.title, value),
                 ("subtitle", None) => set(&mut p.subtitle, value),
                 ("primary_cta", Some(r)) => link_set(&mut p.primary_cta, r, value),
-                ("secondary_cta", Some(r)) => {
-                    p.secondary_cta.as_mut().is_some_and(|l| link_set(l, r, value))
-                }
+                ("secondary_cta", Some(r)) => p
+                    .secondary_cta
+                    .as_mut()
+                    .is_some_and(|l| link_set(l, r, value)),
                 _ => false,
             },
             Self::Features(p) => match (head, rest) {
@@ -114,9 +128,10 @@ impl BlockProps {
                 ("title", None) => set(&mut p.title, value),
                 ("subtitle", None) => set(&mut p.subtitle, value),
                 ("primary_cta", Some(r)) => link_set(&mut p.primary_cta, r, value),
-                ("secondary_cta", Some(r)) => {
-                    p.secondary_cta.as_mut().is_some_and(|l| link_set(l, r, value))
-                }
+                ("secondary_cta", Some(r)) => p
+                    .secondary_cta
+                    .as_mut()
+                    .is_some_and(|l| link_set(l, r, value)),
                 _ => false,
             },
             Self::Footer(p) => match (head, rest) {

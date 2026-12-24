@@ -1,6 +1,6 @@
 use leptos::prelude::*;
 use pb_model::BlockId;
-use pb_model::blocks::{ImageSide, IconName, SplitContentProps as SplitContentData};
+use pb_model::blocks::{IconName, ImageSide, SplitContentProps as SplitContentData};
 
 use crate::editable::Text;
 use crate::hint::MissingImage;

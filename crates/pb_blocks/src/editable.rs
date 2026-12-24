@@ -55,7 +55,9 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
     };
 
     /// Reads the current text of an event target.
-    fn current_text(target: Option<web_sys::EventTarget>) -> Option<(web_sys::HtmlElement, String)> {
+    fn current_text(
+        target: Option<web_sys::EventTarget>,
+    ) -> Option<(web_sys::HtmlElement, String)> {
         let el = target?.dyn_into::<web_sys::HtmlElement>().ok()?;
         let text = el.text_content().unwrap_or_default();
         Some((el, text))
@@ -70,7 +72,9 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
         let original = original.clone();
         let path = path.clone();
         move |ev: web_sys::FocusEvent| {
-            let Some((_, text)) = current_text(ev.target()) else { return };
+            let Some((_, text)) = current_text(ev.target()) else {
+                return;
+            };
             if text != original {
                 ctx.on_commit.run(TextEdit {
                     block,

@@ -172,7 +172,9 @@ fn shortcuts(state: EditorState) {
         use leptos::wasm_bindgen::closure::Closure;
 
         Effect::new(move |_| {
-            let Some(document) = window().document() else { return };
+            let Some(document) = window().document() else {
+                return;
+            };
 
             let handler = Closure::<dyn Fn(web_sys::KeyboardEvent)>::new(
                 move |ev: web_sys::KeyboardEvent| {

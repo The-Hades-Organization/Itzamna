@@ -8,7 +8,14 @@ use crate::ui::{Avatar, Card, Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Testimonials(block: BlockId, props: TestimonialsData) -> impl IntoView {
-    let TestimonialsData { variant, eyebrow, title, subtitle, columns, items } = props;
+    let TestimonialsData {
+        variant,
+        eyebrow,
+        title,
+        subtitle,
+        columns,
+        items,
+    } = props;
     let single = matches!(variant, TestimonialsVariant::Single);
 
     view! {

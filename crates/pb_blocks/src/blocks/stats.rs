@@ -7,7 +7,12 @@ use crate::ui::{Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Stats(block: BlockId, props: StatsData) -> impl IntoView {
-    let StatsData { title, subtitle, columns, items } = props;
+    let StatsData {
+        title,
+        subtitle,
+        columns,
+        items,
+    } = props;
 
     view! {
         <Section class="bg-background py-20">

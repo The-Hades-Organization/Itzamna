@@ -23,7 +23,9 @@ pub fn insertion_index(container: &web_sys::Element, client_y: f64) -> usize {
     let mut index = 0usize;
 
     for i in 0..children.length() {
-        let Some(child) = children.item(i) else { continue };
+        let Some(child) = children.item(i) else {
+            continue;
+        };
         if !child.has_attribute(BLOCK_ATTR) {
             continue;
         }
@@ -66,7 +68,9 @@ pub fn over_canvas(state: EditorState, ev: &web_sys::DragEvent) {
         dt.set_drop_effect("move");
     }
 
-    let Some(container) = current_target_element(ev) else { return };
+    let Some(container) = current_target_element(ev) else {
+        return;
+    };
     let index = insertion_index(&container, f64::from(ev.client_y()));
     if state.drop_index.get_untracked() != Some(index) {
         state.drop_index.set(Some(index));
@@ -79,7 +83,9 @@ pub fn over_canvas(state: EditorState, ev: &web_sys::DragEvent) {
 /// its neighbor fires the event on the container. Clearing the indicator in those
 /// cases would make it flicker on every block crossed.
 pub fn leave_canvas(state: EditorState, ev: &web_sys::DragEvent) {
-    let Some(container) = current_target_element(ev) else { return };
+    let Some(container) = current_target_element(ev) else {
+        return;
+    };
     let still_inside = ev
         .related_target()
         .and_then(|t| t.dyn_into::<web_sys::Node>().ok())
@@ -95,7 +101,9 @@ pub fn leave_canvas(state: EditorState, ev: &web_sys::DragEvent) {
 /// `locale` is the language a new block is born in.
 pub fn drop_on_canvas(state: EditorState, locale: Locale, ev: &web_sys::DragEvent) {
     ev.prevent_default();
-    let Some(payload) = state.drag.get_untracked() else { return };
+    let Some(payload) = state.drag.get_untracked() else {
+        return;
+    };
 
     // Prefers the index the indicator showed. Recomputing it here from the cursor
     // may disagree with what the user saw — the pointer only has to move between

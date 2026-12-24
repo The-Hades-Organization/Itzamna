@@ -33,7 +33,11 @@ pub async fn list_documents() -> Result<Vec<DocumentSummary>, ServerFnError> {
 
     Ok(rows
         .into_iter()
-        .map(|(id, name, updated_at)| DocumentSummary { id, name, updated_at })
+        .map(|(id, name, updated_at)| DocumentSummary {
+            id,
+            name,
+            updated_at,
+        })
         .collect())
 }
 
@@ -62,7 +66,9 @@ pub async fn open_latest(locale: Locale) -> Result<OpenDocument, ServerFnError> 
     .await
     .map_err(internal_error)?;
 
-    latest().await?.ok_or_else(|| internal_error("no stored document could be read"))
+    latest()
+        .await?
+        .ok_or_else(|| internal_error("no stored document could be read"))
 }
 
 #[server(name = LoadDocument, prefix = "/api")]
@@ -99,10 +105,7 @@ pub async fn save_document(id: String, doc: Document) -> Result<(), ServerFnErro
 
 /// Creates a page with the starter content of `locale`.
 #[server(name = CreateDocument, prefix = "/api")]
-pub async fn create_document(
-    name: String,
-    locale: Locale,
-) -> Result<OpenDocument, ServerFnError> {
+pub async fn create_document(name: String, locale: Locale) -> Result<OpenDocument, ServerFnError> {
     let mut doc = Document::starter_in(locale);
     doc.name = name;
     let id = new_id();
@@ -127,11 +130,11 @@ pub async fn delete_document(id: String) -> Result<(), ServerFnError> {
 }
 
 #[cfg(feature = "ssr")]
+use crate::api::db::pool;
+#[cfg(feature = "ssr")]
 pub use server::find_document;
 #[cfg(feature = "ssr")]
 use server::{LIST_LIMIT, encode, internal_error, latest, new_id, not_found};
-#[cfg(feature = "ssr")]
-use crate::api::db::pool;
 
 #[cfg(feature = "ssr")]
 mod server {
@@ -155,7 +158,8 @@ mod server {
                 .fetch_optional(pool())
                 .await
                 .map_err(internal_error)?;
-        json.map(|json| serde_json::from_str(&json).map_err(internal_error)).transpose()
+        json.map(|json| serde_json::from_str(&json).map_err(internal_error))
+            .transpose()
     }
 
     /// The most recently updated document that can be read.
@@ -172,7 +176,9 @@ mod server {
             .await
             .map_err(internal_error)?;
 
-            let Some((id, json)) = row else { return Ok(None) };
+            let Some((id, json)) = row else {
+                return Ok(None);
+            };
             match serde_json::from_str(&json) {
                 Ok(doc) => return Ok(Some(OpenDocument { id, doc })),
                 Err(e) => leptos::logging::error!("skipping unreadable document {id}: {e}"),
@@ -188,7 +194,13 @@ mod server {
     /// without this check it would be stored as a page that never opens again.
     pub fn encode(doc: &Document) -> Result<String, ServerFnError> {
         let t = &doc.theme;
-        let numbers = [t.primary.l, t.primary.c, t.primary.h, t.neutral_hue, t.radius_rem];
+        let numbers = [
+            t.primary.l,
+            t.primary.c,
+            t.primary.h,
+            t.neutral_hue,
+            t.radius_rem,
+        ];
         if !numbers.iter().all(|n| n.is_finite()) {
             set_status(axum::http::StatusCode::UNPROCESSABLE_ENTITY);
             return Err(ServerFnError::new("theme values must be finite numbers"));
@@ -227,7 +239,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // The directory does not exist yet: `init` has to create it.
         let file = dir.path().join("nested/test.db");
-        db::init(&format!("sqlite://{}", file.display())).await.unwrap();
+        db::init(&format!("sqlite://{}", file.display()))
+            .await
+            .unwrap();
 
         // Two first visits at once must end up on the same starter page.
         let (a, b) = tokio::join!(open_latest(Locale::PtBr), open_latest(Locale::PtBr));
@@ -271,11 +285,16 @@ mod tests {
         assert_eq!(created.doc.lang, Locale::PtBr);
         assert_eq!(load_document(created.id).await.unwrap().doc, created.doc);
 
-        let journal: String =
-            sqlx::query_scalar("PRAGMA journal_mode").fetch_one(db::pool()).await.unwrap();
+        let journal: String = sqlx::query_scalar("PRAGMA journal_mode")
+            .fetch_one(db::pool())
+            .await
+            .unwrap();
         assert_eq!(journal, "wal");
 
         db::close().await;
-        assert!(!file.with_extension("db-wal").exists(), "the WAL was not folded back");
+        assert!(
+            !file.with_extension("db-wal").exists(),
+            "the WAL was not folded back"
+        );
     }
 }

@@ -29,7 +29,8 @@ static ETAG: LazyLock<HeaderValue> = LazyLock::new(|| {
     }
     let mut hasher = DefaultHasher::new();
     walk(&SITE, &mut hasher);
-    HeaderValue::from_str(&format!("W/\"{:016x}\"", hasher.finish())).expect("hex is a valid header")
+    HeaderValue::from_str(&format!("W/\"{:016x}\"", hasher.finish()))
+        .expect("hex is a valid header")
 });
 
 /// Whether an item of `Accept-Encoding`, such as `gzip;q=0.8`, allows `encoding`.

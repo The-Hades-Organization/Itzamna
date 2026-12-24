@@ -8,7 +8,13 @@ use crate::url::safe_url;
 
 #[component]
 pub fn Footer(block: BlockId, props: FooterData) -> impl IntoView {
-    let FooterData { variant, brand, tagline, columns, copyright } = props;
+    let FooterData {
+        variant,
+        brand,
+        tagline,
+        columns,
+        copyright,
+    } = props;
     let with_columns = matches!(variant, FooterVariant::Columns) && !columns.is_empty();
 
     view! {

@@ -8,7 +8,13 @@ use crate::ui::{Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Features(block: BlockId, props: FeaturesData) -> impl IntoView {
-    let FeaturesData { eyebrow, title, subtitle, columns, items } = props;
+    let FeaturesData {
+        eyebrow,
+        title,
+        subtitle,
+        columns,
+        items,
+    } = props;
 
     view! {
         <Section id="beneficios" class="bg-background py-20">

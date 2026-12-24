@@ -7,7 +7,13 @@ use crate::ui::{ButtonLink, ButtonSize, ButtonVariant, Container, Section};
 
 #[component]
 pub fn Cta(block: BlockId, props: CtaData) -> impl IntoView {
-    let CtaData { variant, title, subtitle, primary_cta, secondary_cta } = props;
+    let CtaData {
+        variant,
+        title,
+        subtitle,
+        primary_cta,
+        secondary_cta,
+    } = props;
     let band = matches!(variant, CtaVariant::Band);
 
     // In the band variant the background is the brand color, so the primary button

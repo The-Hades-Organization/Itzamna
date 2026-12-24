@@ -34,11 +34,50 @@ enum Slider {
 fn slider_edit(before: &Document, after: &Document) -> Option<Slider> {
     let (b, a) = (before.theme, after.theme);
     let candidates = [
-        (Slider::Lightness, Theme { primary: pb_model::Oklch { l: a.primary.l, ..b.primary }, ..b }),
-        (Slider::Chroma, Theme { primary: pb_model::Oklch { c: a.primary.c, ..b.primary }, ..b }),
-        (Slider::Hue, Theme { primary: pb_model::Oklch { h: a.primary.h, ..b.primary }, ..b }),
-        (Slider::NeutralHue, Theme { neutral_hue: a.neutral_hue, ..b }),
-        (Slider::Radius, Theme { radius_rem: a.radius_rem, ..b }),
+        (
+            Slider::Lightness,
+            Theme {
+                primary: pb_model::Oklch {
+                    l: a.primary.l,
+                    ..b.primary
+                },
+                ..b
+            },
+        ),
+        (
+            Slider::Chroma,
+            Theme {
+                primary: pb_model::Oklch {
+                    c: a.primary.c,
+                    ..b.primary
+                },
+                ..b
+            },
+        ),
+        (
+            Slider::Hue,
+            Theme {
+                primary: pb_model::Oklch {
+                    h: a.primary.h,
+                    ..b.primary
+                },
+                ..b
+            },
+        ),
+        (
+            Slider::NeutralHue,
+            Theme {
+                neutral_hue: a.neutral_hue,
+                ..b
+            },
+        ),
+        (
+            Slider::Radius,
+            Theme {
+                radius_rem: a.radius_rem,
+                ..b
+            },
+        ),
     ];
     let slider = candidates.into_iter().find(|(_, theme)| *theme == a)?.0;
     (a != b && before.name == after.name && before.blocks == after.blocks).then_some(slider)
@@ -70,7 +109,9 @@ impl History {
     /// Swaps `current` for the previous state. Returns whether there was one.
     pub fn undo(&mut self, current: &mut Document) -> bool {
         self.last_slider = None;
-        let Some(previous) = self.past.pop_back() else { return false };
+        let Some(previous) = self.past.pop_back() else {
+            return false;
+        };
         self.future.push(std::mem::replace(current, previous));
         true
     }
@@ -78,7 +119,9 @@ impl History {
     /// Swaps `current` for the next state. Returns whether there was one.
     pub fn redo(&mut self, current: &mut Document) -> bool {
         self.last_slider = None;
-        let Some(next) = self.future.pop() else { return false };
+        let Some(next) = self.future.pop() else {
+            return false;
+        };
         self.past.push_back(std::mem::replace(current, next));
         true
     }

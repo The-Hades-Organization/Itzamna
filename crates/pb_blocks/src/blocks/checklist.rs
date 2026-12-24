@@ -8,7 +8,14 @@ use crate::ui::{Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Checklist(block: BlockId, props: ChecklistData) -> impl IntoView {
-    let ChecklistData { eyebrow, title, subtitle, icon, columns, items } = props;
+    let ChecklistData {
+        eyebrow,
+        title,
+        subtitle,
+        icon,
+        columns,
+        items,
+    } = props;
 
     view! {
         <Section class="bg-muted/40 py-20">

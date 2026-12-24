@@ -123,7 +123,13 @@ fn canvas_theme_is_scoped_so_it_cannot_leak_into_the_builder_ui() {
 /// between `pb_blocks` and the model.
 fn editable_paths(kind: BlockKind) -> Vec<&'static str> {
     match kind {
-        BlockKind::Navbar => vec!["brand", "cta.label", "cta.href", "links.0.label", "links.2.href"],
+        BlockKind::Navbar => vec![
+            "brand",
+            "cta.label",
+            "cta.href",
+            "links.0.label",
+            "links.2.href",
+        ],
         BlockKind::Hero => vec![
             "eyebrow",
             "title",
@@ -247,13 +253,24 @@ fn every_editable_path_round_trips() {
 fn unknown_paths_are_rejected_instead_of_panicking() {
     for kind in BlockKind::ALL {
         let mut props = kind.default_props();
-        for bad in ["missing", "items.999.title", "items.abc.title", "", "title.extra"] {
+        for bad in [
+            "missing",
+            "items.999.title",
+            "items.abc.title",
+            "",
+            "title.extra",
+        ] {
             assert!(
                 !props.set_text(bad, "x".into()),
                 "{}: `{bad}` should be rejected",
                 kind.slug()
             );
-            assert_eq!(props.get_text(bad), None, "{}: `{bad}` should not resolve", kind.slug());
+            assert_eq!(
+                props.get_text(bad),
+                None,
+                "{}: `{bad}` should not resolve",
+                kind.slug()
+            );
         }
     }
 }
@@ -261,7 +278,9 @@ fn unknown_paths_are_rejected_instead_of_panicking() {
 #[test]
 fn optional_link_edit_is_a_noop_when_the_link_is_absent() {
     let mut props = BlockKind::Cta.default_props();
-    let BlockProps::Cta(CtaProps { secondary_cta, .. }) = &mut props else { unreachable!() };
+    let BlockProps::Cta(CtaProps { secondary_cta, .. }) = &mut props else {
+        unreachable!()
+    };
     *secondary_cta = None;
     assert!(!props.set_text("secondary_cta.label", "x".into()));
 }
@@ -309,7 +328,10 @@ fn documents_saved_without_a_language_open_as_portuguese() {
     let doc: Document = serde_json::from_str(LEGACY_DOCUMENT).unwrap();
     assert_eq!(doc.lang, Locale::PtBr);
     assert_eq!(doc.name, "Página antiga");
-    assert_eq!(doc.blocks[0].props.get_text("title"), Some("Pronto para começar?"));
+    assert_eq!(
+        doc.blocks[0].props.get_text("title"),
+        Some("Pronto para começar?")
+    );
 
     // From the first save on, the language is written explicitly.
     let saved = serde_json::to_value(&doc).unwrap();
@@ -366,9 +388,11 @@ fn structure(key: &str, value: &serde_json::Value) -> serde_json::Value {
         // The items of a list are not choices, even when the list shares its
         // name with one (`columns` in the comparison table).
         Value::Array(items) => items.iter().map(|v| structure("", v)).collect(),
-        Value::Object(map) => {
-            Value::Object(map.iter().map(|(k, v)| (k.clone(), structure(k, v))).collect())
-        }
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(k, v)| (k.clone(), structure(k, v)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -388,7 +412,13 @@ fn every_language_starts_blocks_with_the_same_structure() {
                 locale.tag()
             );
             if locale != Locale::default() {
-                assert_ne!(props, reference, "{} is untranslated in {}", kind.slug(), locale.tag());
+                assert_ne!(
+                    props,
+                    reference,
+                    "{} is untranslated in {}",
+                    kind.slug(),
+                    locale.tag()
+                );
             }
         }
     }

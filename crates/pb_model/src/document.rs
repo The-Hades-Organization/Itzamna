@@ -126,7 +126,9 @@ impl Document {
     /// what drag and drop computes from the screen geometry — so it has to be
     /// corrected after the removal when the block came from before the target.
     pub fn move_to(&mut self, id: BlockId, target: usize) {
-        let Some(from) = self.index_of(id) else { return };
+        let Some(from) = self.index_of(id) else {
+            return;
+        };
         let target = target.min(self.blocks.len());
         let adjusted = if target > from { target - 1 } else { target };
         if adjusted == from {
@@ -141,7 +143,9 @@ impl Document {
     /// This is the accessible (keyboard) path and the fallback for touch, where
     /// HTML5 drag and drop does not work.
     pub fn nudge(&mut self, id: BlockId, delta: isize) {
-        let Some(from) = self.index_of(id) else { return };
+        let Some(from) = self.index_of(id) else {
+            return;
+        };
         let to = from as isize + delta;
         if to < 0 || to as usize >= self.blocks.len() {
             return;

@@ -101,7 +101,7 @@ fn empty_hint(m: &'static Messages) -> AnyView {
             {m.nothing_selected}
         </p>
     }
-        .into_any()
+    .into_any()
 }
 
 /* ------------------------------ helpers -------------------------------- */
@@ -148,7 +148,12 @@ fn index_of<T: PartialEq + Copy>(all: &[T], value: T) -> usize {
 
 /* --------------------------------- dispatch -------------------------------- */
 
-fn block_editor(m: &'static Messages, state: EditorState, id: BlockId, props: BlockProps) -> AnyView {
+fn block_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    props: BlockProps,
+) -> AnyView {
     let kind = props.kind();
     let body = match props {
         BlockProps::Navbar(p) => navbar_editor(m, state, id, p),
@@ -184,7 +189,7 @@ fn block_editor(m: &'static Messages, state: EditorState, id: BlockId, props: Bl
             {body}
         </div>
     }
-        .into_any()
+    .into_any()
 }
 
 /* ------------------------------- essentials -------------------------------- */
@@ -332,7 +337,12 @@ fn hero_editor(m: &'static Messages, state: EditorState, id: BlockId, p: HeroPro
         .into_any()
 }
 
-fn features_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FeaturesProps) -> AnyView {
+fn features_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: FeaturesProps,
+) -> AnyView {
     let items = p.items.clone();
     view! {
         <Group title=m.layout>
@@ -550,7 +560,12 @@ fn faq_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FaqProps
         .into_any()
 }
 
-fn checklist_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ChecklistProps) -> AnyView {
+fn checklist_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: ChecklistProps,
+) -> AnyView {
     let items = p.items.clone();
     view! {
         <Group title=m.layout>
@@ -644,7 +659,12 @@ fn stats_editor(m: &'static Messages, state: EditorState, id: BlockId, p: StatsP
         .into_any()
 }
 
-fn rich_text_editor(m: &'static Messages, state: EditorState, id: BlockId, p: RichTextProps) -> AnyView {
+fn rich_text_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: RichTextProps,
+) -> AnyView {
     let count = p.paragraphs.len();
     view! {
         <Group title=m.layout>
@@ -692,7 +712,10 @@ fn rich_text_editor(m: &'static Messages, state: EditorState, id: BlockId, p: Ri
 /* ------------------------------- icon and theme ------------------------------ */
 
 #[component]
-fn IconPicker(current: IconName, on_pick: impl Fn(IconName) + Copy + Send + Sync + 'static) -> impl IntoView {
+fn IconPicker(
+    current: IconName,
+    on_pick: impl Fn(IconName) + Copy + Send + Sync + 'static,
+) -> impl IntoView {
     let m = use_i18n().t();
     view! {
         <Field label=m.icon>
@@ -845,7 +868,12 @@ fn theme_editor(m: &'static Messages, state: EditorState) -> AnyView {
 
 /* --------------------------------- content -------------------------------- */
 
-fn comparison_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ComparisonProps) -> AnyView {
+fn comparison_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: ComparisonProps,
+) -> AnyView {
     let columns = p.columns.clone();
     let rows = p.rows.clone();
     let n = columns.len();
@@ -960,7 +988,12 @@ fn comparison_editor(m: &'static Messages, state: EditorState, id: BlockId, p: C
         .into_any()
 }
 
-fn feature_tabs_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FeatureTabsProps) -> AnyView {
+fn feature_tabs_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: FeatureTabsProps,
+) -> AnyView {
     let tabs = p.tabs.clone();
     let full = tabs.len() >= MAX_TABS;
 
@@ -1093,7 +1126,12 @@ fn steps_editor(m: &'static Messages, state: EditorState, id: BlockId, p: StepsP
         .into_any()
 }
 
-fn split_content_editor(m: &'static Messages, state: EditorState, id: BlockId, p: SplitContentProps) -> AnyView {
+fn split_content_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: SplitContentProps,
+) -> AnyView {
     let paragraphs: Vec<String> = (1..=p.paragraphs.len()).map(m.paragraph_number).collect();
     let bullets = p.bullets.clone();
     let has_cta = p.cta.is_some();
@@ -1212,12 +1250,17 @@ fn quote_editor(m: &'static Messages, state: EditorState, id: BlockId, p: QuoteP
             />
         </Group>
     }
-        .into_any()
+    .into_any()
 }
 
 /* -------------------------------- conversion -------------------------------- */
 
-fn pricing_editor(m: &'static Messages, state: EditorState, id: BlockId, p: PricingProps) -> AnyView {
+fn pricing_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: PricingProps,
+) -> AnyView {
     let plans = p.plans.clone();
     view! {
         <Group title=m.plans>
@@ -1303,7 +1346,12 @@ fn pricing_editor(m: &'static Messages, state: EditorState, id: BlockId, p: Pric
         .into_any()
 }
 
-fn newsletter_editor(m: &'static Messages, state: EditorState, id: BlockId, p: NewsletterProps) -> AnyView {
+fn newsletter_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: NewsletterProps,
+) -> AnyView {
     view! {
         <Group title=m.layout>
             <Choice
@@ -1322,7 +1370,12 @@ fn newsletter_editor(m: &'static Messages, state: EditorState, id: BlockId, p: N
         .into_any()
 }
 
-fn contact_form_editor(m: &'static Messages, state: EditorState, id: BlockId, p: ContactFormProps) -> AnyView {
+fn contact_form_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: ContactFormProps,
+) -> AnyView {
     let fields = p.fields.clone();
     view! {
         <Group title=m.fields>
@@ -1385,7 +1438,12 @@ fn contact_form_editor(m: &'static Messages, state: EditorState, id: BlockId, p:
 
 /* ------------------------------- social proof ------------------------------ */
 
-fn testimonials_editor(m: &'static Messages, state: EditorState, id: BlockId, p: TestimonialsProps) -> AnyView {
+fn testimonials_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: TestimonialsProps,
+) -> AnyView {
     let items = p.items.clone();
     let grid = matches!(p.variant, TestimonialsVariant::Grid);
 
@@ -1472,7 +1530,12 @@ fn testimonials_editor(m: &'static Messages, state: EditorState, id: BlockId, p:
         .into_any()
 }
 
-fn logo_cloud_editor(m: &'static Messages, state: EditorState, id: BlockId, p: LogoCloudProps) -> AnyView {
+fn logo_cloud_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: LogoCloudProps,
+) -> AnyView {
     let items = p.items.clone();
     view! {
         <Group title=m.layout>
@@ -1651,7 +1714,12 @@ fn team_editor(m: &'static Messages, state: EditorState, id: BlockId, p: TeamPro
 
 /* ---------------------------------- media ---------------------------------- */
 
-fn gallery_editor(m: &'static Messages, state: EditorState, id: BlockId, p: GalleryProps) -> AnyView {
+fn gallery_editor(
+    m: &'static Messages,
+    state: EditorState,
+    id: BlockId,
+    p: GalleryProps,
+) -> AnyView {
     let items = p.items.clone();
     view! {
         <Group title=m.layout>
@@ -1752,5 +1820,5 @@ fn video_editor(m: &'static Messages, state: EditorState, id: BlockId, p: VideoP
             />
         </Group>
     }
-        .into_any()
+    .into_any()
 }

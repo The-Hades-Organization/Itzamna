@@ -29,7 +29,10 @@ pub async fn init(url: &str) -> Result<(), sqlx::Error> {
 
     // SQLite has a single writer and every query here takes well under a
     // millisecond. Each connection costs a thread and its own page cache.
-    let pool = SqlitePoolOptions::new().max_connections(2).connect_with(options).await?;
+    let pool = SqlitePoolOptions::new()
+        .max_connections(2)
+        .connect_with(options)
+        .await?;
 
     sqlx::query(
         "CREATE TABLE IF NOT EXISTS documents (
@@ -60,5 +63,6 @@ pub async fn close() {
 }
 
 pub fn pool() -> &'static SqlitePool {
-    POOL.get().expect("database not initialized: call db::init at startup")
+    POOL.get()
+        .expect("database not initialized: call db::init at startup")
 }

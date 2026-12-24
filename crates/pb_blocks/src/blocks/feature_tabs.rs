@@ -48,7 +48,12 @@ fn tab_classes(i: usize) -> (&'static str, &'static str, &'static str) {
 
 #[component]
 pub fn FeatureTabs(block: BlockId, props: FeatureTabsData) -> impl IntoView {
-    let FeatureTabsData { eyebrow, title, subtitle, tabs } = props;
+    let FeatureTabsData {
+        eyebrow,
+        title,
+        subtitle,
+        tabs,
+    } = props;
     let name = format!("pb-tabs-{}", block.0);
     let tabs: Vec<_> = tabs.into_iter().take(MAX_TABS).collect();
 

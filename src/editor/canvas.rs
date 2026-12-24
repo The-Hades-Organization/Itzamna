@@ -80,10 +80,7 @@ fn render_blocks(blocks: Vec<BlockInstance>, i18n: I18n) -> Vec<AnyView> {
     let total = blocks.len();
 
     if total == 0 {
-        return vec![
-            view! { <DropSlot index=0 /> }.into_any(),
-            empty_state(i18n),
-        ];
+        return vec![view! { <DropSlot index=0 /> }.into_any(), empty_state(i18n)];
     }
 
     let mut out: Vec<AnyView> = Vec::with_capacity(total * 2 + 1);
@@ -125,7 +122,7 @@ fn empty_state(i18n: I18n) -> AnyView {
             </div>
         </div>
     }
-        .into_any()
+    .into_any()
 }
 
 /// Frame of a block on the canvas: selection, drag handle and actions.
@@ -230,7 +227,9 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
 /// Only links: preventing every click would also stop the FAQ items from opening
 /// and the feature tabs from switching.
 fn stay_in_editor(ev: &web_sys::MouseEvent) {
-    let target = ev.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+    let target = ev
+        .target()
+        .and_then(|t| t.dyn_into::<web_sys::Element>().ok());
     if target.is_some_and(|el| matches!(el.closest("a"), Ok(Some(_)))) {
         ev.prevent_default();
     }

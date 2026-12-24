@@ -9,7 +9,13 @@ use crate::url::safe_url;
 
 #[component]
 pub fn Team(block: BlockId, props: TeamData) -> impl IntoView {
-    let TeamData { eyebrow, title, subtitle, columns, members } = props;
+    let TeamData {
+        eyebrow,
+        title,
+        subtitle,
+        columns,
+        members,
+    } = props;
 
     view! {
         <Section id="equipe" class="bg-background py-20">

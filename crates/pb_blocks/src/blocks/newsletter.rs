@@ -7,7 +7,14 @@ use crate::ui::{Button, ButtonVariant, Container, Section, TextField};
 
 #[component]
 pub fn Newsletter(block: BlockId, props: NewsletterData) -> impl IntoView {
-    let NewsletterData { variant, title, subtitle, placeholder, button_label, note } = props;
+    let NewsletterData {
+        variant,
+        title,
+        subtitle,
+        placeholder,
+        button_label,
+        note,
+    } = props;
     let band = matches!(variant, NewsletterVariant::Band);
 
     // In the band variant the background is the brand color and the text inverts

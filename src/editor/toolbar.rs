@@ -54,7 +54,10 @@ pub fn Toolbar() -> impl IntoView {
         {
             return known.clone();
         }
-        let now = (state.doc_id.get_untracked(), state.doc.with_untracked(|d| d.name.clone()));
+        let now = (
+            state.doc_id.get_untracked(),
+            state.doc.with_untracked(|d| d.name.clone()),
+        );
         if known.is_some_and(|known| known != now) {
             refresh.update(|n| *n += 1);
         }

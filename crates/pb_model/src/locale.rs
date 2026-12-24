@@ -41,8 +41,11 @@ impl Locale {
     /// served by Brazilian Portuguese than by the English fallback.
     pub fn from_tag(tag: &str) -> Option<Self> {
         let primary = tag.trim().split(['-', '_']).next()?;
-        Self::ALL
-            .into_iter()
-            .find(|l| l.tag().split('-').next().is_some_and(|p| p.eq_ignore_ascii_case(primary)))
+        Self::ALL.into_iter().find(|l| {
+            l.tag()
+                .split('-')
+                .next()
+                .is_some_and(|p| p.eq_ignore_ascii_case(primary))
+        })
     }
 }

@@ -22,7 +22,11 @@ pub fn SectionHeading(
     path_prefix: String,
 ) -> impl IntoView {
     let p = move |field: &str| format!("{path_prefix}{field}");
-    let align = if centered { "text-center items-center" } else { "text-left items-start" };
+    let align = if centered {
+        "text-center items-center"
+    } else {
+        "text-left items-start"
+    };
 
     view! {
         <div class=tw_merge!("flex flex-col gap-3", align)>

@@ -24,10 +24,7 @@ pub fn Section(
 
 /// Limits the reading width and applies the side padding.
 #[component]
-pub fn Container(
-    #[prop(into, optional)] class: String,
-    children: Children,
-) -> impl IntoView {
+pub fn Container(#[prop(into, optional)] class: String, children: Children) -> impl IntoView {
     view! {
         <div class=tw_merge!("mx-auto w-full max-w-6xl px-6", class)>{children()}</div>
     }

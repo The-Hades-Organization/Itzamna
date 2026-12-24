@@ -8,7 +8,14 @@ use crate::url::safe_url;
 
 #[component]
 pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
-    let NavbarData { variant, brand, logo_url, links, cta, sticky } = props;
+    let NavbarData {
+        variant,
+        brand,
+        logo_url,
+        links,
+        cta,
+        sticky,
+    } = props;
 
     // `sticky` is off inside the editor: a sticky bar would get in the way of
     // dragging blocks and of computing the drop position on the canvas.

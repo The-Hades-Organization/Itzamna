@@ -7,7 +7,13 @@ use crate::ui::{Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Steps(block: BlockId, props: StepsData) -> impl IntoView {
-    let StepsData { eyebrow, title, subtitle, orientation, items } = props;
+    let StepsData {
+        eyebrow,
+        title,
+        subtitle,
+        orientation,
+        items,
+    } = props;
     let horizontal = matches!(orientation, StepsOrientation::Horizontal);
 
     let list_class = if horizontal {

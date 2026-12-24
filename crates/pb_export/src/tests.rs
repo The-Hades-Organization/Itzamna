@@ -29,7 +29,10 @@ fn generated_page_survives_hostile_text() {
 
     let source = page_rs(&doc);
     syn::parse_file(&source).expect("hostile text broke the generation");
-    assert!(source.contains(r#"\"hi\""#), "the quotes should come out escaped");
+    assert!(
+        source.contains(r#"\"hi\""#),
+        "the quotes should come out escaped"
+    );
 }
 
 #[test]
@@ -59,7 +62,10 @@ fn project_has_everything_needed_to_build() {
         "crates/pb_blocks/src/lib.rs",
         "crates/pb_blocks/src/blocks/hero.rs",
     ] {
-        assert!(paths.contains(&required), "`{required}` is missing from the exported project");
+        assert!(
+            paths.contains(&required),
+            "`{required}` is missing from the exported project"
+        );
     }
 }
 
@@ -70,7 +76,12 @@ fn hosting_configs_are_opt_in() {
     assert!(!paths(&without).contains(&"Dockerfile"));
 
     let with = project_files(&doc, ExportOptions { hosting: true });
-    for required in ["Dockerfile", ".dockerignore", "docker-compose.yml", "fly.toml"] {
+    for required in [
+        "Dockerfile",
+        ".dockerignore",
+        "docker-compose.yml",
+        "fly.toml",
+    ] {
         assert!(paths(&with).contains(&required), "`{required}` is missing");
     }
 }
@@ -101,7 +112,10 @@ fn a_dark_page_is_exported_dark() {
     let mut doc = Document::starter();
     doc.theme.dark = true;
     let app = text(&project_files(&doc, ExportOptions::default()), "src/app.rs");
-    assert!(app.contains(r#"class="dark""#), "the .dark tokens would never apply");
+    assert!(
+        app.contains(r#"class="dark""#),
+        "the .dark tokens would never apply"
+    );
 
     doc.theme.dark = false;
     let app = text(&project_files(&doc, ExportOptions::default()), "src/app.rs");
@@ -149,7 +163,12 @@ fn exported_page_declares_the_language_of_the_document() {
     };
 
     for (locale, lang, not_found, empty) in [
-        (Locale::En, "<html lang=\"en\">", "Page not found", "This page has no blocks yet."),
+        (
+            Locale::En,
+            "<html lang=\"en\">",
+            "Page not found",
+            "This page has no blocks yet.",
+        ),
         (
             Locale::PtBr,
             "<html lang=\"pt-BR\">",
@@ -162,7 +181,10 @@ fn exported_page_declares_the_language_of_the_document() {
         let app = text_of(&doc, "src/app.rs");
         assert!(app.contains(lang), "{app}");
         assert!(app.contains(not_found), "{app}");
-        assert!(!app.contains("__"), "a placeholder was left in app.rs: {app}");
+        assert!(
+            !app.contains("__"),
+            "a placeholder was left in app.rs: {app}"
+        );
         assert!(text_of(&doc, "src/page.rs").contains(empty));
         syn::parse_file(&app).expect("app.rs is not valid Rust");
     }
@@ -177,7 +199,10 @@ fn the_editing_machinery_does_not_travel() {
         .find(|(p, _)| p == "Cargo.toml")
         .map(|(_, c)| String::from_utf8_lossy(c).to_string())
         .unwrap();
-    assert!(!cargo.contains("editable"), "the exported project must not turn on `editable`");
+    assert!(
+        !cargo.contains("editable"),
+        "the exported project must not turn on `editable`"
+    );
 }
 
 #[test]

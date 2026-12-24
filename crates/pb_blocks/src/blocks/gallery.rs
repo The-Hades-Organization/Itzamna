@@ -7,7 +7,14 @@ use crate::ui::{Container, Section, SectionHeading, grid_cols};
 
 #[component]
 pub fn Gallery(block: BlockId, props: GalleryData) -> impl IntoView {
-    let GalleryData { eyebrow, title, subtitle, columns, ratio, items } = props;
+    let GalleryData {
+        eyebrow,
+        title,
+        subtitle,
+        columns,
+        ratio,
+        items,
+    } = props;
     let box_class = format!(
         "overflow-hidden rounded-xl border border-border bg-muted {}",
         ratio.class(),

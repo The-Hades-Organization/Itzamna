@@ -84,7 +84,10 @@ pub fn page_rs(doc: &Document) -> String {
         out.push_str("use leptos::prelude::*;\n\n");
     } else {
         out.push_str("use leptos::prelude::*;\n");
-        out.push_str(&format!("use pb_blocks::blocks::{{{}}};\n", used.join(", ")));
+        out.push_str(&format!(
+            "use pb_blocks::blocks::{{{}}};\n",
+            used.join(", ")
+        ));
         out.push_str("use pb_model::BlockId;\n");
         out.push_str("use pb_model::blocks as model;\n\n");
     }
@@ -93,7 +96,10 @@ pub fn page_rs(doc: &Document) -> String {
 
     for block in &doc.blocks {
         let name = component(&block.props);
-        out.push_str(&format!("        <{name}\n            block=BlockId({})\n", block.id.0));
+        out.push_str(&format!(
+            "        <{name}\n            block=BlockId({})\n",
+            block.id.0
+        ));
 
         // The props start at the attribute's column and the body indents from there.
         let mut w = Writer::new(3);
@@ -107,7 +113,10 @@ pub fn page_rs(doc: &Document) -> String {
     }
 
     if doc.blocks.is_empty() {
-        out.push_str(&format!("        <p>{:?}</p>\n", text::empty_page(doc.lang)));
+        out.push_str(&format!(
+            "        <p>{:?}</p>\n",
+            text::empty_page(doc.lang)
+        ));
     }
 
     out.push_str("    }\n}\n");

@@ -205,9 +205,18 @@ fn rich_text() -> RichTextProps {
 }
 
 fn comparison() -> ComparisonProps {
-    let yes = || ComparisonCell { mark: CellMark::Yes, text: String::new() };
-    let no = || ComparisonCell { mark: CellMark::No, text: String::new() };
-    let partial = || ComparisonCell { mark: CellMark::Partial, text: String::new() };
+    let yes = || ComparisonCell {
+        mark: CellMark::Yes,
+        text: String::new(),
+    };
+    let no = || ComparisonCell {
+        mark: CellMark::No,
+        text: String::new(),
+    };
+    let partial = || ComparisonCell {
+        mark: CellMark::Partial,
+        text: String::new(),
+    };
     ComparisonProps {
         eyebrow: "Comparison".into(),
         title: "How we compare".into(),
@@ -215,17 +224,31 @@ fn comparison() -> ComparisonProps {
         columns: vec!["With us".into(), "The old way".into()],
         highlight: 0,
         rows: vec![
-            ComparisonRow { label: "Deploy on every push".into(), cells: vec![yes(), no()] },
-            ComparisonRow { label: "Preview for every pull request"
-                .into(), cells: vec![yes(), no()] },
-            ComparisonRow { label: "One-click rollback".into(), cells: vec![yes(), partial()] },
+            ComparisonRow {
+                label: "Deploy on every push".into(),
+                cells: vec![yes(), no()],
+            },
+            ComparisonRow {
+                label: "Preview for every pull request".into(),
+                cells: vec![yes(), no()],
+            },
+            ComparisonRow {
+                label: "One-click rollback".into(),
+                cells: vec![yes(), partial()],
+            },
             ComparisonRow {
                 label: "Monthly cost".into(),
                 cells: vec![
-                    ComparisonCell { mark: CellMark::Text, text: "From $19".into() },
-                    ComparisonCell { mark: CellMark::Text, text: "Your team's hours spent on \
+                    ComparisonCell {
+                        mark: CellMark::Text,
+                        text: "From $19".into(),
+                    },
+                    ComparisonCell {
+                        mark: CellMark::Text,
+                        text: "Your team's hours spent on \
                                                                   YAML"
-                        .into() },
+                            .into(),
+                    },
                 ],
             },
         ],
@@ -269,8 +292,10 @@ fn feature_tabs() -> FeatureTabsProps {
                 description: "GitHub, GitLab, Slack, and your cloud provider, with no plugins \
                               and no glue code."
                     .into(),
-                bullets: vec!["Inbound and outbound webhooks"
-                    .into(), "Full parity between CLI and API".into()],
+                bullets: vec![
+                    "Inbound and outbound webhooks".into(),
+                    "Full parity between CLI and API".into(),
+                ],
                 image_url: None,
             },
         ],
@@ -480,11 +505,26 @@ fn logo_cloud() -> LogoCloudProps {
         title: "Companies that trust us".into(),
         grayscale: true,
         items: vec![
-            LogoItem { alt: "Customer 1".into(), image_url: String::new() },
-            LogoItem { alt: "Customer 2".into(), image_url: String::new() },
-            LogoItem { alt: "Customer 3".into(), image_url: String::new() },
-            LogoItem { alt: "Customer 4".into(), image_url: String::new() },
-            LogoItem { alt: "Customer 5".into(), image_url: String::new() },
+            LogoItem {
+                alt: "Customer 1".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Customer 2".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Customer 3".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Customer 4".into(),
+                image_url: String::new(),
+            },
+            LogoItem {
+                alt: "Customer 5".into(),
+                image_url: String::new(),
+            },
         ],
     }
 }

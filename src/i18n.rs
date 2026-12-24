@@ -47,7 +47,9 @@ impl I18n {
 }
 
 pub fn provide_i18n() -> I18n {
-    let i18n = I18n { locale: RwSignal::new(initial_locale()) };
+    let i18n = I18n {
+        locale: RwSignal::new(initial_locale()),
+    };
     provide_context(i18n);
     i18n
 }
@@ -69,7 +71,9 @@ pub fn initial_locale() -> Locale {
         use axum::http::request::Parts;
 
         // There is no request while the route list is being generated.
-        let Some(parts) = use_context::<Parts>() else { return Locale::default() };
+        let Some(parts) = use_context::<Parts>() else {
+            return Locale::default();
+        };
         let header = |name: HeaderName| parts.headers.get(name).and_then(|v| v.to_str().ok());
         pb_i18n::negotiate(header(COOKIE), header(ACCEPT_LANGUAGE))
     }
