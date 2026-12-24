@@ -1,0 +1,5 @@
+# Leptos reads this at compile time to name the files the page asks for.
+# cargo-leptos sets it by itself; a plain `cargo build` of the server would
+# otherwise request `itzamna_bg.wasm`, which does not exist, and never hydrate.
+[env]
+LEPTOS_OUTPUT_NAME = "itzamna"

@@ -58,11 +58,6 @@ mod server {
         db::init(&db_url).await.map_err(|e| format!("cannot open database {db_url}: {e}"))?;
 
         let mut options = get_configuration(None)?.leptos_options;
-        if options.output_name.is_empty() {
-            // Built without cargo-leptos and started without LEPTOS_OUTPUT_NAME: the
-            // page would ask for `/pkg/.js`.
-            options.output_name = env!("CARGO_PKG_NAME").into();
-        }
         let (host, port) = (env_var("HOST"), env_var("PORT"));
         options.site_addr = listen_addr(options.site_addr, host.as_deref(), port.as_deref())?;
         let addr = options.site_addr;
