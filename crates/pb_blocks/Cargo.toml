@@ -1,6 +1,8 @@
 [package]
 name = "pb_blocks"
 version.workspace = true
+license = "MIT"
+publish = false
 edition.workspace = true
 
 [dependencies]
@@ -18,6 +20,6 @@ web-sys = { workspace = true, features = [
 
 [features]
 default = []
-# Liga a edicao inline no canvas. O builder ativa; o projeto exportado nao,
-# para que nenhuma maquinaria de edicao entre no wasm da pagina publicada.
+# Turns on inline editing on the canvas. The builder enables it; the exported
+# project does not, so no editing machinery reaches the published page's wasm.
 editable = []

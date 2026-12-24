@@ -1,6 +1,8 @@
 [package]
 name = "itzamna"
 version = "0.1.0"
+license = "MIT"
+publish = false
 edition = "2024"
 
 [lib]
@@ -22,7 +24,6 @@ pb_export = { path = "crates/pb_export" }
 leptos = { version = "0.8", features = ["nightly"] }
 leptos_meta = "0.8"
 leptos_router = { version = "0.8", features = ["nightly"] }
-leptos_ui = "0.3"
 tw_merge = { version = "0.1", features = ["variant"] }
 
 serde = { version = "1", features = ["derive"] }
@@ -38,8 +39,6 @@ pb_export = { workspace = true, optional = true }
 leptos = { workspace = true }
 leptos_meta = { workspace = true }
 leptos_router = { workspace = true }
-leptos_ui = { workspace = true }
-tw_merge = { workspace = true }
 
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -58,18 +57,22 @@ web-sys = { workspace = true, features = [
   "Window",
 ] }
 
-# --- somente servidor (feature ssr) ---
+# --- server only (feature ssr) ---
 axum = { version = "0.8", optional = true }
 leptos_axum = { version = "0.8", optional = true }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs"], optional = true }
-tower = { version = "0.5", optional = true }
-tower-http = { version = "0.6", features = ["fs"], optional = true }
-sqlx = { version = "0.9", features = ["runtime-tokio", "sqlite", "time"], optional = true }
-time = { version = "0.3", optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "signal", "sync", "time"], optional = true }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled"], optional = true }
 uuid = { version = "1", features = ["v4"], optional = true }
 
-# --- somente cliente (feature hydrate) ---
+# --- single-file deploys (feature embed-site) ---
+include_dir = { version = "0.7", optional = true }
+mime_guess = { version = "2", optional = true }
+
+# --- client only (feature hydrate) ---
 console_error_panic_hook = { version = "0.1", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
 
 [features]
 default = []
@@ -78,30 +81,34 @@ ssr = [
   "dep:axum",
   "dep:leptos_axum",
   "dep:tokio",
-  "dep:tower",
-  "dep:tower-http",
   "dep:sqlx",
-  "dep:time",
   "dep:uuid",
   "dep:pb_export",
   "leptos/ssr",
   "leptos_meta/ssr",
   "leptos_router/ssr",
 ]
+# Embeds `target/site` in the server binary, for hosts that deploy a single file.
+# The site has to be built before the server is compiled.
+embed-site = ["ssr", "dep:include_dir", "dep:mime_guess"]
 
 [profile.dev]
 opt-level = 0
 
-# Dependencias otimizadas mesmo em dev: o wasm fica utilizavel e o custo
-# de compilacao e' pago uma vez so'.
+# Dependencies are optimized even in dev: the wasm stays usable and the
+# compilation cost is paid only once.
 [profile.dev.package."*"]
 opt-level = 2
+
+# `panic` stays on unwind: a panic in one request must not take the server down.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
 
 [profile.wasm-release]
 inherits = "release"
 opt-level = "z"
-lto = true
-codegen-units = 1
 panic = "abort"
 
 [package.metadata.leptos]

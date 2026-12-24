@@ -1,5 +1,5 @@
-# Pinado por data: leptos_ui e icons forcam `leptos/nightly` de forma nao-opcional,
-# entao o projeto inteiro exige nightly. Pinar a data evita quebra espontanea.
+# Pinned by date: the project uses Leptos' `nightly` feature, and pinning keeps a
+# new compiler from breaking the build on its own.
 [toolchain]
 channel = "nightly-2026-08-20"
 components = ["rust-src", "clippy", "rustfmt"]
