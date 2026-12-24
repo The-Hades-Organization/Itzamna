@@ -27,9 +27,9 @@ pub fn Pricing(block: BlockId, props: PricingData) -> impl IntoView {
                         .into_iter()
                         .enumerate()
                         .map(|(i, plan)| {
-                            // O plano em destaque cresce um pouco e ganha moldura
-                            // da cor de marca: e' o unico sinal visual da escolha
-                            // recomendada, e some junto com o `highlight`.
+                            // The highlighted plan is a bit larger and gets a frame in
+                            // the brand color: it is the only visual sign of the
+                            // recommended choice, and it goes away with `highlight`.
                             let card = if plan.highlight {
                                 "gap-6 border-primary p-8 shadow-md ring-1 ring-primary/20"
                             } else {

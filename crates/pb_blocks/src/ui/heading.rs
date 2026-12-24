@@ -1,8 +1,8 @@
-//! Cabecalho de secao: sobrelinha, titulo e subtitulo.
+//! Section heading: eyebrow, title and subtitle.
 //!
-//! Aparece em quase todo bloco de conteudo, sempre com a mesma hierarquia
-//! tipografica. Campos vazios nao sao renderizados — o painel de propriedades
-//! e' o caminho para preencher um campo que ainda nao existe na tela.
+//! Shows up in almost every content block, always with the same typographic
+//! hierarchy. Empty fields are not rendered; the properties panel is where to fill
+//! in a field that is not on screen yet.
 
 use leptos::prelude::*;
 use pb_model::BlockId;
@@ -17,7 +17,7 @@ pub fn SectionHeading(
     #[prop(into)] title: String,
     #[prop(into)] subtitle: String,
     #[prop(optional)] centered: bool,
-    /// Prefixo dos caminhos de edicao, quando o cabecalho nao esta' na raiz do bloco.
+    /// Prefix of the edit paths, for when the heading is not at the block's root.
     #[prop(into, optional, default = String::new())]
     path_prefix: String,
 ) -> impl IntoView {

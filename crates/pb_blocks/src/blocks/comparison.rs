@@ -24,8 +24,8 @@ pub fn Comparison(block: BlockId, props: ComparisonData) -> impl IntoView {
                 <Table>
                     <thead>
                         <tr class="border-b border-border">
-                            // A primeira coluna nao tem cabecalho: e' o nome da
-                            // linha, nao uma das alternativas comparadas.
+                            // The first column has no header: it holds the row
+                            // names, not one of the alternatives being compared.
                             <th class="px-4 py-3 text-left font-medium"></th>
                             {columns
                                 .into_iter()
@@ -61,10 +61,9 @@ pub fn Comparison(block: BlockId, props: ComparisonData) -> impl IntoView {
                                                 value=row.label
                                             />
                                         </td>
-                                        // Uma celula por coluna declarada, mesmo
-                                        // que a linha tenha menos: o cabecalho e o
-                                        // corpo sao editados separadamente e podem
-                                        // ficar temporariamente dessincronizados.
+                                        // One cell per declared column, even if the row
+                                        // has fewer: header and body are edited
+                                        // separately and can be briefly out of sync.
                                         {(0..n)
                                             .map(|c| {
                                                 let cell = row.cells.get(c).cloned();

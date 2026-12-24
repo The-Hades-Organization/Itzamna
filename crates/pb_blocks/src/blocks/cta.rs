@@ -10,8 +10,8 @@ pub fn Cta(block: BlockId, props: CtaData) -> impl IntoView {
     let CtaData { variant, title, subtitle, primary_cta, secondary_cta } = props;
     let band = matches!(variant, CtaVariant::Band);
 
-    // Na faixa o fundo e' a cor de marca, entao o botao primario precisa
-    // inverter para nao sumir contra ela.
+    // In the band variant the background is the brand color, so the primary button
+    // has to invert or it would vanish against it.
     let (wrapper, primary_variant) = if band {
         (
             "bg-primary text-primary-foreground",

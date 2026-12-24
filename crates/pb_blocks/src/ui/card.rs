@@ -1,8 +1,8 @@
 //! Card.
 //!
-//! Classes do componente `card` do [rust-ui](https://rust-ui.com) (MIT), sem o
-//! conjunto de subcomponentes (`CardHeader`, `CardFooter`…): os blocos montam o
-//! interior com o layout que cada um precisa, e uma hierarquia fixa so' atrapalharia.
+//! Classes from [rust-ui](https://rust-ui.com)'s `card` component (MIT), without its
+//! set of subcomponents (`CardHeader`, `CardFooter`...): each block lays out the
+//! inside the way it needs, and a fixed hierarchy would only get in the way.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;

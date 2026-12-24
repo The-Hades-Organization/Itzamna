@@ -62,10 +62,10 @@ pub fn Faq(block: BlockId, props: FaqData) -> impl IntoView {
     }
 }
 
-/// Impede que clicar para posicionar o cursor num texto editavel feche o item.
+/// Keeps a click that places the cursor in editable text from closing the item.
 ///
-/// Fora do editor nao ha' `.pb-editable` no DOM, entao o accordion se comporta
-/// normalmente na pagina exportada.
+/// Outside the editor there is no `.pb-editable` in the DOM, so the accordion
+/// behaves normally in the exported page.
 fn summary_click(ev: web_sys::MouseEvent) {
     #[cfg(feature = "editable")]
     {

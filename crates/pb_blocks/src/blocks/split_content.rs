@@ -20,9 +20,9 @@ pub fn SplitContent(block: BlockId, props: SplitContentData) -> impl IntoView {
         cta,
     } = props;
 
-    // A imagem vem depois no HTML — a ordem de leitura e a de quem usa leitor
-    // de tela. Quando ela deve aparecer a' esquerda, e' o CSS que troca, e so'
-    // a partir de duas colunas: empilhado, texto primeiro sempre.
+    // The image comes last in the HTML, which is the reading order and what a
+    // screen reader follows. When it should appear on the left it is CSS that swaps
+    // them, and only from two columns up: stacked, text always comes first.
     let image_order = match image_side {
         ImageSide::Left => "@3xl:order-first",
         ImageSide::Right => "",

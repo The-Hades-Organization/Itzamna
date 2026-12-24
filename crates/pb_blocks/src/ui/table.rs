@@ -1,8 +1,8 @@
-//! Tabela.
+//! Table.
 //!
-//! O `overflow-x-auto` no envoltorio nao e' cosmetico: uma tabela com quatro
-//! colunas nao cabe num celular, e sem ele a pagina inteira ganharia rolagem
-//! horizontal em vez de so' a tabela.
+//! The `overflow-x-auto` on the wrapper is not cosmetic: a four-column table does
+//! not fit on a phone, and without it the whole page would scroll sideways instead
+//! of just the table.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;

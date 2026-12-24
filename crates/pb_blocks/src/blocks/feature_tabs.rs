@@ -6,15 +6,15 @@ use crate::editable::Text;
 use crate::icon::Icon;
 use crate::ui::{Container, Section, SectionHeading};
 
-/// Classes de uma aba, escritas por extenso.
+/// The classes of one tab, spelled out.
 ///
-/// A troca de aba e' CSS puro: um `<input type=radio>` escondido por aba, e as
-/// variantes `peer-checked/tabN:` acendem o rotulo e mostram o painel. Nenhum
-/// JavaScript, o que mantem a pagina exportada estatica.
+/// Switching tabs is pure CSS: one hidden `<input type=radio>` per tab, and the
+/// `peer-checked/tabN:` variants light up the label and show the panel. No
+/// JavaScript, which keeps the exported page static.
 ///
-/// Os nomes precisam ser literais porque o Tailwind descobre classes varrendo o
-/// fonte — um `format!("peer/tab{i}")` nao geraria CSS nenhum. Dai o teto de
-/// [`MAX_TABS`]: cada aba possivel tem a sua linha aqui.
+/// The names have to be literals because Tailwind finds classes by scanning the
+/// source: a `format!("peer/tab{i}")` would generate no CSS. Hence the
+/// [`MAX_TABS`] ceiling: every possible tab has its line here.
 fn tab_classes(i: usize) -> (&'static str, &'static str, &'static str) {
     match i {
         0 => (
@@ -61,10 +61,10 @@ pub fn FeatureTabs(block: BlockId, props: FeatureTabsData) -> impl IntoView {
                     subtitle=subtitle
                     centered=true
                 />
-                // Radios, rotulos e paineis sao todos irmaos: a variante `peer`
-                // do Tailwind gera `~`, o combinador de irmao, e nao alcancaria
-                // um rotulo aninhado dentro de outra caixa. O `order-*` e o
-                // `w-full` do painel e' que devolvem o layout de linha + conteudo.
+                // Radios, labels and panels are all siblings: Tailwind's `peer` variant
+                // compiles to `~`, the sibling combinator, which could not reach a label
+                // nested in another box. `order-*` and the panel's `w-full` are what bring
+                // back the tab row + content layout.
                 <div class="flex flex-wrap items-center justify-center gap-2">
                     {tabs
                         .iter()
@@ -88,9 +88,9 @@ pub fn FeatureTabs(block: BlockId, props: FeatureTabsData) -> impl IntoView {
                         .enumerate()
                         .map(|(i, tab)| {
                             let (_, active, _) = tab_classes(i);
-                            // O rotulo e' texto comum, editado pelo painel de
-                            // propriedades: um clique nele troca de aba, e nao
-                            // daria para tambem posicionar o cursor para digitar.
+                            // The label is plain text, edited in the properties
+                            // panel: a click on it switches tabs and could not also
+                            // place the cursor for typing.
                             view! {
                                 <label
                                     for=format!("{name}-{i}")

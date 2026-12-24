@@ -1,32 +1,32 @@
-//! Edicao inline de texto.
+//! Inline text editing.
 //!
-//! O mesmo `pb_blocks` renderiza o canvas do editor e a pagina exportada. A
-//! diferenca esta' na feature `editable`: com ela ligada, [`Text`] vira um
-//! `contenteditable`; sem ela, vira um no' de texto comum e nenhum codigo de
-//! edicao chega ao wasm publicado.
+//! The same `pb_blocks` renders the editor's canvas and the exported page. The
+//! difference is the `editable` feature: with it on, [`Text`] becomes a
+//! `contenteditable`; without it, a plain text node, and no editing code reaches
+//! the published wasm.
 
 use leptos::prelude::*;
 use pb_model::BlockId;
 
-/// Uma edicao de texto concluida, pronta para ser aplicada ao documento.
+/// A finished text edit, ready to be applied to the document.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextEdit {
     pub block: BlockId,
-    /// Caminho do campo, no formato aceito por `BlockProps::set_text`.
+    /// Path of the field, in the format `BlockProps::set_text` accepts.
     pub path: String,
     pub value: String,
 }
 
-/// Fornecido pelo editor via contexto. Ausente na pagina exportada.
+/// Provided by the editor through context. Absent in the exported page.
 #[derive(Clone, Copy)]
 pub struct EditContext {
     pub on_commit: Callback<TextEdit>,
 }
 
-/// Um trecho de texto de um bloco.
+/// A piece of text of a block.
 ///
-/// Renderiza sempre um no' inline; a tipografia fica no elemento pai, para que
-/// o mesmo componente sirva a um `<h1>` e a um `<p>`.
+/// Always renders an inline node; the typography lives in the parent element, so
+/// the same component serves an `<h1>` and a `<p>`.
 #[component]
 pub fn Text(
     block: BlockId,
@@ -50,11 +50,11 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
     use wasm_bindgen::JsCast;
 
     let Some(ctx) = use_context::<EditContext>() else {
-        // Feature ligada mas sem editor por perto: renderiza como texto puro.
+        // Feature on but no editor around: render as plain text.
         return value.into_any();
     };
 
-    /// Le o texto atual de um alvo de evento.
+    /// Reads the current text of an event target.
     fn current_text(target: Option<web_sys::EventTarget>) -> Option<(web_sys::HtmlElement, String)> {
         let el = target?.dyn_into::<web_sys::HtmlElement>().ok()?;
         let text = el.text_content().unwrap_or_default();
@@ -63,9 +63,9 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
 
     let original = value.clone();
 
-    // O commit acontece no blur, nunca a cada tecla. Escrever no documento
-    // durante a digitacao re-renderizaria o bloco e destruiria o caret — o
-    // `contenteditable` e' a fonte da verdade enquanto tem foco.
+    // The commit happens on blur, never on each keystroke. Writing to the document
+    // while typing would re-render the block and destroy the caret; the
+    // `contenteditable` is the source of truth while it has focus.
     let on_blur = {
         let original = original.clone();
         let path = path.clone();
@@ -84,8 +84,8 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
     let on_keydown = {
         let original = original.clone();
         move |ev: web_sys::KeyboardEvent| match ev.key().as_str() {
-            // Enter confirma em vez de inserir quebra de linha: cada campo e'
-            // uma linha de texto, e paragrafos sao campos separados.
+            // Enter confirms instead of inserting a line break: each field is one line
+            // of text, and paragraphs are separate fields.
             "Enter" => {
                 ev.prevent_default();
                 if let Some((el, _)) = current_text(ev.target()) {
@@ -95,8 +95,8 @@ fn editable_span(block: BlockId, path: String, value: String) -> AnyView {
             "Escape" => {
                 ev.prevent_default();
                 if let Some((el, _)) = current_text(ev.target()) {
-                    // Restaura antes de sair: o handler de blur compara com o
-                    // valor original e, sendo iguais, nao emite commit.
+                    // Restore before leaving: the blur handler compares with the
+                    // original value and, both being equal, commits nothing.
                     el.set_text_content(Some(&original));
                     let _ = el.blur();
                 }

@@ -4,13 +4,14 @@ use pb_model::blocks::{NavbarProps as NavbarData, NavbarVariant};
 
 use crate::editable::Text;
 use crate::ui::{ButtonLink, ButtonSize, Container, Section};
+use crate::url::safe_url;
 
 #[component]
 pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
     let NavbarData { variant, brand, logo_url, links, cta, sticky } = props;
 
-    // `sticky` fica desligado dentro do editor: uma barra grudenta atrapalharia
-    // o arraste de blocos e o calculo de posicao de drop no canvas.
+    // `sticky` is off inside the editor: a sticky bar would get in the way of
+    // dragging blocks and of computing the drop position on the canvas.
     let sticky_class = if sticky && !cfg!(feature = "editable") {
         "sticky top-0 z-40"
     } else {
@@ -24,6 +25,7 @@ pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
             <Container class="flex h-16 items-center justify-between gap-6">
                 <a href="#" class="flex items-center gap-2 font-semibold tracking-tight">
                     {logo_url
+                        .filter(|u| !u.is_empty())
                         .map(|src| {
                             view! { <img src=src alt="" class="h-7 w-auto object-contain" /> }
                         })}
@@ -37,7 +39,7 @@ pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
                         .map(|(i, link)| {
                             view! {
                                 <a
-                                    href=link.href
+                                    href=safe_url(link.href)
                                     class="text-sm text-muted-foreground transition-colors hover:text-foreground"
                                 >
                                     <Text

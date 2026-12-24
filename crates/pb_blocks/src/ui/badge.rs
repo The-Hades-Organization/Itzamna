@@ -1,4 +1,4 @@
-//! Selo curto. Classes do `badge` do [rust-ui](https://rust-ui.com) (MIT).
+//! Short badge. Classes from [rust-ui](https://rust-ui.com)'s `badge` (MIT).
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;

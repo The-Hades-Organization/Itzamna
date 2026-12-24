@@ -84,13 +84,13 @@ pub fn Hero(block: BlockId, props: HeroData) -> impl IntoView {
     }
 }
 
-/// Area de midia do hero dividido.
+/// Media area of the split hero.
 ///
-/// Sem imagem definida, desenha um marcador em vez de colapsar: um hero
-/// dividido com metade vazia parece um bug de layout, nao um campo pendente.
+/// Without an image it draws a placeholder instead of collapsing: a split hero
+/// with an empty half looks like a layout bug, not a pending field.
 #[component]
 fn HeroMedia(image_url: Option<String>) -> impl IntoView {
-    match image_url {
+    match image_url.filter(|u| !u.is_empty()) {
         Some(src) => view! {
             <img
                 src=src

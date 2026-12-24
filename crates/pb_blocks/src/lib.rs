@@ -1,12 +1,13 @@
-//! Catalogo de blocos renderizaveis do page builder.
+//! The page builder's catalog of renderable blocks.
 //!
-//! Este crate e' compartilhado entre o editor e o projeto exportado: e' a
-//! mesma arvore de componentes que desenha o canvas e a pagina publicada.
-//! Nenhum markup e' gerado como string em lugar nenhum.
+//! This crate is shared by the editor and the exported project: the same component
+//! tree draws the canvas and the published page. No markup is generated as a string
+//! anywhere.
 
 pub mod blocks;
 pub mod editable;
 pub mod icon;
 pub mod ui;
+mod url;
 
 pub use blocks::{Page, RenderBlock};

@@ -1,7 +1,7 @@
-//! Os blocos renderizaveis.
+//! The renderable blocks.
 //!
-//! Cada bloco recebe o `BlockId` do seu lugar no documento — que os campos
-//! editaveis usam para dizer de onde veio uma edicao — e as props por valor.
+//! Each block gets the `BlockId` of its place in the document, which the editable
+//! fields use to say where an edit came from, and its props by value.
 
 mod checklist;
 mod comparison;
@@ -52,11 +52,11 @@ pub use video::Video;
 use leptos::prelude::*;
 use pb_model::{BlockId, BlockProps, Document};
 
-/// Renderiza um bloco a partir das suas props.
+/// Renders a block from its props.
 ///
-/// E' o unico ponto que conhece a correspondencia entre variante do modelo e
-/// componente — o canvas do editor e a pagina exportada passam os dois por aqui,
-/// o que e' o que impede o editor e o export de divergirem.
+/// This is the editor's only mapping from model variant to component. The
+/// exported page names the components directly, through the mapping in
+/// `pb_export::codegen`.
 #[component]
 pub fn RenderBlock(id: BlockId, props: BlockProps) -> impl IntoView {
     match props {
@@ -85,9 +85,7 @@ pub fn RenderBlock(id: BlockId, props: BlockProps) -> impl IntoView {
     }
 }
 
-/// A pagina inteira, sem nenhum aparato de edicao.
-///
-/// E' isto que o projeto exportado renderiza.
+/// The whole page, without any editing machinery.
 #[component]
 pub fn Page(doc: Document) -> impl IntoView {
     doc.blocks

@@ -4,6 +4,7 @@ use pb_model::blocks::{FooterProps as FooterData, FooterVariant};
 
 use crate::editable::Text;
 use crate::ui::{Container, Section};
+use crate::url::safe_url;
 
 #[component]
 pub fn Footer(block: BlockId, props: FooterData) -> impl IntoView {
@@ -47,7 +48,7 @@ pub fn Footer(block: BlockId, props: FooterData) -> impl IntoView {
                                                             view! {
                                                                 <li>
                                                                     <a
-                                                                        href=link.href
+                                                                        href=safe_url(link.href)
                                                                         class="text-sm text-muted-foreground transition-colors hover:text-foreground"
                                                                     >
                                                                         <Text

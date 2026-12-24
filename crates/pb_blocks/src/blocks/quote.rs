@@ -6,11 +6,11 @@ use crate::editable::Text;
 use crate::icon::QuoteMark;
 use crate::ui::{Avatar, Container, Section};
 
-/// Citacao em destaque.
+/// Pull quote.
 ///
-/// O componente nao se chama `Quote` porque o bloco de depoimentos ja' usa esse
-/// nome para o seu card interno — e porque `#[component] fn Quote` geraria um
-/// `QuoteProps` que colidiria com o do modelo.
+/// The component is not called `Quote` because the testimonials block already
+/// uses that name for its inner card, and because `#[component] fn Quote` would
+/// generate a `QuoteProps` that collides with the model's.
 #[component]
 pub fn PullQuote(block: BlockId, props: QuoteData) -> impl IntoView {
     let QuoteData { quote, author, role, avatar_url } = props;

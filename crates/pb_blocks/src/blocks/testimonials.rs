@@ -22,8 +22,8 @@ pub fn Testimonials(block: BlockId, props: TestimonialsData) -> impl IntoView {
                     centered=true
                 />
                 {if single {
-                    // No destaque so' o primeiro item aparece. Os demais ficam
-                    // guardados no documento — trocar a variante os traz de volta.
+                    // The highlight shows only the first item. The others stay in
+                    // the document: switching the variant brings them back.
                     view! {
                         <div class="flex justify-center">
                             {items
@@ -51,13 +51,13 @@ pub fn Testimonials(block: BlockId, props: TestimonialsData) -> impl IntoView {
     }
 }
 
-/// Estrelas da nota. Zero esconde a linha inteira; acima de cinco satura.
+/// The rating stars. Zero hides the whole row; anything above five saturates.
 #[component]
 fn Rating(rating: u8) -> impl IntoView {
     (rating > 0).then(|| {
         let filled = rating.min(5);
         view! {
-            <div class="flex gap-0.5 text-primary" aria-label=format!("{filled} de 5")>
+            <div class="flex gap-0.5 text-primary" aria-label=format!("{filled}/5")>
                 {(0..filled).map(|_| view! { <StarFilled /> }).collect_view()}
             </div>
         }

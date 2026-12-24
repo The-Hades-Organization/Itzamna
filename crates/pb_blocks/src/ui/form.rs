@@ -1,12 +1,12 @@
-//! Campos de formulario.
+//! Form fields.
 //!
-//! Sao *visuais*: renderizam com a aparencia certa e nao enviam nada. Nenhum
-//! bloco monta um `<form action=…>`, e o botao e' sempre `type="button"` — ligar
-//! um destino de verdade e' decisao de quem publica a pagina, e exigiria um
-//! backend que o projeto exportado nao tem.
+//! They are *visual*: they look right and send nothing. No block builds a
+//! `<form action=...>` and the button is always `type="button"`. Wiring a real
+//! destination is up to whoever publishes the page, and would take a backend that
+//! the exported project does not have.
 //!
-//! Dentro do editor os campos ficam `readonly`: digitar no canvas daria a
-//! impressao de que o texto seria salvo, e ele nao seria.
+//! Inside the editor the fields are `readonly`: typing on the canvas would suggest
+//! that the text is saved, and it would not be.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;

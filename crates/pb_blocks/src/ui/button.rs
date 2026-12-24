@@ -1,13 +1,15 @@
-//! Botao.
+//! Button.
 //!
-//! As classes Tailwind sao as do componente `button` do
-//! [rust-ui](https://rust-ui.com) (MIT). A mecanica foi reescrita sobre
-//! `tw_merge!` em vez do macro `variants!` porque a variante com suporte a href
-//! do macro arrasta uma dependencia de `leptos_router` — desnecessaria numa
-//! landing page, onde os links sao ancoras comuns.
+//! The Tailwind classes are those of [rust-ui](https://rust-ui.com)'s `button`
+//! component (MIT). The mechanics were rewritten on top of `tw_merge!` instead of
+//! the `variants!` macro because the macro's href-aware variant drags in a
+//! `leptos_router` dependency, pointless in a landing page whose links are plain
+//! anchors.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;
+
+use crate::url::safe_url;
 
 const BASE: &str = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md \
                     text-sm font-medium transition-all disabled:pointer-events-none \
@@ -62,8 +64,8 @@ pub fn button_class(variant: ButtonVariant, size: ButtonSize, extra: &str) -> St
     tw_merge!(BASE, variant.classes(), size.classes(), extra)
 }
 
-/// Botao que navega. E' a forma predominante numa landing page — todo CTA
-/// aponta para uma ancora ou uma URL.
+/// A button that navigates. The common form in a landing page, where every CTA
+/// points to an anchor or a URL.
 #[component]
 pub fn ButtonLink(
     #[prop(into)] href: String,
@@ -73,13 +75,13 @@ pub fn ButtonLink(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <a href=href class=button_class(variant, size, &class)>
+        <a href=safe_url(href) class=button_class(variant, size, &class)>
             {children()}
         </a>
     }
 }
 
-/// Botao que age. Presente para completude; a v1 nao gera formularios funcionais.
+/// A button that acts. Purely visual for now: no block generates a working form.
 #[component]
 pub fn Button(
     #[prop(optional)] variant: ButtonVariant,

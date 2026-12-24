@@ -1,14 +1,14 @@
-//! Primitivas de layout compartilhadas pelos blocos.
+//! Layout primitives shared by the blocks.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;
 
-/// Faixa de largura total.
+/// Full-width band.
 ///
-/// Carrega `@container`, e nao breakpoints de viewport: e' isso que faz o
-/// seletor de dispositivo do editor funcionar sem iframe — os blocos respondem
-/// a' largura do canvas, nao a' da janela. A pagina exportada herda a mesma
-/// propriedade, o que a torna reutilizavel dentro de qualquer coluna.
+/// Carries `@container` instead of relying on viewport breakpoints. That is what
+/// makes the editor's device switcher work without an iframe: the blocks respond to
+/// the width of the canvas, not of the window. The exported page inherits the same
+/// property, so it can be reused inside any column.
 #[component]
 pub fn Section(
     #[prop(into, optional)] id: String,
@@ -22,7 +22,7 @@ pub fn Section(
     }
 }
 
-/// Limita a largura da linha de leitura e aplica o respiro lateral.
+/// Limits the reading width and applies the side padding.
 #[component]
 pub fn Container(
     #[prop(into, optional)] class: String,
@@ -33,10 +33,10 @@ pub fn Container(
     }
 }
 
-/// Classes de grade para uma contagem de colunas.
+/// Grid classes for a number of columns.
 ///
-/// Os cortes sao em `@xl` (576px) e `@5xl` (1024px) para que a previa de tablet
-/// (768px) caia em duas colunas e a de desktop no numero cheio.
+/// The cuts are at `@xl` (576px) and `@5xl` (1024px) so that the tablet preview
+/// (768px) lands on two columns and the desktop one on the full count.
 pub fn grid_cols(columns: usize) -> &'static str {
     match columns {
         1 => "grid-cols-1",

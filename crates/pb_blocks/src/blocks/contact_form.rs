@@ -19,8 +19,8 @@ pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
                     subtitle=subtitle
                     centered=true
                 />
-                // Deliberadamente uma `<div>` e nao um `<form>`: sem destino de
-                // envio, um form de verdade recarregaria a pagina ao dar Enter.
+                // Deliberately a `<div>` and not a `<form>`: with nowhere to
+                // submit to, a real form would reload the page on Enter.
                 <div class="flex flex-col gap-4 rounded-2xl border border-border bg-card p-8 shadow-sm">
                     {fields
                         .into_iter()

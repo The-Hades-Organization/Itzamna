@@ -5,10 +5,12 @@ use pb_model::blocks::VideoProps as VideoData;
 use crate::editable::Text;
 use crate::icon::Play;
 use crate::ui::{Container, Section, SectionHeading};
+use crate::url::safe_url;
 
 #[component]
 pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
     let VideoData { eyebrow, title, subtitle, embed_url, thumbnail_url, ratio, caption } = props;
+    let frame_title = title.clone();
     let frame = format!(
         "relative overflow-hidden rounded-2xl border border-border bg-muted {}",
         ratio.class(),
@@ -27,10 +29,10 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
                 <figure class="flex flex-col gap-3">
                     <div class=frame>
                         {if embed_url.is_empty() {
-                            // Sem URL de embed a capa entra no lugar: e' o que o
-                            // canvas mostra enquanto o video nao existe, e evita
-                            // um `<iframe src="">` que o navegador resolveria
-                            // como a propria pagina.
+                            // Without an embed URL the cover takes its place: it is what
+                            // the canvas shows until there is a video, and it avoids an
+                            // `<iframe src="">`, which the browser would resolve to the
+                            // page itself.
                             view! {
                                 <>
                                     {thumbnail_url
@@ -56,8 +58,8 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
                         } else {
                             view! {
                                 <iframe
-                                    src=embed_url
-                                    title=""
+                                    src=safe_url(embed_url)
+                                    title=frame_title
                                     allowfullscreen="true"
                                     class="size-full border-0"
                                 ></iframe>

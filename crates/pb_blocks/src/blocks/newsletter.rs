@@ -10,8 +10,8 @@ pub fn Newsletter(block: BlockId, props: NewsletterData) -> impl IntoView {
     let NewsletterData { variant, title, subtitle, placeholder, button_label, note } = props;
     let band = matches!(variant, NewsletterVariant::Band);
 
-    // Na faixa o fundo e' a cor de marca e o texto inverte junto; no card o
-    // bloco fica sobre o fundo normal da pagina, com moldura.
+    // In the band variant the background is the brand color and the text inverts
+    // with it; as a card the block sits framed on the normal page background.
     let (outer, inner, muted, button) = if band {
         (
             "bg-primary py-16 text-primary-foreground",

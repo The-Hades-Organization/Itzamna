@@ -30,9 +30,9 @@ pub fn LogoCloud(block: BlockId, props: LogoCloudData) -> impl IntoView {
                         .into_iter()
                         .enumerate()
                         .map(|(i, item)| {
-                            // Sem URL o logo vira uma caixa tracejada com o texto
-                            // alternativo dentro: o canvas mostra o espaco que o
-                            // logo vai ocupar antes de existir arquivo nenhum.
+                            // Without a URL the logo becomes a dashed box around its
+                            // alternative text: the canvas shows the space the logo
+                            // will take before any file exists.
                             if item.image_url.is_empty() {
                                 view! {
                                     <span class="grid h-10 min-w-32 place-items-center rounded-md border border-dashed border-border px-4 text-xs text-muted-foreground">

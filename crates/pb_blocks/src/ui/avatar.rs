@@ -1,12 +1,12 @@
-//! Avatar circular com recuo para iniciais.
+//! Round avatar that falls back to initials.
 //!
-//! Sem URL, mostra as iniciais do nome. E' o estado normal no canvas — quem
-//! monta a pagina raramente cola as fotos antes de escrever os textos.
+//! Without a URL it shows the initials of the name. That is the normal state on the
+//! canvas: people rarely paste the photos before writing the texts.
 
 use leptos::prelude::*;
 use tw_merge::tw_merge;
 
-/// Iniciais de um nome: a primeira letra da primeira e da ultima palavra.
+/// Initials of a name: the first letter of the first and of the last word.
 fn initials(name: &str) -> String {
     let mut words = name.split_whitespace().filter(|w| !w.is_empty());
     let first = words.next().and_then(|w| w.chars().next());
@@ -21,9 +21,9 @@ fn initials(name: &str) -> String {
 #[component]
 pub fn Avatar(
     #[prop(into)] name: String,
-    // Sem `#[prop(optional)]` de proposito: com ele o Leptos faria o setter
-    // aceitar `String` e embrulhar sozinho, e todo chamador ja' tem um
-    // `Option<String>` vindo do modelo.
+    // No `#[prop(optional)]` on purpose: with it Leptos would make the setter take a
+    // `String` and wrap it, and every caller already has an `Option<String>` from the
+    // model.
     url: Option<String>,
     #[prop(into, optional)] class: String,
 ) -> impl IntoView {

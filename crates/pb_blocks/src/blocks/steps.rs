@@ -13,8 +13,8 @@ pub fn Steps(block: BlockId, props: StepsData) -> impl IntoView {
     let list_class = if horizontal {
         format!("grid gap-8 {}", grid_cols(items.len().clamp(1, 4)))
     } else {
-        // A borda esquerda e' o trilho que liga as etapas; o numero fica
-        // sobreposto a ela, com `-translate-x-1/2`.
+        // The left border is the rail that connects the steps; the number sits on
+        // top of it, through `-translate-x-1/2`.
         "flex flex-col gap-8 border-l border-border pl-8".to_string()
     };
 
