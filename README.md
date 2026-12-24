@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="Itzamna: drag the blocks, keep the code. Visual page builder that exports a complete Leptos + Axum project." width="100%">
+</p>
+
 # Itzamna
 
 Gerador visual de landing pages, inteiro em Rust. Você arrasta blocos para o

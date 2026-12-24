@@ -1,1 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="%23703ad6"/><path d="M6 7h12M6 12h8M6 17h5" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="t d">
+  <title id="t">Itzamna</title>
+  <desc id="d">The Itzamna glyph, simplified for favicon size.</desc>
+  <style>.tile{fill:#1A6CA3}.face{fill:#FFFFFF}</style>
+  <path class="tile" d="M3 0H13A3 3 0 0 1 16 3V13A3 3 0 0 1 13 16H3A3 3 0 0 1 0 13V3A3 3 0 0 1 3 0Z"/><path class="face" fill-rule="evenodd" d="M3 2H13V4H3ZM5 5H13V14H8V12H4V11H6V10H4L2 9V8L5 5ZM6 7V8H8V7Z"/>
+</svg>

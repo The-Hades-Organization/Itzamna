@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="t d">
+  <title id="t">Itzamna</title>
+  <desc id="d">The Itzamna glyph in white on a solid Maya blue block.</desc>
+  <style>.tile{fill:#1A6CA3}.face{fill:#FFFFFF}</style>
+  <rect class="tile" width="512" height="512" rx="112"/>
+  <g class="face" transform="translate(31 41) scale(6.72)"><path fill-rule="evenodd" d="M15 3A8 8 0 0 1 22.500 8.500H57A3 3 0 0 1 60 11.500V14.500A3 3 0 0 1 57 17.500H20.500A8 8 0 1 1 15 3ZM15 8A3 3 0 1 0 15 14A3 3 0 1 0 15 8Z"/><path fill-rule="evenodd" d="M21 21.500H60V61H33V54H21A4 4 0 0 1 17 50V47.500H25V43.500H16V40H11A4 4 0 0 1 7 36C7 33 10 32 12 30C15 27.500 18 25 21 21.500ZM24 27V36H35V27ZM24 27H29.500V31.500H24ZM49 33A5.500 5.500 0 1 0 49 44A5.500 5.500 0 1 0 49 33Z"/></g>
+</svg>
