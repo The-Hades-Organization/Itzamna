@@ -14,7 +14,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 
 É para quem programa em Rust, quer montar a página visualmente e, no fim, ficar com código comum na mão. O projeto exportado não depende de um Itzamna rodando.
 
-[Site](https://itzamna-hades.vercel.app) · [Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
+[Site](https://itzamna-hades.vercel.app/pt-br/) · [Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
 > **Por padrão, o Itzamna não tem autenticação** (`AUTH_MODE=shared`). Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas, então use esse modo só na sua máquina ou numa rede de confiança. Com a variável `PORT` definida, o servidor passa a escutar em todas as interfaces de rede, e não só em `127.0.0.1`; acrescente `HOST=127.0.0.1` para mantê-lo local.
