@@ -24,6 +24,7 @@ pub static PT_BR: Messages = Messages {
     unsaved: "Não salvo",
     saving: "Salvando…",
     save_failed: |error| format!("Falha ao salvar: {error}"),
+    page_open_failed: |error| format!("Não foi possível abrir a página: {error}"),
     undo: "Desfazer",
     undo_hint: "Desfazer (Ctrl+Z)",
     redo: "Refazer",

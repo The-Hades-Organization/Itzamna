@@ -102,7 +102,7 @@ fn EditorShell(open: OpenDocument) -> impl IntoView {
         }),
     });
 
-    autosave(state);
+    guard_unsaved(state);
     shortcuts(state);
 
     view! {
@@ -140,55 +140,26 @@ fn Backdrop() -> impl IntoView {
     }
 }
 
-/// Delayed autosave.
-///
-/// The delay exists because an editing session produces many changes per second
-/// (every step of a slider is one). Saving on each would flood the server; saving
-/// only at the end would lose work.
-fn autosave(state: EditorState) {
+/// Asks before closing the tab while there are edits the server does not have.
+fn guard_unsaved(state: EditorState) {
     #[cfg(feature = "hydrate")]
-    {
-        use crate::api::documents::save_document;
+    Effect::new(move |_| {
         use crate::state::SaveState;
-        use leptos::leptos_dom::helpers::{TimeoutHandle, set_timeout_with_handle};
-        use leptos::task::spawn_local;
-        use std::time::Duration;
+        use leptos::wasm_bindgen::JsCast;
 
-        let pending: StoredValue<Option<TimeoutHandle>> = StoredValue::new(None);
-
-        Effect::new(move |previous: Option<()>| {
-            // Tracks the document.
-            let doc = state.doc.get();
-
-            // The first run only registers the dependency: the document just loaded
-            // is already saved, and writing it back would only generate traffic and
-            // touch `updated_at` for no reason.
-            if previous.is_none() {
-                return;
+        window_event_listener(leptos::ev::beforeunload, move |ev| {
+            // The text being typed only reaches the document when its field loses
+            // focus, which closing the tab does not cause.
+            let focused = document().active_element();
+            if let Some(field) = focused.and_then(|e| e.dyn_into::<web_sys::HtmlElement>().ok()) {
+                let _ = field.blur();
             }
-
-            state.save_state.set(SaveState::Pending);
-            if let Some(handle) = pending.get_value() {
-                handle.clear();
+            if state.save_state.get_untracked() != SaveState::Saved {
+                state.save_now();
+                ev.prevent_default();
             }
-
-            let handle = set_timeout_with_handle(
-                move || {
-                    let id = state.doc_id.get_untracked();
-                    state.save_state.set(SaveState::Saving);
-                    spawn_local(async move {
-                        match save_document(id, doc).await {
-                            Ok(()) => state.save_state.set(SaveState::Saved),
-                            Err(e) => state.save_state.set(SaveState::Failed(e.to_string())),
-                        }
-                    });
-                },
-                Duration::from_millis(1200),
-            )
-            .ok();
-            pending.set_value(handle);
         });
-    }
+    });
     #[cfg(not(feature = "hydrate"))]
     let _ = state;
 }

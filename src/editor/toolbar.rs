@@ -41,25 +41,58 @@ pub fn Toolbar() -> impl IntoView {
     let i18n = use_i18n();
     // Incremented after creating or renaming, so that the list refreshes.
     let refresh = RwSignal::new(0u32);
+    // Why the last attempt to open or create a page failed.
+    let failure = RwSignal::new(None::<String>);
     let docs = Resource::new(move || refresh.get(), |_| list_documents());
 
-    let open_doc = move |id: String| {
+    // The list comes from the database, so a new name only shows up in it after
+    // the save. Reloading when the field changes would bring the old one back.
+    Effect::new(move |known: Option<(String, String)>| {
+        let saved = state.save_state.with(|s| *s == SaveState::Saved);
+        if let Some(known) = &known
+            && !saved
+        {
+            return known.clone();
+        }
+        let now = (state.doc_id.get_untracked(), state.doc.with_untracked(|d| d.name.clone()));
+        if known.is_some_and(|known| known != now) {
+            refresh.update(|n| *n += 1);
+        }
+        now
+    });
+
+    let open_doc = move |select: web_sys::HtmlSelectElement| {
+        let id = select.value();
         if id == state.doc_id.get_untracked() {
             return;
         }
+        failure.set(None);
         spawn_local(async move {
-            if let Ok(opened) = load_document(id).await {
-                state.open(opened.id, opened.doc);
+            // Saving first means that coming back to this page finds its last
+            // edit. If that fails the page stays open: its edits are only here.
+            if state.flush().await {
+                match load_document(id).await {
+                    Ok(opened) => return state.open(opened.id, opened.doc),
+                    Err(e) => failure.set(Some(e.to_string())),
+                }
             }
+            select.set_value(&state.doc_id.get_untracked());
         });
     };
 
     let new_doc = move || {
         let (name, locale) = (i18n.t_untracked().new_page_name, i18n.locale_untracked());
+        failure.set(None);
         spawn_local(async move {
-            if let Ok(opened) = create_document(name.into(), locale).await {
-                state.open(opened.id, opened.doc);
-                refresh.update(|n| *n += 1);
+            if !state.flush().await {
+                return;
+            }
+            match create_document(name.into(), locale).await {
+                Ok(opened) => {
+                    state.open(opened.id, opened.doc);
+                    refresh.update(|n| *n += 1);
+                }
+                Err(e) => failure.set(Some(e.to_string())),
             }
         });
     };
@@ -85,10 +118,9 @@ pub fn Toolbar() -> impl IntoView {
                     on:change=move |ev| {
                         let name = event_target_value(&ev);
                         state.edit(move |doc| doc.name = name);
-                        refresh.update(|n| *n += 1);
                     }
                 />
-                <Suspense fallback=|| ()>
+                <Transition fallback=|| ()>
                     {move || {
                         docs.get()
                             .and_then(Result::ok)
@@ -98,7 +130,7 @@ pub fn Toolbar() -> impl IntoView {
                                         class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 lg:max-w-44"
                                         aria-label=i18n.text(|m| m.switch_page)
                                         data-pb="page-switcher"
-                                        on:change=move |ev| open_doc(event_target_value(&ev))
+                                        on:change:target=move |ev| open_doc(ev.target())
                                     >
                                         {list
                                             .into_iter()
@@ -106,7 +138,7 @@ pub fn Toolbar() -> impl IntoView {
                                                 let id = d.id.clone();
                                                 let selected = move || state.doc_id.get() == id;
                                                 view! {
-                                                    <option value=d.id selected=selected>{d.name}</option>
+                                                    <option value=d.id prop:selected=selected>{d.name}</option>
                                                 }
                                             })
                                             .collect_view()}
@@ -114,7 +146,7 @@ pub fn Toolbar() -> impl IntoView {
                                 }
                             })
                     }}
-                </Suspense>
+                </Transition>
                 <button
                     type="button"
                     class="h-9 shrink-0 rounded-md border border-input px-2.5 text-xs font-medium transition-colors hover:bg-accent lg:h-8"
@@ -156,6 +188,21 @@ pub fn Toolbar() -> impl IntoView {
             </div>
 
             <div class="flex items-center gap-2 overflow-x-auto lg:overflow-visible">
+                {move || {
+                    failure
+                        .get()
+                        .map(|error| {
+                            view! {
+                                <span
+                                    role="alert"
+                                    data-pb="page-error"
+                                    class="shrink-0 text-xs whitespace-nowrap text-destructive"
+                                >
+                                    {move || (i18n.t().page_open_failed)(&error)}
+                                </span>
+                            }
+                        })
+                }}
                 <span data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
                     let s = state.save_state.get();
                     format!(

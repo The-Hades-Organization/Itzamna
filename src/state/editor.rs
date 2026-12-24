@@ -1,6 +1,7 @@
 use leptos::prelude::*;
 use pb_model::{BlockId, BlockKind, Document};
 
+use super::autosave::Autosave;
 use super::history::History;
 
 /// Preview width of the canvas.
@@ -23,14 +24,6 @@ impl Viewport {
         }
     }
 
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Desktop => "Desktop",
-            Self::Tablet => "Tablet",
-            Self::Mobile => "Mobile",
-        }
-    }
-
     pub const ALL: [Self; 3] = [Self::Desktop, Self::Tablet, Self::Mobile];
 }
 
@@ -46,7 +39,8 @@ pub enum Panel {
     Inspector,
 }
 
-/// Autosave status.
+/// Autosave status. `Saved` means that the server has every edit, including those
+/// made to a page that is no longer the open one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SaveState {
     Saved,
@@ -56,15 +50,6 @@ pub enum SaveState {
 }
 
 impl SaveState {
-    pub fn label(&self) -> String {
-        match self {
-            Self::Saved => "Saved".into(),
-            Self::Pending => "Unsaved changes".into(),
-            Self::Saving => "Saving…".into(),
-            Self::Failed(e) => format!("Could not save: {e}"),
-        }
-    }
-
     pub fn is_error(&self) -> bool {
         matches!(self, Self::Failed(_))
     }
@@ -91,6 +76,7 @@ pub struct EditorState {
     /// a signal is simpler and more reliable.
     pub drag: RwSignal<Option<DragPayload>>,
     history: RwSignal<History>,
+    pub(super) autosave: Autosave,
 }
 
 impl EditorState {
@@ -105,6 +91,7 @@ impl EditorState {
             drop_index: RwSignal::new(None),
             drag: RwSignal::new(None),
             history: RwSignal::new(History::default()),
+            autosave: Autosave::new(),
         }
     }
 
@@ -127,14 +114,18 @@ impl EditorState {
     /// render, an autosave and an undo step that appears to do nothing.
     pub fn edit(&self, f: impl FnOnce(&mut Document)) {
         let before = self.doc.get_untracked();
+        let mut changed = false;
         self.doc.maybe_update(|doc| {
             f(doc);
-            let changed = *doc != before;
+            changed = *doc != before;
             if changed {
                 self.history.update(|h| h.record(before, doc));
             }
             changed
         });
+        if changed {
+            self.save_later();
+        }
     }
 
     pub fn undo(&self) {
@@ -156,6 +147,7 @@ impl EditorState {
         });
         if moved {
             self.prune_selection();
+            self.save_later();
         }
     }
 
@@ -190,15 +182,18 @@ impl EditorState {
     /// Switches the open document.
     ///
     /// Clears the history too: an undo that crossed pages would restore the
-    /// blocks of one document inside another.
+    /// blocks of one document inside another. Edits of the previous page that are
+    /// still waiting to be saved are sent right away.
     pub fn open(&self, id: String, doc: Document) {
         self.history.update(|h| h.clear());
         self.selected.set(None);
         self.drop_index.set(None);
         self.drag.set(None);
-        self.doc.set(doc);
         self.doc_id.set(id);
-        self.save_state.set(SaveState::Saved);
+        self.doc.set(doc);
+        if !self.autosave.is_empty() {
+            self.save_now();
+        }
     }
 }
 

@@ -1,3 +1,4 @@
+mod autosave;
 mod editor;
 mod history;
 

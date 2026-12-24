@@ -26,6 +26,7 @@ pub struct Messages {
     pub unsaved: &'static str,
     pub saving: &'static str,
     pub save_failed: fn(&str) -> String,
+    pub page_open_failed: fn(&str) -> String,
     pub undo: &'static str,
     pub undo_hint: &'static str,
     pub redo: &'static str,

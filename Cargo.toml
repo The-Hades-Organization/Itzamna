@@ -42,6 +42,7 @@ leptos = { workspace = true }
 leptos_meta = { workspace = true }
 leptos_router = { workspace = true }
 
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 wasm-bindgen = { workspace = true }
@@ -54,6 +55,7 @@ web-sys = { workspace = true, features = [
   "HtmlCollection",
   "HtmlDocument",
   "HtmlElement",
+  "HtmlSelectElement",
   "KeyboardEvent",
   "MouseEvent",
   "Node",
