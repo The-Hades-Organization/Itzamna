@@ -7,6 +7,7 @@ use leptos::prelude::*;
 use pb_blocks::RenderBlock;
 use pb_blocks::hint::MissingImageHint;
 use pb_model::BlockInstance;
+use wasm_bindgen::JsCast;
 
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
 use crate::i18n::{I18n, use_i18n};
@@ -150,6 +151,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 // The canvas clears the selection when clicked; stopping here keeps
                 // selecting a block from immediately deselecting it.
                 ev.stop_propagation();
+                stay_in_editor(&ev);
                 state.select(id);
             }
         >
@@ -217,6 +219,17 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
 
             <RenderBlock id=id props=block.props />
         </div>
+    }
+}
+
+/// Keeps a click on a link of the page from leaving the editor.
+///
+/// Only links: preventing every click would also stop the FAQ items from opening
+/// and the feature tabs from switching.
+fn stay_in_editor(ev: &web_sys::MouseEvent) {
+    let target = ev.target().and_then(|t| t.dyn_into::<web_sys::Element>().ok());
+    if target.is_some_and(|el| matches!(el.closest("a"), Ok(Some(_)))) {
+        ev.prevent_default();
     }
 }
 
