@@ -3,10 +3,10 @@ use pb_model::{BlockId, BlockKind, Document};
 
 use super::history::History;
 
-/// Largura de previa do canvas.
+/// Preview width of the canvas.
 ///
-/// Como os blocos usam container queries, encolher o canvas ja' reposiciona o
-/// conteudo — nao e' preciso iframe nem simulacao de viewport.
+/// Blocks use container queries, so shrinking the canvas already reflows the
+/// content: no iframe or viewport simulation is needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Viewport {
     Desktop,
@@ -27,26 +27,26 @@ impl Viewport {
         match self {
             Self::Desktop => "Desktop",
             Self::Tablet => "Tablet",
-            Self::Mobile => "Celular",
+            Self::Mobile => "Mobile",
         }
     }
 
     pub const ALL: [Self; 3] = [Self::Desktop, Self::Tablet, Self::Mobile];
 }
 
-/// Qual painel lateral esta' aberto.
+/// Which side panel is open.
 ///
-/// So' tem efeito em telas estreitas, onde a paleta e o inspetor viram gavetas
-/// sobrepostas. A partir de `lg` as duas colunas ficam sempre visiveis e o
-/// sinal e' ignorado pelo CSS — o que deixa qualquer codigo escrever nele sem
-/// precisar antes descobrir o tamanho da tela.
+/// Only matters on narrow screens, where the palette and the inspector become
+/// overlay drawers. From `lg` up both columns are always visible and the CSS
+/// ignores this signal, so any code can write to it without first checking the
+/// screen size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
     Palette,
     Inspector,
 }
 
-/// Situacao do salvamento automatico.
+/// Autosave status.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SaveState {
     Saved,
@@ -58,10 +58,10 @@ pub enum SaveState {
 impl SaveState {
     pub fn label(&self) -> String {
         match self {
-            Self::Saved => "Salvo".into(),
-            Self::Pending => "Alterações não salvas".into(),
-            Self::Saving => "Salvando…".into(),
-            Self::Failed(e) => format!("Falha ao salvar: {e}"),
+            Self::Saved => "Saved".into(),
+            Self::Pending => "Unsaved changes".into(),
+            Self::Saving => "Saving…".into(),
+            Self::Failed(e) => format!("Could not save: {e}"),
         }
     }
 
@@ -70,25 +70,25 @@ impl SaveState {
     }
 }
 
-/// Todo o estado do editor, compartilhado por contexto.
+/// The whole editor state, shared through context.
 #[derive(Clone, Copy)]
 pub struct EditorState {
-    /// Id da linha no banco correspondente ao documento aberto.
+    /// Database id of the open document.
     pub doc_id: RwSignal<String>,
     pub save_state: RwSignal<SaveState>,
     pub doc: RwSignal<Document>,
     pub selected: RwSignal<Option<BlockId>>,
     pub viewport: RwSignal<Viewport>,
-    /// Gaveta aberta em tela estreita. Ver [`Panel`].
+    /// Drawer open on a narrow screen. See [`Panel`].
     pub panel: RwSignal<Option<Panel>>,
-    /// Posicao de insercao sob o cursor durante um arraste, ou `None` fora dele.
+    /// Insertion position under the cursor during a drag, `None` otherwise.
     pub drop_index: RwSignal<Option<usize>>,
-    /// O que esta' sendo arrastado, ou `None` fora de um arraste.
+    /// What is being dragged, `None` outside a drag.
     ///
-    /// O payload vive aqui e nao no `dataTransfer` porque durante `dragover` o
-    /// navegador opera em modo protegido e `getData` devolve string vazia — so'
-    /// a lista de *tipos* e' legivel. Como o arraste nunca sai desta pagina, um
-    /// signal e' mais simples e mais confiavel.
+    /// The payload lives here and not in `dataTransfer` because during `dragover`
+    /// the browser is in protected mode and `getData` returns an empty string;
+    /// only the list of *types* is readable. The drag never leaves this page, so
+    /// a signal is simpler and more reliable.
     pub drag: RwSignal<Option<DragPayload>>,
     history: RwSignal<History>,
 }
@@ -108,7 +108,7 @@ impl EditorState {
         }
     }
 
-    /// Abre a gaveta, ou fecha se ja' era a aberta.
+    /// Opens the drawer, or closes it if it was the open one.
     pub fn toggle_panel(&self, panel: Panel) {
         self.panel.update(|open| {
             *open = if *open == Some(panel) { None } else { Some(panel) };
@@ -119,30 +119,42 @@ impl EditorState {
         self.panel.set(None);
     }
 
-    /// Aplica uma mudanca ao documento, registrando o estado anterior.
+    /// Applies a change to the document, recording the previous state.
     ///
-    /// Todo caminho de edicao passa por aqui; nao existe escrita direta em
-    /// `doc`, senao o historico ficaria com buracos.
+    /// Every edit goes through here; nothing else writes to `doc`, otherwise the
+    /// history would have gaps. An edit that changes nothing (moving a block to
+    /// where it already is, say) notifies nobody: it would cost a full canvas
+    /// render, an autosave and an undo step that appears to do nothing.
     pub fn edit(&self, f: impl FnOnce(&mut Document)) {
         let before = self.doc.get_untracked();
-        self.history.update(|h| h.record(before));
-        self.doc.update(f);
+        self.doc.maybe_update(|doc| {
+            f(doc);
+            let changed = *doc != before;
+            if changed {
+                self.history.update(|h| h.record(before, doc));
+            }
+            changed
+        });
     }
 
     pub fn undo(&self) {
-        let current = self.doc.get_untracked();
-        let restored = self.history.try_update(|h| h.undo(current)).flatten();
-        if let Some(doc) = restored {
-            self.doc.set(doc);
-            self.prune_selection();
-        }
+        self.travel(History::undo);
     }
 
     pub fn redo(&self) {
-        let current = self.doc.get_untracked();
-        let restored = self.history.try_update(|h| h.redo(current)).flatten();
-        if let Some(doc) = restored {
-            self.doc.set(doc);
+        self.travel(History::redo);
+    }
+
+    fn travel(&self, step: impl FnOnce(&mut History, &mut Document) -> bool) {
+        let mut moved = false;
+        self.doc.maybe_update(|doc| {
+            self.history.maybe_update(|h| {
+                moved = step(h, doc);
+                moved
+            });
+            moved
+        });
+        if moved {
             self.prune_selection();
         }
     }
@@ -155,8 +167,8 @@ impl EditorState {
         self.history.with(|h| h.can_redo())
     }
 
-    /// Limpa a selecao se o bloco selecionado deixou de existir — o que acontece
-    /// ao desfazer a insercao de um bloco.
+    /// Clears the selection if the selected block no longer exists, which happens
+    /// when the insertion of a block is undone.
     fn prune_selection(&self) {
         let still_there = self
             .selected
@@ -175,10 +187,10 @@ impl EditorState {
         self.selected.get() == Some(id)
     }
 
-    /// Troca o documento aberto.
+    /// Switches the open document.
     ///
-    /// Limpa o historico junto: desfazer que atravessasse paginas restauraria
-    /// blocos de um documento dentro de outro.
+    /// Clears the history too: an undo that crossed pages would restore the
+    /// blocks of one document inside another.
     pub fn open(&self, id: String, doc: Document) {
         self.history.update(|h| h.clear());
         self.selected.set(None);
@@ -190,19 +202,56 @@ impl EditorState {
     }
 }
 
-/// O que um arraste esta' carregando.
+/// What a drag is carrying.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DragPayload {
-    /// Um bloco novo, vindo da paleta.
+    /// A new block, coming from the palette.
     New(BlockKind),
-    /// Um bloco existente sendo reordenado.
+    /// An existing block being reordered.
     Move(BlockId),
 }
 
-/// Recupera o estado do editor do contexto.
+/// Gets the editor state from context.
 ///
-/// Entra em panico se chamado fora da arvore do editor, o que so' pode ser um
-/// erro de programacao.
+/// Panics when called outside the editor tree, which can only be a programming
+/// error.
 pub fn use_editor() -> EditorState {
-    use_context::<EditorState>().expect("EditorState nao fornecido pela arvore do editor")
+    use_context::<EditorState>().expect("EditorState was not provided by the editor tree")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_edit_that_changes_nothing_is_not_recorded() {
+        let owner = Owner::new();
+        owner.set();
+        let state = EditorState::new("id".into(), Document::starter());
+        let first = state.doc.with_untracked(|d| d.blocks[0].id);
+
+        state.edit(|doc| doc.move_to(first, 0));
+        assert!(!state.history.with_untracked(|h| h.can_undo()));
+
+        state.edit(|doc| doc.name = "renamed".into());
+        assert!(state.history.with_untracked(|h| h.can_undo()));
+    }
+
+    #[test]
+    fn undoing_an_insertion_clears_the_selection() {
+        let owner = Owner::new();
+        owner.set();
+        let state = EditorState::new("id".into(), Document::blank("page"));
+        state.edit(|doc| {
+            doc.push(BlockKind::Hero.default_props());
+        });
+        state.select(state.doc.with_untracked(|d| d.blocks[0].id));
+
+        state.undo();
+        assert!(state.doc.with_untracked(|d| d.blocks.is_empty()));
+        assert_eq!(state.selected.get_untracked(), None);
+
+        state.redo();
+        assert_eq!(state.doc.with_untracked(|d| d.blocks.len()), 1);
+    }
 }
