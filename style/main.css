@@ -31,6 +31,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-brand: var(--brand);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -43,27 +44,35 @@
 /* Theme of the builder's own UI. The *document* theme is injected at runtime in a
    `.pb-canvas` block, so that a dark document does not darken the editor. */
 :root {
-  --background: oklch(99.00% 0.0020 270);
-  --foreground: oklch(18.00% 0.0150 270);
+  --background: oklch(99.00% 0.0020 244);
+  --foreground: oklch(18.00% 0.0150 244);
   --card: oklch(100.00% 0.0000 0);
-  --card-foreground: oklch(18.00% 0.0150 270);
+  --card-foreground: oklch(18.00% 0.0150 244);
   --popover: oklch(100.00% 0.0000 0);
-  --popover-foreground: oklch(18.00% 0.0150 270);
-  --primary: oklch(55.00% 0.1800 285);
-  --primary-foreground: oklch(98.00% 0.0050 270);
-  --secondary: oklch(96.00% 0.0060 270);
-  --secondary-foreground: oklch(18.00% 0.0150 270);
-  --muted: oklch(97.00% 0.0040 270);
-  --muted-foreground: oklch(52.00% 0.0180 270);
-  --accent: oklch(96.00% 0.0060 270);
-  --accent-foreground: oklch(18.00% 0.0150 270);
+  --popover-foreground: oklch(18.00% 0.0150 244);
+  /* The blue of the icon. `--brand` is the same color under a name that no page
+     theme sets, for what the editor draws over the page. */
+  --brand: oklch(51.18% 0.1147 244);
+  --primary: var(--brand);
+  --primary-foreground: oklch(98.00% 0.0050 244);
+  --secondary: oklch(96.00% 0.0060 244);
+  --secondary-foreground: oklch(18.00% 0.0150 244);
+  --muted: oklch(97.00% 0.0040 244);
+  --muted-foreground: oklch(52.00% 0.0180 244);
+  --accent: oklch(96.00% 0.0060 244);
+  --accent-foreground: oklch(18.00% 0.0150 244);
   --destructive: oklch(58.00% 0.2200 27);
   --destructive-foreground: oklch(98.00% 0.0000 0);
-  --border: oklch(92.00% 0.0060 270);
-  --input: oklch(92.00% 0.0060 270);
-  --ring: oklch(55.00% 0.1800 285);
+  --border: oklch(92.00% 0.0060 244);
+  --input: oklch(92.00% 0.0060 244);
+  --ring: var(--brand);
   --radius: 0.625rem;
   --pb-font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* The lighter blue of the icon, visible over a dark page. */
+.pb-canvas.dark {
+  --brand: oklch(76.31% 0.1051 234);
 }
 
 @layer base {
@@ -76,6 +85,10 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
 }
 
 /* Editable text on the canvas. The outline only shows on hover or focus: a
@@ -87,10 +100,10 @@
   transition: outline-color 120ms ease;
 }
 .pb-editable:hover {
-  outline-color: color-mix(in oklch, var(--color-primary) 45%, transparent);
+  outline-color: color-mix(in oklch, var(--brand) 45%, transparent);
 }
 .pb-editable:focus {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 

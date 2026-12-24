@@ -58,6 +58,7 @@ web-sys = { workspace = true, features = [
   "Headers",
   "HtmlAnchorElement",
   "HtmlCollection",
+  "HtmlDialogElement",
   "HtmlDocument",
   "HtmlElement",
   "HtmlSelectElement",

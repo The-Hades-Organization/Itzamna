@@ -170,11 +170,11 @@ await signIn(a, ana);
 check('and its owner gets it back', (await kinds(a)).at(-1) === 'team' && (await pages(a)).length === 1);
 
 // --- deleting a page asks first ---
-let question = '';
-let answer = false;
+const asking = () => a.$eval('[data-pb="confirm"]', el => el.open);
+let native = false;
 a.on('dialog', async dialog => {
-  question = dialog.message();
-  await (answer ? dialog.accept() : dialog.dismiss());
+  native = true;
+  await dialog.dismiss();
 });
 await rename(a, 'Kept page');
 await settle(1800);
@@ -182,10 +182,21 @@ await click(a, '[data-pb="new-page"]');
 await settle(900);
 check('there are two pages', (await pages(a)).length === 2, (await pages(a)).join(' | '));
 await click(a, '[data-pb="delete-page"]');
-await settle(500);
-check('deleting asks, and saying no keeps the page', question.includes('New page') && (await pages(a)).length === 2, question);
-answer = true;
+await settle(300);
+const question = await text(a, '[data-pb="confirm"]');
+check('deleting asks inside the app', (await asking()) && !native && question.includes('New page'), question);
+check('the safe answer has the focus', await a.evaluate(() => document.activeElement.dataset.pb === 'confirm-no'));
+await a.keyboard.press('Escape');
+await settle(300);
+check('Escape keeps the page', !(await asking()) && (await pages(a)).length === 2);
 await click(a, '[data-pb="delete-page"]');
+await settle(300);
+await click(a, '[data-pb="confirm-no"]');
+await settle(300);
+check('saying no keeps the page', !(await asking()) && (await pages(a)).length === 2);
+await click(a, '[data-pb="delete-page"]');
+await settle(300);
+await click(a, '[data-pb="confirm-yes"]');
 await settle(1200);
 check('saying yes deletes only that page', (await pages(a)).join() === 'Kept page', (await pages(a)).join(' | '));
 

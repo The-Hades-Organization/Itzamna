@@ -35,6 +35,7 @@ pub struct Messages {
     pub delete_page: &'static str,
     pub delete_page_hint: &'static str,
     pub delete_page_confirm: fn(&str) -> String,
+    pub delete_page_warning: &'static str,
     pub delete_page_failed: fn(&str) -> String,
     pub undo: &'static str,
     pub undo_hint: &'static str,

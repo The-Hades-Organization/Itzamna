@@ -102,7 +102,7 @@ fn DropSlot(index: usize) -> impl IntoView {
             data-pb-slot=index.to_string()
             class=move || {
                 if state.drop_index.get() == Some(index) {
-                    "h-1 bg-primary transition-[height]"
+                    "h-1 bg-brand transition-[height]"
                 } else {
                     "h-0 transition-[height]"
                 }
@@ -141,9 +141,9 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
             data-pb-kind=kind.slug()
             class=move || {
                 let ring = if selected() {
-                    "ring-2 ring-primary ring-offset-0"
+                    "ring-2 ring-brand ring-offset-0"
                 } else {
-                    "ring-0 hover:ring-1 hover:ring-primary/40"
+                    "ring-0 hover:ring-1 hover:ring-brand/40"
                 };
                 format!("group/frame relative isolate {ring}")
             }

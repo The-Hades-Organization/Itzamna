@@ -1,5 +1,6 @@
 pub mod account;
 pub mod canvas;
+mod confirm;
 pub mod dnd;
 mod download;
 pub mod fields;

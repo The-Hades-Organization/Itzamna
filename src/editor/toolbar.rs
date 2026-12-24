@@ -7,6 +7,7 @@ use pb_i18n::{Locale, Messages};
 use crate::api::account::Viewer;
 use crate::api::documents::{create_document, list_documents, load_document, open_latest};
 use crate::editor::account::AccountButton;
+use crate::editor::confirm::ConfirmDialog;
 use crate::editor::download::download_project;
 use crate::editor::icons::{Glyph, ToolbarIcon};
 use crate::i18n::use_i18n;
@@ -110,12 +111,8 @@ pub fn Toolbar() -> impl IntoView {
         });
     };
 
+    let confirming = RwSignal::new(false);
     let delete_page = move || {
-        let name = state.doc.with_untracked(|d| d.name.clone());
-        let question = (i18n.t_untracked().delete_page_confirm)(&name);
-        if !window().confirm_with_message(&question).unwrap_or(false) {
-            return;
-        }
         let locale = i18n.locale_untracked();
         failure.set(None);
         spawn_local(async move {
@@ -219,11 +216,20 @@ pub fn Toolbar() -> impl IntoView {
                                 disabled=Signal::derive(move || {
                                     state.save_state.with(|s| *s == SaveState::Draft)
                                 })
-                                on_click=delete_page
+                                on_click=move || confirming.set(true)
                             >
                                 <ToolbarIcon glyph=Glyph::Trash />
                                 {i18n.text(|m| m.delete_page)}
                             </ToolbarButton>
+                            <ConfirmDialog
+                                open=confirming
+                                title=Signal::derive(move || {
+                                    state.doc.with(|d| (i18n.t().delete_page_confirm)(&d.name))
+                                })
+                                body=i18n.text(|m| m.delete_page_warning)
+                                action=i18n.text(|m| m.delete_page)
+                                on_confirm=delete_page
+                            />
                         }
                     })}
                 </div>
