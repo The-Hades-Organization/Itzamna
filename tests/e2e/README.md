@@ -1,6 +1,6 @@
 # Browser tests
 
-These tests drive a real browser to cover what Rust tests cannot: wasm hydration, HTML5 drag and drop, `contenteditable`, autosave and language switching.
+These tests drive a real browser to cover what Rust tests cannot: wasm hydration, HTML5 drag and drop, `contenteditable`, autosave, accounts and language switching.
 
 ## Run
 
@@ -23,6 +23,21 @@ node language.mjs
 ```
 
 `persistence.mjs`, `saving.mjs` and `language.mjs` create pages, so never point them at a database you care about. `language.mjs` is the only one that also accepts a database another script has used, for example right after `persistence.mjs`.
+
+`accounts.mjs` needs a server with accounts, built with a feature that lets the script stand in for GitHub:
+
+```sh
+cargo leptos build --bin-features fake-github
+AUTH_MODE=accounts PUBLIC_URL=http://127.0.0.1:3000 \
+  GITHUB_CLIENT_ID=client GITHUB_CLIENT_SECRET=secret \
+  FAKE_GITHUB_URL=http://127.0.0.1:4010 REQUESTS_PER_MINUTE=2000 \
+  DATABASE_URL="sqlite://$(mktemp -d)/e2e.db" \
+  LEPTOS_SITE_ROOT=target/site LEPTOS_SITE_ADDR=127.0.0.1:3000 ./target/debug/itzamna
+
+node accounts.mjs
+```
+
+The script starts the stand-in itself, on port 4010 (`FAKE_GITHUB_PORT`). The feature does not compile in release.
 
 These variables choose the server and the browser:
 
