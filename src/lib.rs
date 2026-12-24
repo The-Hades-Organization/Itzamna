@@ -1,6 +1,6 @@
-// A arvore de views do editor aninha `View<View<...>>` fundo o bastante para
-// estourar o limite padrao de 128 ao computar layouts. So' aparece em `--release`:
-// em dev o rustc nao chega a monomorfizar essas camadas todas.
+// The editor's view tree nests `View<View<...>>` deep enough to blow the default
+// limit of 128 when computing layouts. It only shows up with `--release`: in dev
+// rustc never monomorphizes that many layers.
 #![recursion_limit = "512"]
 
 pub mod api;
