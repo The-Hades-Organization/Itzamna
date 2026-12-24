@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 #
-# Imagem de producao do Itzamna (usada pelo Render via render.yaml).
+# Production image of Itzamna (used by Render through render.yaml).
 #
-# A stage de build parte do Node, e nao do Rust: o Tailwind v4 exige Node >= 20
-# e o que o Debian empacota fica atras disso, enquanto instalar Rust em cima do
-# Node e' uma linha de rustup. A versao do Rust nao vem da imagem — vem do
-# rust-toolchain.toml do repositorio, que e' quem pina o nightly.
+# The build stage starts from Node, not Rust: Tailwind v4 needs Node >= 20 and
+# Debian's package is older than that, while installing Rust on top of Node is
+# one line of rustup. The Rust version does not come from the image but from the
+# repository's rust-toolchain.toml, which pins the nightly.
 #
-# O cache e' por camada do Docker, que e' o que o Render guarda entre deploys.
-# Ver DEPLOY.md, "O que o Dockerfile faz, e por que".
+# Caching is per Docker layer, which is what Render keeps between deploys.
+# See docs/deploy.md.
 
 # ----------------------------------------------------------------- base ------
 FROM node:22-bookworm-slim AS base
@@ -26,29 +26,29 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
 
 WORKDIR /app
 
-# A toolchain vem antes do codigo-fonte de proposito: baixar o nightly pinado e
-# o target wasm e' o passo mais lento do build e so' precisa ser refeito quando
-# o rust-toolchain.toml muda. `rustup show` instala o que o arquivo declara.
+# The toolchain comes before the source on purpose: downloading the pinned nightly
+# and the wasm target is slow and only has to happen again when
+# rust-toolchain.toml changes. `rustup show` installs what the file declares.
 COPY rust-toolchain.toml ./
 RUN rustup show
 
-# Binarios prontos. Compilar qualquer um dos dois da fonte custaria minutos de
-# CPU em cada deploy; as versoes sao fixas para o build ser reprodutivel.
+# Prebuilt binaries. Compiling either of them from source would cost minutes of
+# CPU per deploy; the versions are pinned to keep the build reproducible.
 ARG CARGO_CHEF_VERSION=0.1.78
 RUN curl -sSfL "https://github.com/LukeMathWalker/cargo-chef/releases/download/v${CARGO_CHEF_VERSION}/cargo-chef-x86_64-unknown-linux-musl.tar.xz" \
       | tar xJ -C /usr/local/bin --strip-components=1 \
           "cargo-chef-x86_64-unknown-linux-musl/cargo-chef" \
     && cargo chef --version
 
-# ---------------------------------------------------------------- plano ------
-# Le so' os manifestos e produz uma receita: a lista de dependencias, sem nada
-# do codigo do projeto. E' o que permite cachear a compilacao das dependencias
-# numa camada que nao invalida a cada linha alterada em src/.
+# -------------------------------------------------------------- planner ------
+# Reads only the manifests and writes a recipe: the list of dependencies, with
+# none of the project's code. It lets the compiled dependencies be cached in a
+# layer that does not go stale with every line changed in src/.
 FROM base AS planner
 COPY . .
 RUN cargo chef prepare --recipe-path recipe.json
 
-# ---------------------------------------------------------------- build ------
+# -------------------------------------------------------------- builder ------
 FROM base AS builder
 
 ARG CARGO_LEPTOS_VERSION=0.3.7
@@ -57,18 +57,18 @@ RUN curl -sSfL "https://github.com/leptos-rs/cargo-leptos/releases/download/v${C
           "cargo-leptos-x86_64-unknown-linux-musl/cargo-leptos" \
     && cargo-leptos --version
 
-# O cargo-leptos chama o Tailwind por node_modules/.bin/tailwindcss; sem este
-# passo ele nao encontra o CLI e a folha de estilo sai vazia.
+# cargo-leptos runs Tailwind from node_modules/.bin/tailwindcss; without this step
+# it does not find the CLI and the stylesheet comes out empty.
 COPY package.json package-lock.json ./
 RUN npm ci
 
-# Compila as dependencias. Esta camada so' e' refeita quando a receita muda —
-# isto e', quando um Cargo.toml ou o Cargo.lock mudam.
+# Compiles the dependencies. This layer is only rebuilt when the recipe changes,
+# that is, when a Cargo.toml or Cargo.lock does.
 #
-# Sao duas cozidas porque o cargo-leptos compila duas vezes, com combinacoes
-# diferentes de feature, perfil e alvo. Os parametros abaixo espelham exatamente
-# os que ele usa; qualquer divergencia faria o cargo considerar os artefatos
-# invalidos e recompilar tudo do zero, deixando o cache sem efeito nenhum.
+# There are two cooks because cargo-leptos compiles twice, with different
+# features, profile and target. The flags below mirror the ones it uses; any
+# difference would make cargo treat the artifacts as stale and rebuild
+# everything, leaving the cache useless.
 COPY --from=planner /app/recipe.json recipe.json
 RUN cargo chef cook --release --no-default-features --features ssr --recipe-path recipe.json
 RUN CARGO_TARGET_DIR=/app/target/front cargo chef cook \
@@ -76,7 +76,9 @@ RUN CARGO_TARGET_DIR=/app/target/front cargo chef cook \
       --no-default-features --features hydrate --recipe-path recipe.json
 
 COPY . .
-RUN cargo leptos build --release
+# --precompress leaves a .br and a .gz next to each asset, so the server never
+# spends CPU compressing them.
+RUN cargo leptos build --release --precompress
 
 # -------------------------------------------------------------- runtime ------
 FROM debian:bookworm-slim AS runtime
@@ -88,16 +90,16 @@ WORKDIR /app
 COPY --from=builder /app/target/release/itzamna ./itzamna
 COPY --from=builder /app/target/site ./site
 
-# get_configuration(None) le a configuracao destas variaveis: no container nao
-# existe Cargo.toml de onde herda-las.
+# The server reads its configuration from these variables: there is no Cargo.toml
+# in the container to take it from.
 ENV LEPTOS_ENV=PROD \
     LEPTOS_OUTPUT_NAME=itzamna \
     LEPTOS_SITE_ROOT=./site \
     LEPTOS_SITE_PKG_DIR=pkg \
     LEPTOS_SITE_ADDR=0.0.0.0:3000
 
-# Caminho pensado para receber um disco persistente montado em /var/data. Sem
-# disco o diretorio existe assim mesmo, mas e' efemero — veja DEPLOY.md.
+# Meant for a persistent disk mounted at /var/data. Without one the directory
+# still exists but is ephemeral: see docs/deploy.md.
 ENV DATABASE_URL=sqlite:///var/data/page-builder.db
 
 EXPOSE 3000

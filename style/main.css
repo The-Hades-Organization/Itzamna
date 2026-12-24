@@ -1,12 +1,14 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 
-/* O Tailwind v4 descobre classes varrendo arquivos-fonte. Os nossos ficam em
-   .rs dentro de macros view!, entao apontamos explicitamente. */
-@source "./src/**/*.rs";
-@source "./crates/**/*.rs";
+/* Tailwind finds classes by scanning source files, and ours live inside `view!`
+   macros in .rs files. `source(none)` turns off the default scan of the whole
+   repository, which picks up class-like words from docs and scripts. The paths
+   are relative to this file. */
+@source "../src/**/*.rs";
+@source "../crates/**/*.rs";
 
-/* Modo escuro por classe, e nao por media query: o canvas do editor precisa
-   poder estar escuro enquanto a UI do builder esta' clara. */
+/* Dark mode by class, not by media query: the editor's canvas has to be able to
+   be dark while the builder's own UI is light. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -38,8 +40,8 @@
   --font-sans: var(--pb-font);
 }
 
-/* Tema da propria UI do builder. O tema do *documento* e' injetado em runtime
-   num bloco `.pb-canvas`, para que um documento escuro nao apague o editor. */
+/* Theme of the builder's own UI. The *document* theme is injected at runtime in a
+   `.pb-canvas` block, so that a dark document does not darken the editor. */
 :root {
   --background: oklch(99.00% 0.0020 270);
   --foreground: oklch(18.00% 0.0150 270);
@@ -76,8 +78,8 @@
   }
 }
 
-/* Texto editavel no canvas. A moldura so' aparece no hover ou no foco: um
-   contorno permanente em cada trecho de texto tornaria a previa ilegivel. */
+/* Editable text on the canvas. The outline only shows on hover or focus: a
+   permanent one around every piece of text would make the preview unreadable. */
 .pb-editable {
   border-radius: 3px;
   outline: 1px dashed transparent;
@@ -92,8 +94,8 @@
   outline-offset: 2px;
 }
 
-/* Abertura suave do accordion de FAQ onde o navegador suportar; onde nao,
-   abre instantaneamente. */
+/* Smooth opening of the FAQ accordion where the browser supports it; elsewhere
+   it opens instantly. */
 @supports selector(::details-content) {
   details::details-content {
     block-size: 0;
