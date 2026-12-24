@@ -14,7 +14,7 @@ Itzamna is a visual landing page builder written in Rust. You drag blocks onto a
 
 It is for Rust developers who want to assemble a page visually and still own ordinary code at the end. The exported project does not depend on a running Itzamna.
 
-[Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Website](https://itzamna-hades.vercel.app) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
 > **By default Itzamna has no authentication** (`AUTH_MODE=shared`). Anyone who can reach the server can read, change, delete and export every page, so use that mode only on your own machine or a network you trust. Setting `PORT` makes the server listen on every network interface instead of `127.0.0.1`; add `HOST=127.0.0.1` to keep it local.
