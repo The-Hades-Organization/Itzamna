@@ -22,9 +22,16 @@ pub static EN: Messages = Messages {
     mobile: "Mobile",
     saved: "Saved",
     unsaved: "Unsaved",
+    draft: "Not saved yet",
+    kept: "Draft in this browser",
     saving: "Saving…",
     save_failed: |error| format!("Could not save: {error}"),
     page_open_failed: |error| format!("Could not open the page: {error}"),
+    export_failed: |error| format!("Could not export: {error}"),
+    delete_page: "Delete",
+    delete_page_hint: "Delete this page",
+    delete_page_confirm: |name| format!("Delete “{name}”? This cannot be undone."),
+    delete_page_failed: |error| format!("Could not delete the page: {error}"),
     undo: "Undo",
     undo_hint: "Undo (Ctrl+Z)",
     redo: "Redo",
@@ -32,6 +39,50 @@ pub static EN: Messages = Messages {
     deploy_configs: "deploy configs",
     deploy_configs_hint: "Adds a Dockerfile, docker-compose and fly.toml to the zip",
     export: "Export",
+
+    /* Account */
+    sign_in: "Sign in with GitHub",
+    guest_notice: "This draft is only in this browser. Sign in to save it to your account and open it anywhere.",
+    sign_in_cancelled: "You cancelled the sign-in. Your draft is still here.",
+    sign_in_expired: "The sign-in expired or was opened in another tab. Try again.",
+    sign_in_unavailable: "Could not reach GitHub to sign you in. Try again in a few minutes.",
+    account: "Account",
+    signed_in_as: |login| format!("Signed in as {login}, with GitHub."),
+    sign_out: "Sign out",
+    sign_out_everywhere: "Sign out of all devices",
+    delete_account: "Delete account",
+    delete_account_warning: |login| {
+        format!(
+            "This deletes your account and all its pages for good. Export the ones you want to keep first. To confirm, type {login}."
+        )
+    },
+    delete_account_confirm: "Delete everything",
+    cancel: "Cancel",
+    account_failed: |error| format!("That did not work: {error}"),
+    recover_failed: |error| {
+        format!(
+            "Your unsaved work is still in this browser, but could not be saved to your account: {error}"
+        )
+    },
+
+    /* Limits and errors */
+    error_not_found: "this page no longer exists.",
+    error_signed_out: "your session ended. Your edits stay in this browser until you sign in again.",
+    error_wrong_confirmation: "the name does not match your account.",
+    error_invalid_page: "the page has a value that cannot be stored.",
+    error_too_many_pages: |limit| {
+        format!("you reached the limit of {limit} pages. Delete one you no longer need.")
+    },
+    error_page_too_large: |limit_kb| {
+        format!(
+            "the page is over the limit of {limit_kb} KB. Use image URLs instead of pasted images."
+        )
+    },
+    error_storage_full: "the server is out of space. Export the page to keep your work.",
+    error_rate_limited: |seconds| format!("too many requests. Try again in {}.", duration(seconds)),
+    error_internal: "the server had a problem. Try again in a moment.",
+    error_browser_storage: "this browser did not keep the draft. Export the page or sign in to keep your work.",
+    error_unreachable: "the server did not answer. Check your connection and try again.",
 
     /* Palette and canvas */
     blocks: "Blocks",
@@ -410,4 +461,13 @@ fn field_kind(choice: FieldKind) -> &'static str {
         FieldKind::Phone => "Phone",
         FieldKind::LongText => "Long text",
     }
+}
+
+fn duration(seconds: u32) -> String {
+    let (n, one, many) = if seconds < 60 {
+        (seconds, "second", "seconds")
+    } else {
+        (seconds.div_ceil(60), "minute", "minutes")
+    };
+    format!("{n} {}", if n == 1 { one } else { many })
 }

@@ -22,9 +22,16 @@ pub static PT_BR: Messages = Messages {
     mobile: "Celular",
     saved: "Salvo",
     unsaved: "Não salvo",
+    draft: "Ainda não salva",
+    kept: "Rascunho neste navegador",
     saving: "Salvando…",
     save_failed: |error| format!("Falha ao salvar: {error}"),
     page_open_failed: |error| format!("Não foi possível abrir a página: {error}"),
+    export_failed: |error| format!("Não foi possível exportar: {error}"),
+    delete_page: "Apagar",
+    delete_page_hint: "Apagar esta página",
+    delete_page_confirm: |name| format!("Apagar “{name}”? Não dá para desfazer."),
+    delete_page_failed: |error| format!("Não foi possível apagar a página: {error}"),
     undo: "Desfazer",
     undo_hint: "Desfazer (Ctrl+Z)",
     redo: "Refazer",
@@ -32,6 +39,55 @@ pub static PT_BR: Messages = Messages {
     deploy_configs: "configs de deploy",
     deploy_configs_hint: "Inclui Dockerfile, docker-compose e fly.toml no zip",
     export: "Exportar",
+
+    /* Account */
+    sign_in: "Entrar com GitHub",
+    guest_notice: "Este rascunho está só neste navegador. Entre para salvar na sua conta e abrir em qualquer lugar.",
+    sign_in_cancelled: "Você cancelou a entrada. Seu rascunho continua aqui.",
+    sign_in_expired: "A entrada expirou ou foi aberta em outra aba. Tente de novo.",
+    sign_in_unavailable: "Não foi possível falar com o GitHub para você entrar. Tente de novo em alguns minutos.",
+    account: "Conta",
+    signed_in_as: |login| format!("Você entrou como {login}, com o GitHub."),
+    sign_out: "Sair",
+    sign_out_everywhere: "Sair de todos os aparelhos",
+    delete_account: "Apagar conta",
+    delete_account_warning: |login| {
+        format!(
+            "Isto apaga sua conta e todas as páginas dela para sempre. Exporte antes as que quiser guardar. Para confirmar, digite {login}."
+        )
+    },
+    delete_account_confirm: "Apagar tudo",
+    cancel: "Cancelar",
+    account_failed: |error| format!("Não deu certo: {error}"),
+    recover_failed: |error| {
+        format!(
+            "O que você não salvou continua neste navegador, mas não foi possível salvar na sua conta: {error}"
+        )
+    },
+
+    /* Limits and errors */
+    error_not_found: "esta página não existe mais.",
+    error_signed_out: "sua sessão terminou. Suas edições ficam neste navegador até você entrar de novo.",
+    error_wrong_confirmation: "o nome não confere com o da sua conta.",
+    error_invalid_page: "a página tem um valor que não pode ser guardado.",
+    error_too_many_pages: |limit| {
+        format!("você chegou ao limite de {limit} páginas. Apague uma que não usa mais.")
+    },
+    error_page_too_large: |limit_kb| {
+        format!(
+            "a página passa do limite de {limit_kb} KB. Use URLs de imagem em vez de imagens coladas."
+        )
+    },
+    error_storage_full: "o servidor está sem espaço. Exporte a página para não perder o trabalho.",
+    error_rate_limited: |seconds| {
+        format!(
+            "muitas requisições. Tente de novo em {}.",
+            duration(seconds)
+        )
+    },
+    error_internal: "o servidor teve um problema. Tente de novo em instantes.",
+    error_browser_storage: "este navegador não guardou o rascunho. Exporte a página ou entre para não perder o trabalho.",
+    error_unreachable: "o servidor não respondeu. Confira sua conexão e tente de novo.",
 
     /* Palette and canvas */
     blocks: "Blocos",
@@ -410,4 +466,13 @@ fn field_kind(choice: FieldKind) -> &'static str {
         FieldKind::Phone => "Telefone",
         FieldKind::LongText => "Texto longo",
     }
+}
+
+fn duration(seconds: u32) -> String {
+    let (n, one, many) = if seconds < 60 {
+        (seconds, "segundo", "segundos")
+    } else {
+        (seconds.div_ceil(60), "minuto", "minutos")
+    };
+    format!("{n} {}", if n == 1 { one } else { many })
 }

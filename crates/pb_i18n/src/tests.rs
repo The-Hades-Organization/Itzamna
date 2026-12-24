@@ -74,6 +74,9 @@ fn plurals_and_values() {
     assert_eq!((pt.column_count)(3), "3 colunas");
     assert_eq!((en.tab_limit)(5), "Up to 5 tabs.");
     assert_eq!((pt.tab_limit)(1), "Máximo de 1 aba.");
+    assert!((en.error_rate_limited)(1).ends_with("in 1 second."));
+    assert!((en.error_rate_limited)(61).ends_with("in 2 minutes."));
+    assert!((pt.error_rate_limited)(60).ends_with("em 1 minuto."));
     for locale in Locale::ALL {
         assert!((messages(locale).save_failed)("timeout").contains("timeout"));
         assert!((messages(locale).open_failed)("timeout").contains("timeout"));
