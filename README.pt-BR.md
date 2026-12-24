@@ -22,14 +22,30 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
-> O Itzamna está antes da 1.0 e ainda não tem release publicada: ele roda a partir do código-fonte, e o formato das páginas salvas ainda pode mudar.
+> O Itzamna está antes da 1.0: o formato das páginas salvas ainda pode mudar de uma versão para outra. Guarde uma cópia do banco antes de atualizar.
 >
 > - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
 > - **Em aberto:** envio de imagens (elas entram por URL) e outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
 
 ## Como rodar
 
-Você precisa do [rustup](https://rustup.rs) e do Node.js 20 ou mais novo (para o Tailwind CSS). O `rust-toolchain.toml` fixa a toolchain nightly e o target wasm.
+### Com o binário da release
+
+A [release mais recente](https://github.com/The-Hades-Organization/Itzamna/releases/latest) traz um arquivo único para Linux x86_64, com tudo dentro. Ele precisa da glibc 2.34 ou mais nova, como a do Debian 12 e a do Ubuntu 22.04.
+
+```sh
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.1.0
+curl -fL --remote-name-all "$base/itzamna-0.1.0-x86_64" "$base/SHA256SUMS"
+sha256sum --check SHA256SUMS
+chmod +x itzamna-0.1.0-x86_64
+./itzamna-0.1.0-x86_64       # http://127.0.0.1:3000
+```
+
+Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.1.0-x86_64`. Leia o aviso acima antes de abrir para outras pessoas.
+
+### A partir do código
+
+Em outros sistemas, ou para mexer no código, você precisa do [rustup](https://rustup.rs) e do Node.js 20 ou mais novo (para o Tailwind CSS). O `rust-toolchain.toml` fixa a toolchain nightly e o target wasm.
 
 ```sh
 rustup toolchain install     # instala o que o rust-toolchain.toml fixa
@@ -38,7 +54,9 @@ npm install
 cargo leptos watch           # http://127.0.0.1:3000
 ```
 
-O banco, `data/page-builder.db`, é criado na primeira execução. Para guardá-lo em outro lugar, defina `DATABASE_URL`, por exemplo `sqlite:///var/data/page-builder.db`.
+### Onde ficam as páginas
+
+O banco, `data/page-builder.db`, é criado na primeira execução, na pasta em que você inicia o Itzamna. Para guardá-lo em outro lugar, defina `DATABASE_URL`, por exemplo `sqlite:///var/data/page-builder.db`.
 
 ## Blocos
 
@@ -100,7 +118,7 @@ Hidratação, arrastar e soltar, edição na página, salvamento automático, co
 
 ## Deploy
 
-O repositório traz um script que gera um binário único e autocontido, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
+Você pode hospedar o binário da release. O repositório também traz o script que o gera, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
 
 ## Como contribuir
 
