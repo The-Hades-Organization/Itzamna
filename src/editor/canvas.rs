@@ -11,7 +11,7 @@ use wasm_bindgen::JsCast;
 
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
 use crate::i18n::{I18n, use_i18n};
-use crate::state::{DragPayload, EditorState, use_editor};
+use crate::state::{DragPayload, use_editor};
 
 #[component]
 pub fn Canvas() -> impl IntoView {
@@ -22,6 +22,10 @@ pub fn Canvas() -> impl IntoView {
     // The page may be written in a language other than the interface's: declaring
     // it here keeps pronunciation and hyphenation right inside the canvas.
     let page_lang = Memo::new(move |_| state.doc.with(|d| d.lang.tag()));
+
+    // Dragging a theme slider or renaming the page changes the document many times
+    // without touching the blocks; the memo keeps that from rebuilding them all.
+    let blocks = Memo::new(move |_| state.doc.with(|d| d.blocks.clone()));
 
     let frame_style = move || match state.viewport.get().width() {
         Some(w) => format!("max-width: {w}px"),
@@ -54,7 +58,7 @@ pub fn Canvas() -> impl IntoView {
                     on:drop=move |ev| drop_on_canvas(state, i18n.locale_untracked(), &ev)
                     on:dragleave=move |ev| leave_canvas(state, &ev)
                 >
-                    {move || render_blocks(state, i18n)}
+                    {move || render_blocks(blocks.get(), i18n)}
                 </div>
             </div>
         </div>
@@ -63,17 +67,16 @@ pub fn Canvas() -> impl IntoView {
 
 /// Renders the blocks, with a drop slot between each pair.
 ///
-/// This function only reads `doc` — never `drop_index`. Reading the drop position
-/// here would rebuild the whole list on every `dragover`, detaching from the
+/// The view that calls this only tracks the blocks — never `drop_index`. Reading
+/// the drop position here would rebuild the whole list on every `dragover`, detaching from the
 /// document the nodes the drag is happening over. What observes `drop_index` is
 /// each [`DropSlot`], individually, and all that changes is its class. The
 /// language is not read here either, only by the labels that show it.
 ///
-/// The list is rebuilt when the document changes, instead of using `<For>`: the
+/// The list is rebuilt when a block changes, instead of using `<For>`: the
 /// key of `<For>` would be the block's id, which does not change when the *props*
 /// do, so an edited block would not be updated.
-fn render_blocks(state: EditorState, i18n: I18n) -> Vec<AnyView> {
-    let blocks = state.doc.with(|d| d.blocks.clone());
+fn render_blocks(blocks: Vec<BlockInstance>, i18n: I18n) -> Vec<AnyView> {
     let total = blocks.len();
 
     if total == 0 {
