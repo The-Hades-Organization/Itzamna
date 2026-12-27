@@ -20,7 +20,7 @@ pub const WAIT: Duration = Duration::from_secs(20);
 
 /// Up to here a body or an answer is small, and does not wait for the large ones.
 const SMALL_BODY_KB: u32 = 64;
-const SMALL_ANSWER_KB: u32 = 256;
+const SMALL_ANSWER_KB: u32 = 1024;
 
 /// Bodies on their way in. Guests and people who are signed in do not share theirs.
 pub static BODIES: Pair = Pair::new(SMALL_BODY_KB, (12 * MB, 4 * MB), (32 * MB, 16 * MB));
@@ -28,6 +28,9 @@ pub static GUEST_BODIES: Pair = Pair::new(SMALL_BODY_KB, (6 * MB, 2 * MB), (12 *
 
 /// Answers on their way out.
 static ANSWERS: Pair = Pair::new(SMALL_ANSWER_KB, (24 * MB, 2 * MB), (32 * MB, 8 * MB));
+
+/// Answers that are ready and wait for room in [`ANSWERS`]. There is no line for this one.
+static WAITING: Budget = Budget::new(16 * MB, 8 * MB);
 
 /// Pages being read, changed or rendered. Nobody holds this while waiting for a client, so
 /// one of them may use all of it.
@@ -111,13 +114,15 @@ impl Pair {
     }
 
     pub async fn take(&'static self, client: &str, bytes: usize) -> Result<Share, ApiError> {
-        let kb = kb(bytes);
-        let budget = if kb <= self.up_to {
+        self.budget(bytes).take(client, kb(bytes), WAIT).await
+    }
+
+    fn budget(&'static self, bytes: usize) -> &'static Budget {
+        if kb(bytes) <= self.up_to {
             &self.small
         } else {
             &self.large
-        };
-        budget.take(client, kb, WAIT).await
+        }
     }
 }
 
@@ -145,7 +150,15 @@ pub fn charged(bytes: impl AsRef<[u8]> + Send + 'static, share: Arc<Share>) -> B
 
 /// A body that is already whole in memory, once there is room for it to wait there.
 pub async fn answer(client: &str, bytes: Bytes) -> Result<Body, ApiError> {
-    let share = ANSWERS.take(client, bytes.len()).await?;
+    let (budget, kb) = (ANSWERS.budget(bytes.len()), kb(bytes.len()));
+    let share = match budget.take(client, kb, Duration::ZERO).await {
+        Ok(share) => share,
+        Err(_) => {
+            // The answer is already in memory, so waiting has a limit of its own.
+            let _waiting = WAITING.take(client, kb, Duration::ZERO).await?;
+            budget.take(client, kb, WAIT).await?
+        }
+    };
     Ok(Body::from(charged(bytes, Arc::new(share))))
 }
 
@@ -293,6 +306,28 @@ mod tests {
         assert!(large.is_ok());
         assert!(PAIR.take("a", 2 * 1024).await.is_err());
         assert!(PAIR.take("a", 1024).await.is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn few_answers_wait_for_room() {
+        let megabytes = |mb: usize| Bytes::from(vec![0; mb << 20]);
+        // All that one client may have, until it receives something.
+        let first = answer("a", megabytes(8)).await.ok().unwrap();
+        let start = tokio::time::Instant::now();
+        let (second, third, ()) = tokio::join!(
+            answer("a", megabytes(8)),
+            async {
+                let third = answer("a", megabytes(8)).await;
+                assert!(start.elapsed() < WAIT / 2, "it waited");
+                third
+            },
+            async {
+                tokio::time::sleep(WAIT / 2).await;
+                drop(first);
+            }
+        );
+        assert!(second.is_ok());
+        assert!(third.is_err());
     }
 
     #[tokio::test]
