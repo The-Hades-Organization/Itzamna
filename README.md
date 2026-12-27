@@ -22,7 +22,7 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
-> Itzamna is close to 1.0: 1.0.0-rc.2 is a release candidate, on the [releases page](https://github.com/The-Hades-Organization/Itzamna/releases), and the release binary below is the latest stable version. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
+> Itzamna 1.0 keeps your pages, your database and your settings working through all of 1.x: [Compatibility](docs/compatibility.md) has the details. It opens what the 0.x versions saved. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
 >
 > - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
 > - **Still open:** ways to sign in other than GitHub. In the exported project, the newsletter and contact form blocks keep what people send in a file on your server, and notify nobody.
@@ -34,14 +34,14 @@ It is for Rust developers who want to assemble a page visually and still own ord
 The [latest release](https://github.com/The-Hades-Organization/Itzamna/releases/latest) has one Linux x86_64 file with everything inside. It needs glibc 2.34 or newer, as in Debian 12 and Ubuntu 22.04.
 
 ```sh
-base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.2
-curl -fL --remote-name-all "$base/itzamna-0.2.2-x86_64" "$base/SHA256SUMS"
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v1.0.0
+curl -fL --remote-name-all "$base/itzamna-1.0.0-x86_64" "$base/SHA256SUMS"
 sha256sum --check SHA256SUMS
-chmod +x itzamna-0.2.2-x86_64
-./itzamna-0.2.2-x86_64       # http://127.0.0.1:3000
+chmod +x itzamna-1.0.0-x86_64
+./itzamna-1.0.0-x86_64       # http://127.0.0.1:3000
 ```
 
-This starts the default mode, which has no login and listens only on your machine. To use another port and stay local, set both variables: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.2-x86_64`. Read the warning above before you open it to other people. To open it by a name or an address other than `localhost`, set `ALLOWED_HOSTS`: see [Host names](docs/deploy.md#host-names).
+This starts the default mode, which has no login and listens only on your machine. To use another port and stay local, set both variables: `HOST=127.0.0.1 PORT=8080 ./itzamna-1.0.0-x86_64`. Read the warning above before you open it to other people. To open it by a name or an address other than `localhost`, set `ALLOWED_HOSTS`: see [Host names](docs/deploy.md#host-names).
 
 ### From source
 

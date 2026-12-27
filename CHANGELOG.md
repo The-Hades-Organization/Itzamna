@@ -1,8 +1,38 @@
 # Changelog
 
-All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow [Semantic Versioning](https://semver.org/) once it reaches 1.0.
+All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows [Semantic Versioning](https://semver.org/) since 1.0.0. [Compatibility](docs/compatibility.md) says what that covers.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-27
+
+The first stable version. From here on, a new 1.x version opens your pages and your database, and keeps the environment variables you set: see [Compatibility](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0/docs/compatibility.md).
+
+The database and the pages stay in the format of 0.2.2, so you can go back to it. Before you update, read [Update](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0/docs/deploy.md#to-100). If you come from 0.2.1 or older, or from 1.0.0-rc.1, read the [notes of 0.2.2](https://github.com/The-Hades-Organization/Itzamna/releases/tag/v0.2.2) too: they have a security fix, and what to check in the projects you already exported.
+
+These are the changes since 0.2.2. Since 1.0.0-rc.2, only the version and the documentation changed.
+
+### Added
+
+- **Forms that work in the exported project.** The newsletter and contact form blocks send what people type to the server of the project, which keeps it in `data/forms.jsonl`. It sends no email and no notification: you read the file. The README of the project says how, and how to send the data somewhere else. Projects exported by 0.2.2 or older have forms that send nothing, until you export the page again.
+- [Compatibility](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0/docs/compatibility.md): what stays the same between the versions of 1.x.
+
+### Changed
+
+- The editor is easier to use with the keyboard. Each block has a button that goes to its panel, the focus follows what you move, every button has a name for screen readers, Escape closes the drawers of a small screen, and a closed drawer is out of the way.
+- Each release is tried before it is published: in a browser, behind Caddy, with Hephaestus, with databases of the earlier stable releases, and by building an exported project.
+- Security fixes now go to the latest 1.x release only, and 0.2.x gets no more of them: see [Supported versions](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0/SECURITY.md#supported-versions).
+
+### Fixed
+
+- Two images sent at the same time to the same block are both placed. The second one used to be refused.
+
+### Not tested
+
+- Signing in through the real GitHub. The tests of accounts use a stand-in for it.
+- A Vimeo video with a password, and casting a video to a TV. The player does not have the permission that a page gives for casting.
+- The editor with a real screen reader. The tests use the keyboard and check the names of the buttons.
+- The volume that keeps the forms of an exported project on Fly.io.
 
 ## [1.0.0-rc.2] - 2026-12-27
 
