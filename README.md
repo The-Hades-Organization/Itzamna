@@ -118,6 +118,10 @@ Hydration, drag and drop, inline editing, autosave, accounts and language switch
 
 You can host the release binary. The repository also has the script that builds it, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
 
+## Compatibility
+
+[docs/compatibility.md](docs/compatibility.md) says what the versions of 1.x keep: pages, database, environment variables and exported projects.
+
 ## Contributing
 
 Issues and pull requests are welcome in English or Brazilian Portuguese. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).

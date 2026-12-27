@@ -120,6 +120,10 @@ Hidratação, arrastar e soltar, edição na página, salvamento automático, co
 
 Você pode hospedar o binário da release. O repositório também traz o script que o gera, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
 
+## Compatibilidade
+
+[docs/compatibility.md](docs/compatibility.md), em inglês, diz o que as versões 1.x mantêm: páginas, banco, variáveis de ambiente e projetos exportados.
+
 ## Como contribuir
 
 Issues e pull requests são bem-vindos em português ou inglês. Leia antes o [CONTRIBUTING.md](CONTRIBUTING.md#contribuindo-com-o-itzamna) e reporte vulnerabilidades de forma privada, como descreve o [SECURITY.md](SECURITY.md#política-de-segurança).
