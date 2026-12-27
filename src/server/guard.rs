@@ -2,6 +2,7 @@
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
@@ -10,9 +11,10 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use pb_model::{Document, Locale};
+use tokio::time::{Instant, timeout, timeout_at};
 
 use super::config::ImageLimits;
-use super::limiter::client_address;
+use super::limiter::{Slots, client_address};
 use super::store::{Accounts, Pages, Quota, SESSION_DAYS, User, new_id};
 use super::token::{Cookie, Token};
 use super::{AccountsMode, AppState};
@@ -30,6 +32,16 @@ const ENVELOPE_BYTES: usize = 4 * 1024;
 /// How much of a refused body is still read. A browser that is cut off while
 /// sending reports a network failure and never sees the answer.
 const DRAIN_BYTES: usize = 8 * 1024 * 1024;
+
+/// How long to wait for the next part of a body, and for all of it.
+const STALLED: Duration = Duration::from_secs(20);
+const RECEIVING: Duration = Duration::from_secs(3 * 60);
+
+/// Requests with a large body that each address may have under way.
+static BODIES: Slots = Slots::new(8);
+
+/// Up to here a body needs no slot, so that saving most pages never waits for an upload.
+const SMALL_BODY: usize = 64 * 1024;
 
 /// Who sent a request, and therefore which pages it may touch.
 ///
@@ -313,15 +325,31 @@ pub async fn limit_body(State(app): State<AppState>, request: Request, next: Nex
         return refuse(request, error).await;
     }
 
+    let address = address_of(&request);
+    let deadline = Instant::now() + RECEIVING;
+    let mut slot = None;
     let (parts, body) = request.into_parts();
     let mut stream = body.into_data_stream();
     let mut bytes = Vec::with_capacity(declared.unwrap_or(0));
-    while let Some(chunk) = stream.next().await {
-        let Ok(chunk) = chunk else {
-            return StatusCode::BAD_REQUEST.into_response();
+    loop {
+        let next = timeout_at(deadline.min(Instant::now() + STALLED), stream.next()).await;
+        let chunk = match next {
+            Ok(Some(Ok(chunk))) => chunk,
+            Ok(None) => break,
+            Ok(Some(Err(_))) => return StatusCode::BAD_REQUEST.into_response(),
+            Err(_) => return StatusCode::REQUEST_TIMEOUT.into_response(),
         };
+        if slot.is_none() && bytes.len() + chunk.len() > SMALL_BODY {
+            slot = BODIES.take(address.to_string()).await;
+            if slot.is_none() {
+                drop(bytes);
+                let retry_after_secs = Slots::WAIT.as_secs() as u32;
+                let rest = Request::from_parts(parts, Body::from_stream(stream));
+                return refuse(rest, ApiError::RateLimited { retry_after_secs }).await;
+            }
+        }
         if bytes.len() + chunk.len() > limit {
-            drop(bytes);
+            drop((bytes, slot));
             return refuse(Request::from_parts(parts, Body::from_stream(stream)), error).await;
         }
         bytes.extend_from_slice(&chunk);
@@ -333,13 +361,16 @@ pub async fn limit_body(State(app): State<AppState>, request: Request, next: Nex
 /// Answers with `error` after reading the body without keeping it.
 async fn refuse(request: Request, error: ApiError) -> Response {
     let mut stream = request.into_body().into_data_stream();
-    let mut read = 0;
-    while let Some(Ok(chunk)) = stream.next().await {
-        read += chunk.len();
-        if read > DRAIN_BYTES {
-            break;
+    let _ = timeout(RECEIVING, async {
+        let mut read = 0;
+        while let Ok(Some(Ok(chunk))) = timeout(STALLED, stream.next()).await {
+            read += chunk.len();
+            if read > DRAIN_BYTES {
+                break;
+            }
         }
-    }
+    })
+    .await;
     error.into_response()
 }
 

@@ -12,6 +12,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use futures_util::StreamExt;
 use leptos::config::LeptosOptions;
 use leptos::server_fn::ServerFn;
 use pb_model::{Document, Locale};
@@ -943,6 +944,66 @@ async fn an_export_has_the_images_of_the_page() {
 }
 
 /* --------------------------------- exposure --------------------------------- */
+
+/// A request that sends `parts` of 64 KB, and after them nothing or a byte now and then.
+fn endless(parts: usize, trickle: bool) -> Request<Body> {
+    let body = futures_util::stream::iter(vec![vec![b'x'; 64 * 1024]; parts]).chain(
+        futures_util::stream::unfold((), move |()| async move {
+            if !trickle {
+                std::future::pending::<()>().await;
+            }
+            tokio::time::sleep(Duration::from_secs(15)).await;
+            Some((vec![b'x'], ()))
+        }),
+    );
+    Request::post(CreateDocument::PATH)
+        .body(Body::from_stream(body.map(Ok::<_, std::io::Error>)))
+        .unwrap()
+}
+
+#[tokio::test]
+async fn a_body_that_never_ends_is_given_up() {
+    let server = shared_server().await;
+    // Only now: the database would seem to take forever.
+    tokio::time::pause();
+    for (trickle, seconds) in [(false, 20), (true, 180)] {
+        let mut browser = server.browser();
+        browser.address = "203.0.113.77".into();
+        let start = tokio::time::Instant::now();
+        let reply = browser.send(endless(2, trickle)).await;
+        assert_eq!(reply.status, StatusCode::REQUEST_TIMEOUT);
+        assert_eq!(start.elapsed().as_secs(), seconds);
+    }
+}
+
+#[tokio::test]
+async fn large_bodies_of_one_address_wait_for_each_other() {
+    let server = shared_server().await;
+    tokio::time::pause();
+    let send = |parts, trickle| {
+        let mut browser = server.browser();
+        browser.address = "203.0.113.78".into();
+        async move { browser.send(endless(parts, trickle)).await.status }
+    };
+    // More than a page may be: refused, and what is left to read takes no slot.
+    let too_large = futures_util::future::join_all((0..20).map(|_| send(40, true))).await;
+    assert_eq!(too_large, [StatusCode::PAYLOAD_TOO_LARGE; 20]);
+
+    let mut large = futures_util::future::join_all((0..10).map(|_| send(2, true))).await;
+    large.sort();
+    assert_eq!(large[..8], [StatusCode::REQUEST_TIMEOUT; 8]);
+    assert_eq!(large[8..], [StatusCode::TOO_MANY_REQUESTS; 2]);
+
+    // A small one does not wait, even with every slot taken.
+    let taken = futures_util::future::join_all((0..8).map(|_| send(2, true)));
+    let start = tokio::time::Instant::now();
+    let small = async {
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        assert_eq!(send(1, false).await, StatusCode::REQUEST_TIMEOUT);
+        start.elapsed().as_secs()
+    };
+    assert_eq!(tokio::join!(taken, small).1, 21);
+}
 
 #[test]
 fn other_sites_cannot_write_or_frame_and_nothing_is_cached() {
