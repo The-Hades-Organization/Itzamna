@@ -4,7 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 releases=https://github.com/The-Hades-Organization/Itzamna/releases/download
 
-for version in ${PREVIOUS:-0.1.0 0.2.0 0.2.1}; do
+for version in ${PREVIOUS:-0.1.0 0.2.0 0.2.1 0.2.2}; do
   say "from $version"
   mkdir -p "$WORK/$version"
   cd "$WORK/$version"
