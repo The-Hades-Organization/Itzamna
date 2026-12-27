@@ -243,6 +243,11 @@ docker run --rm --entrypoint cp -v itzamna-data:/var/data itzamna \
 In both cases, if `page-builder.db-wal` is still next to the database after the stop, copy it too, as
 `page-builder.db.before-update-wal`: it has the last saves.
 
+### To 1.0.0-rc.1
+
+Nothing to do from 0.2.1, and you can go back to it. Export a page again to get [forms](compatibility.md#exported-projects)
+that send: a project you exported before keeps the ones it has. From an older version, read the next sections too.
+
 ### To 0.2.1
 
 The server now refuses requests to a [name](#host-names) it does not know. Nothing changes if you open it on `localhost`,

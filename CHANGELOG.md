@@ -4,10 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-27
+
+A release candidate for 1.0: what changes until then are fixes. The database and the pages stay in the format of 0.2.1, so you can go back to it. Before you update from 0.2.0 or earlier, read [Update](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0-rc.1/docs/deploy.md#update).
+
 ### Added
 
 - **Forms that work in the exported project.** The newsletter and contact form blocks send what people type to the server of the project, which keeps it in `data/forms.jsonl`. The README of the project says how to read it and how to send it somewhere else. The panel of both blocks says so before you export. Until now these forms sent nothing.
-- [Compatibility](docs/compatibility.md): what stays the same between the versions of 1.x.
+- [Compatibility](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0-rc.1/docs/compatibility.md): what stays the same between the versions of 1.x.
 
 ### Changed
 
@@ -21,6 +25,8 @@ All notable changes to this project are documented here. The format follows [Kee
 ## [0.2.1] - 2026-12-27
 
 **If you open Itzamna by a name or an address other than `localhost` or the one in `PUBLIC_URL`, set `ALLOWED_HOSTS` before you update.** See [Host names](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.1/docs/deploy.md#host-names). The database does not change.
+
+This is a security release. The [notes of the release](https://github.com/The-Hades-Organization/Itzamna/releases/tag/v0.2.1) say who is affected.
 
 ### Added
 
