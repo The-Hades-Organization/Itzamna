@@ -104,7 +104,15 @@ fn vendor(dir: &Dir<'_>, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
 }
 
 /// Builds the zip of the project.
-pub fn export_zip(doc: &Document, options: ExportOptions) -> Result<Vec<u8>, ExportError> {
+///
+/// `images` are the uploaded images the page uses, each with the path the page asks for,
+/// such as `/images/x.png`. They are taken one at a time, so that only the zip is in
+/// memory and not a second copy of all of them.
+pub fn export_zip(
+    doc: &Document,
+    options: ExportOptions,
+    images: impl IntoIterator<Item = std::io::Result<(String, Vec<u8>)>>,
+) -> Result<Vec<u8>, ExportError> {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let opts = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
 
@@ -112,6 +120,14 @@ pub fn export_zip(doc: &Document, options: ExportOptions) -> Result<Vec<u8>, Exp
     for (path, content) in project_files(doc, options) {
         writer.start_file(format!("{root}/{path}"), opts)?;
         writer.write_all(&content)?;
+    }
+
+    // Already compressed. cargo-leptos serves what is in `public` from the root.
+    let stored = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for image in images {
+        let (path, bytes) = image?;
+        writer.start_file(format!("{root}/public{path}"), stored)?;
+        writer.write_all(&bytes)?;
     }
 
     Ok(writer.finish()?.into_inner())

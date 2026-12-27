@@ -29,6 +29,30 @@ pub enum ApiError {
     },
     /// The database reached the size the server allows.
     StorageFull,
+    /// The file is not an image of a type the server takes.
+    NotAnImage,
+    ImageTooLarge {
+        limit_kb: u32,
+    },
+    TooManyPixels {
+        limit_mp: u32,
+    },
+    /// The account has as many images as it may.
+    TooManyImages {
+        limit: u32,
+    },
+    /// The images of the account take all the space they may.
+    ImageSpaceFull {
+        limit_mb: u32,
+    },
+    /// The images of everybody take all the space the server gives them.
+    NoRoomForImages,
+    /// The server takes no images.
+    ImagesOff,
+    /// The images of the page are too much for one export.
+    ExportTooLarge {
+        limit_mb: u32,
+    },
     RateLimited {
         retry_after_secs: u32,
     },
@@ -53,6 +77,14 @@ impl ApiError {
             Self::TooManyPages { limit } => (m.error_too_many_pages)(*limit),
             Self::PageTooLarge { limit_kb } => (m.error_page_too_large)(*limit_kb),
             Self::StorageFull => m.error_storage_full.into(),
+            Self::NotAnImage => m.error_not_an_image.into(),
+            Self::ImageTooLarge { limit_kb } => (m.error_image_too_large)(*limit_kb),
+            Self::TooManyPixels { limit_mp } => (m.error_too_many_pixels)(*limit_mp),
+            Self::TooManyImages { limit } => (m.error_too_many_images)(*limit),
+            Self::ImageSpaceFull { limit_mb } => (m.error_image_space_full)(*limit_mb),
+            Self::NoRoomForImages => m.error_no_room_for_images.into(),
+            Self::ImagesOff => m.error_images_off.into(),
+            Self::ExportTooLarge { limit_mb } => (m.error_export_too_large)(*limit_mb),
             Self::RateLimited { retry_after_secs } => (m.error_rate_limited)(*retry_after_secs),
             Self::CrossSite | Self::Internal => m.error_internal.into(),
             Self::BrowserStorage => m.error_browser_storage.into(),
@@ -87,10 +119,19 @@ mod http {
                 Self::NotFound => StatusCode::NOT_FOUND,
                 Self::SignedOut => StatusCode::UNAUTHORIZED,
                 Self::NewerFormat => StatusCode::CONFLICT,
-                Self::CrossSite | Self::TooManyPages { .. } => StatusCode::FORBIDDEN,
-                Self::InvalidPage | Self::WrongConfirmation => StatusCode::UNPROCESSABLE_ENTITY,
-                Self::PageTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
-                Self::StorageFull => StatusCode::INSUFFICIENT_STORAGE,
+                Self::CrossSite
+                | Self::TooManyPages { .. }
+                | Self::TooManyImages { .. }
+                | Self::ImageSpaceFull { .. }
+                | Self::ImagesOff => StatusCode::FORBIDDEN,
+                Self::InvalidPage | Self::WrongConfirmation | Self::TooManyPixels { .. } => {
+                    StatusCode::UNPROCESSABLE_ENTITY
+                }
+                Self::NotAnImage => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                Self::PageTooLarge { .. }
+                | Self::ImageTooLarge { .. }
+                | Self::ExportTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+                Self::StorageFull | Self::NoRoomForImages => StatusCode::INSUFFICIENT_STORAGE,
                 Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
                 Self::BrowserStorage | Self::Protocol(_) => StatusCode::BAD_REQUEST,
                 Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,

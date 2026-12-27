@@ -81,6 +81,28 @@ pub static EN: Messages = Messages {
         )
     },
     error_storage_full: "the server is out of space. Export the page to keep your work.",
+    error_not_an_image: "this file is not a PNG, JPEG, GIF or WebP image.",
+    error_image_too_large: |limit_kb| {
+        format!("the image is too large. The limit is {}.", size(limit_kb))
+    },
+    error_too_many_pixels: |limit_mp| {
+        format!("the image has too many pixels. The limit is {limit_mp} megapixels.")
+    },
+    error_too_many_images: |limit| {
+        format!(
+            "your account reached the limit of {limit} images. An image that no page uses is deleted after a while."
+        )
+    },
+    error_image_space_full: |limit_mb| {
+        format!(
+            "the images in your account take all of its {limit_mb} MB. An image that no page uses is deleted after a while."
+        )
+    },
+    error_no_room_for_images: "the server has no room for more images. You can still use the address of an image.",
+    error_images_off: "this server does not take images. Use the address of an image.",
+    error_export_too_large: |limit_mb| {
+        format!("the images of this page are over the {limit_mb} MB of an export.")
+    },
     error_rate_limited: |seconds| format!("too many requests. Try again in {}.", duration(seconds)),
     error_internal: "the server had a problem. Try again in a moment.",
     error_browser_storage: "this browser did not keep the draft. Export the page or sign in to keep your work.",
@@ -462,6 +484,14 @@ fn field_kind(choice: FieldKind) -> &'static str {
         FieldKind::Email => "Email",
         FieldKind::Phone => "Phone",
         FieldKind::LongText => "Long text",
+    }
+}
+
+/// A limit in the unit people know it by.
+fn size(kb: u32) -> String {
+    match kb % 1024 {
+        0 => format!("{} MB", kb / 1024),
+        _ => format!("{kb} KB"),
     }
 }
 

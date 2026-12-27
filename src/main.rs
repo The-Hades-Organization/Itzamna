@@ -27,7 +27,7 @@ mod server {
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
     use std::time::Duration;
 
-    use itzamna::server::{AppState, AuthMode, BackupConfig, Store, router};
+    use itzamna::server::{AppState, AuthMode, BackupConfig, ImageLimits, Store, router};
     use leptos::logging::log;
     use leptos::prelude::*;
 
@@ -37,6 +37,7 @@ mod server {
     pub async fn run() -> Result<(), Box<dyn Error>> {
         let mode = AuthMode::from_vars(&env_var)?;
         let backups = BackupConfig::from_vars(&env_var)?;
+        let images = ImageLimits::from_vars(&env_var)?;
         let db_url = std::env::var("DATABASE_URL")
             .unwrap_or_else(|_| "sqlite://data/page-builder.db".to_string());
         let store = Store::open(&db_url)
@@ -51,7 +52,7 @@ mod server {
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
-        let app = AppState::new(store.clone(), mode);
+        let app = AppState::new(store.clone(), mode, images);
         app.start_maintenance(backups);
         log!("{}", app.describe());
         log!("listening on http://{addr}");

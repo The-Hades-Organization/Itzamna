@@ -81,6 +81,28 @@ pub static PT_BR: Messages = Messages {
         )
     },
     error_storage_full: "o servidor está sem espaço. Exporte a página para não perder o trabalho.",
+    error_not_an_image: "este arquivo não é uma imagem PNG, JPEG, GIF ou WebP.",
+    error_image_too_large: |limit_kb| {
+        format!("a imagem é grande demais. O limite é {}.", size(limit_kb))
+    },
+    error_too_many_pixels: |limit_mp| {
+        format!("a imagem tem pixels demais. O limite é {limit_mp} megapixels.")
+    },
+    error_too_many_images: |limit| {
+        format!(
+            "sua conta chegou ao limite de {limit} imagens. Uma imagem que nenhuma página usa é apagada depois de um tempo."
+        )
+    },
+    error_image_space_full: |limit_mb| {
+        format!(
+            "as imagens da sua conta ocupam todos os {limit_mb} MB dela. Uma imagem que nenhuma página usa é apagada depois de um tempo."
+        )
+    },
+    error_no_room_for_images: "o servidor não tem espaço para mais imagens. Você ainda pode usar o endereço de uma imagem.",
+    error_images_off: "este servidor não recebe imagens. Use o endereço de uma imagem.",
+    error_export_too_large: |limit_mb| {
+        format!("as imagens desta página passam dos {limit_mb} MB de uma exportação.")
+    },
     error_rate_limited: |seconds| {
         format!(
             "muitas requisições. Tente de novo em {}.",
@@ -467,6 +489,14 @@ fn field_kind(choice: FieldKind) -> &'static str {
         FieldKind::Email => "E-mail",
         FieldKind::Phone => "Telefone",
         FieldKind::LongText => "Texto longo",
+    }
+}
+
+/// A limit in the unit people know it by.
+fn size(kb: u32) -> String {
+    match kb % 1024 {
+        0 => format!("{} MB", kb / 1024),
+        _ => format!("{kb} KB"),
     }
 }
 

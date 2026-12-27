@@ -82,6 +82,16 @@ A page of a newer format is refused and left as it is. Reading what can be under
 
 The tables have a version of their own, in SQLite's `user_version`. The server does not start on a database whose number it does not know.
 
+### Images are for the editor, not for the internet
+
+Uploaded images are rows in SQLite, owned like the pages: `Images` can only be made from `Pages`, and every query has the owner. That keeps a backup in one file and lets an account go with everything it had.
+
+The server tells the type from the first bytes and reads the dimensions, but does not decode the pixels. It serves the image with the type it found. An image is only sent to its owner, for a page of the same site: a link to it, or another site showing it, gets a 404. Sending needs an account when there are accounts, so nobody can host files here anonymously.
+
+The address inside a page is `/images/<id>.<type>`. The export writes the file to `public/images`, which the exported project serves under that same path, so the page needs no rewriting.
+
+Nothing records which page uses which image. Once an hour the server looks for the addresses in the text of the pages and notes the images without a page; a week later it deletes them. The wait covers undo and the edits a browser has not been able to save.
+
 ### The interface and the page have separate languages
 
 The language of the interface comes from the `itzamna_locale` cookie, then from `Accept-Language`, then falls back to English. The server decides it and writes it to `<html lang>`, and the browser reads it from there, so the hydrated text always matches the one received. New pages and new blocks start in that language; changing it never touches text already written.

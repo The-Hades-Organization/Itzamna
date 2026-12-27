@@ -7,6 +7,7 @@
 
 mod accounts;
 mod backup;
+mod images;
 mod pages;
 
 use std::str::FromStr;
@@ -16,6 +17,7 @@ use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteSynchronous};
 
 pub use accounts::{Accounts, Identity, SESSION_DAYS, User};
+pub use images::{Images, StoredImage};
 pub use pages::Pages;
 pub(super) use pages::{Quota, new_id};
 
@@ -112,7 +114,8 @@ impl Store {
     pub(super) async fn count_everything(&self) -> usize {
         let rows: i64 = sqlx::query_scalar(
             "SELECT (SELECT count(*) FROM documents) + (SELECT count(*) FROM users)
-             + (SELECT count(*) FROM identities) + (SELECT count(*) FROM sessions)",
+             + (SELECT count(*) FROM identities) + (SELECT count(*) FROM sessions)
+             + (SELECT count(*) FROM images)",
         )
         .fetch_one(&self.pool)
         .await
@@ -156,6 +159,9 @@ async fn migrate(pool: &SqlitePool) -> Result<(), sqlx::Error> {
         sqlx::query(sql).execute(&mut *tx).await?;
     }
     sqlx::query(DOCUMENTS).execute(&mut *tx).await?;
+    for sql in images::IMAGES {
+        sqlx::query(sql).execute(&mut *tx).await?;
+    }
     let has_owner: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM pragma_table_info('documents') WHERE name = 'owner_id')",
     )

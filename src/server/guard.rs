@@ -11,13 +11,14 @@ use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use pb_model::{Document, Locale};
 
+use super::config::ImageLimits;
 use super::limiter::client_address;
 use super::store::{Accounts, Pages, Quota, SESSION_DAYS, User, new_id};
 use super::token::{Cookie, Token};
 use super::{AccountsMode, AppState};
 use crate::api::ApiError;
 use crate::api::account::{Account, Viewer};
-use crate::api::documents::{OpenDocument, Session};
+use crate::api::documents::{OpenDocument, Session, Uploads};
 
 /// Largest accepted request body when pages are shared. A full landing page is
 /// some 20 KB of JSON; the slack is for images pasted as `data:` URLs.
@@ -35,7 +36,10 @@ const DRAIN_BYTES: usize = 8 * 1024 * 1024;
 /// [`identify`] adds it to every request. Handlers have no other way to get
 /// [`Pages`].
 #[derive(Clone)]
-pub struct Access(Kind);
+pub struct Access {
+    kind: Kind,
+    images: Option<ImageLimits>,
+}
 
 #[derive(Clone)]
 enum Kind {
@@ -55,7 +59,7 @@ struct SignedIn {
 
 impl Access {
     pub fn pages(&self) -> Result<&Pages, ApiError> {
-        match &self.0 {
+        match &self.kind {
             Kind::Everybody(pages) => Ok(pages),
             Kind::SignedIn(signed_in) => Ok(&signed_in.pages),
             Kind::Guest => Err(ApiError::SignedOut),
@@ -68,11 +72,30 @@ impl Access {
     /// else since. Without this, what is on screen in the others would be stored in
     /// the wrong account.
     pub fn pages_of(&self, account: Option<&str>) -> Result<&Pages, ApiError> {
-        match (&self.0, account) {
+        match (&self.kind, account) {
             (Kind::SignedIn(signed_in), Some(id)) if signed_in.user.id() != id => {
                 Err(ApiError::SignedOut)
             }
             _ => self.pages(),
+        }
+    }
+
+    /// Stores an image for `account`. Without an account nobody can: whoever wants to use
+    /// the server to keep files has to say who they are, and has a limit.
+    pub async fn add_image(&self, account: Option<&str>, bytes: &[u8]) -> Result<String, ApiError> {
+        let pages = self.pages_of(account)?;
+        let limits = self.images.as_ref().ok_or(ApiError::ImagesOff)?;
+        pages.images().add(bytes, limits).await
+    }
+
+    /// Whether the editor can offer to send images.
+    fn uploads(&self) -> Uploads {
+        match (&self.images, &self.kind) {
+            (None, _) => Uploads::Off,
+            (Some(_), Kind::Guest) => Uploads::NeedAccount,
+            (Some(limits), _) => Uploads::Allowed {
+                max_kb: limits.max_image_kb,
+            },
         }
     }
 
@@ -91,7 +114,7 @@ impl Access {
     /// database.
     pub async fn open_latest(&self, locale: Locale) -> Result<Session, ApiError> {
         let starter = Document::starter_in(locale);
-        let (viewer, latest) = match &self.0 {
+        let (viewer, latest) = match &self.kind {
             Kind::Everybody(pages) => {
                 let page = pages.latest_or(&starter).await?;
                 (Viewer::Everybody, Some(page))
@@ -107,6 +130,7 @@ impl Access {
         };
         Ok(Session {
             viewer,
+            uploads: self.uploads(),
             saved: latest.is_some(),
             page: latest.unwrap_or_else(|| OpenDocument {
                 id: new_id(),
@@ -118,7 +142,7 @@ impl Access {
 
     /// Ends the session, and returns the cookie that makes the browser forget it.
     pub async fn sign_out(&self, everywhere: bool) -> Result<Option<HeaderValue>, ApiError> {
-        let Kind::SignedIn(signed_in) = &self.0 else {
+        let Kind::SignedIn(signed_in) = &self.kind else {
             return Ok(None);
         };
         if everywhere {
@@ -137,7 +161,7 @@ impl Access {
         &self,
         confirmation: &str,
     ) -> Result<Option<HeaderValue>, ApiError> {
-        let Kind::SignedIn(signed_in) = &self.0 else {
+        let Kind::SignedIn(signed_in) = &self.kind else {
             return Err(ApiError::SignedOut);
         };
         if !confirmation
@@ -187,7 +211,10 @@ pub async fn identify(State(app): State<AppState>, mut request: Request, next: N
             }
         }
     };
-    request.extensions_mut().insert(Access(kind));
+    request.extensions_mut().insert(Access {
+        kind,
+        images: app.images,
+    });
 
     let mut response = next.run(request).await;
     // Signing out sets this cookie too, and has the last word.
@@ -228,6 +255,10 @@ pub async fn limit_rate(State(app): State<AppState>, request: Request, next: Nex
             Some(&mode.requests)
         } else if path.starts_with("/export") {
             Some(&mode.exports)
+        } else if path == "/images" {
+            Some(&mode.new_images)
+        } else if path.starts_with("/images/") {
+            Some(&mode.image_views)
         } else if path.starts_with("/auth/") {
             Some(&mode.sign_ins)
         } else {
@@ -240,16 +271,26 @@ pub async fn limit_rate(State(app): State<AppState>, request: Request, next: Nex
     next.run(request).await
 }
 
-/// Refuses bodies larger than a page may be, with an answer the editor can show.
+/// Refuses bodies larger than a page or an image may be, with an answer the editor can
+/// show.
 pub async fn limit_body(State(app): State<AppState>, request: Request, next: Next) -> Response {
-    let limit = match &app.accounts {
-        Some(mode) => mode.limits.max_page_bytes(),
-        None => MAX_BODY_BYTES - ENVELOPE_BYTES,
+    let (limit, error) = if request.uri().path() == "/images" {
+        let Some(limits) = &app.images else {
+            return refuse(request, ApiError::ImagesOff).await;
+        };
+        let limit_kb = limits.max_image_kb;
+        (
+            limits.max_image_bytes(),
+            ApiError::ImageTooLarge { limit_kb },
+        )
+    } else {
+        let limit = match &app.accounts {
+            Some(mode) => mode.limits.max_page_bytes(),
+            None => MAX_BODY_BYTES - ENVELOPE_BYTES,
+        };
+        let limit_kb = (limit / 1024) as u32;
+        (limit + ENVELOPE_BYTES, ApiError::PageTooLarge { limit_kb })
     };
-    let error = ApiError::PageTooLarge {
-        limit_kb: (limit / 1024) as u32,
-    };
-    let limit = limit + ENVELOPE_BYTES;
 
     let declared = request
         .headers()

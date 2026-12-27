@@ -9,6 +9,8 @@ mod embedded;
 mod export;
 mod github;
 mod guard;
+mod image_type;
+mod images;
 mod limiter;
 mod store;
 #[cfg(test)]
@@ -26,7 +28,7 @@ use leptos::logging::{error, log};
 use leptos::prelude::*;
 use leptos_axum::{AxumRouteListing, LeptosRoutes, generate_route_list, site_pkg_dir_service};
 
-pub use config::{AuthMode, BackupConfig};
+pub use config::{AuthMode, BackupConfig, ImageLimits};
 pub use guard::Access;
 pub use store::{Pages, Store};
 
@@ -47,6 +49,8 @@ pub struct AppState {
     store: Store,
     /// `None` when everybody shares the same pages.
     accounts: Option<Arc<AccountsMode>>,
+    /// `None` when the server takes no images.
+    images: Option<ImageLimits>,
 }
 
 struct AccountsMode {
@@ -56,6 +60,8 @@ struct AccountsMode {
     exports: Limiter,
     sign_ins: Limiter,
     new_pages: Limiter,
+    new_images: Limiter,
+    image_views: Limiter,
 }
 
 impl AccountsMode {
@@ -68,13 +74,16 @@ impl AccountsMode {
             // Each sign-in takes two requests and makes the server talk to GitHub.
             sign_ins: Limiter::new(20, MINUTE),
             new_pages: Limiter::new(limits.new_pages_per_hour, 60 * MINUTE),
+            new_images: Limiter::new(limits.new_images_per_hour, 60 * MINUTE),
+            // A page can show many, but the browser keeps them.
+            image_views: Limiter::new(1200, MINUTE),
             limits,
         }
     }
 }
 
 impl AppState {
-    pub fn new(store: Store, mode: AuthMode) -> Self {
+    pub fn new(store: Store, mode: AuthMode, images: Option<ImageLimits>) -> Self {
         let accounts = match mode {
             AuthMode::Shared => None,
             AuthMode::Accounts(config) => {
@@ -87,7 +96,11 @@ impl AppState {
                 Some(Arc::new(AccountsMode::new(auth, config.limits)))
             }
         };
-        Self { store, accounts }
+        Self {
+            store,
+            accounts,
+            images,
+        }
     }
 
     /// The mode in a few words, for the startup log.
@@ -98,7 +111,8 @@ impl AppState {
         }
     }
 
-    /// Forgets expired sessions and makes backups, now and every hour.
+    /// Forgets expired sessions, deletes images nobody uses and makes backups, now and
+    /// every hour.
     pub fn start_maintenance(&self, backups: Option<BackupConfig>) {
         const EVERY: Duration = Duration::from_secs(60 * 60);
         let app = self.clone();
@@ -110,6 +124,11 @@ impl AppState {
                     && let Err(e) = app.store.accounts().remove_expired_sessions().await
                 {
                     error!("could not delete expired sessions: {e}");
+                }
+                match app.store.remove_unused_images().await {
+                    Ok(0) => {}
+                    Ok(removed) => log!("deleted {removed} images that no page uses"),
+                    Err(e) => error!("could not delete unused images: {e}"),
                 }
                 if let Some(config) = &backups {
                     match app.store.back_up_if_due(config).await {
@@ -154,6 +173,8 @@ pub fn router(options: LeptosOptions, app: AppState) -> Router {
     let router = Router::new()
         .route("/export", post(export::sent))
         .route("/export/{file}", get(export::stored))
+        .route("/images", post(images::upload))
+        .route("/images/{file}", get(images::show))
         .leptos_routes(&options, routes, {
             let options = options.clone();
             move || shell(options.clone())
