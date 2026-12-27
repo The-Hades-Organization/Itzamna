@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-27
+
+The second release candidate for 1.0, with what changed in 0.2.2. The database and the pages do not change. The [notes of the release](https://github.com/The-Hades-Organization/Itzamna/releases/tag/v1.0.0-rc.2) say who should update, and what to check in the projects you already exported.
+
+### Changed
+
+- The video in a page runs with the permissions a player needs, and no others.
+
+### Fixed
+
+- Each field takes the addresses that make sense in it. Videos and images take `http`, `https` and paths, images also take `data:image/`, and links take those of a site, `mailto:`, `tel:` and anchors. Any other counts as an empty field, also in pages you already saved.
+
 ## [1.0.0-rc.1] - 2026-12-27
 
 A release candidate for 1.0: what changes until then are fixes. The database and the pages stay in the format of 0.2.1, so you can go back to it. Before you update from 0.2.0 or earlier, read [Update](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0-rc.1/docs/deploy.md#update).
@@ -21,6 +33,18 @@ A release candidate for 1.0: what changes until then are fixes. The database and
 ### Fixed
 
 - Two images sent at the same time to the same block are both placed. The second one used to be refused.
+
+## [0.2.2] - 2026-12-27
+
+The database and the pages do not change. The [notes of the release](https://github.com/The-Hades-Organization/Itzamna/releases/tag/v0.2.2) say who should update, and what to check in the projects you already exported.
+
+### Changed
+
+- The video in a page runs with the permissions a player needs, and no others.
+
+### Fixed
+
+- Each field takes the addresses that make sense in it. Videos and images take `http`, `https` and paths, images also take `data:image/`, and links take those of a site, `mailto:`, `tel:` and anchors. Any other counts as an empty field, also in pages you already saved.
 
 ## [0.2.1] - 2026-12-27
 

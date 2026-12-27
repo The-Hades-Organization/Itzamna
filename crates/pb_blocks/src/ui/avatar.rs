@@ -6,6 +6,8 @@
 use leptos::prelude::*;
 use tw_merge::tw_merge;
 
+use crate::url::safe_image;
+
 /// Initials of a name: the first letter of the first and of the last word.
 fn initials(name: &str) -> String {
     let mut words = name.split_whitespace().filter(|w| !w.is_empty());
@@ -29,7 +31,7 @@ pub fn Avatar(
 ) -> impl IntoView {
     let class = tw_merge!("size-10 shrink-0 overflow-hidden rounded-full", class);
 
-    match url.filter(|u| !u.is_empty()) {
+    match url.map(safe_image).filter(|u| !u.is_empty()) {
         Some(src) => view! {
             <img
                 src=src

@@ -6,6 +6,7 @@ use crate::editable::Text;
 use crate::hint::MissingImage;
 use crate::icon::Icon;
 use crate::ui::{Container, Section, SectionHeading};
+use crate::url::safe_image;
 
 /// The classes of one tab, spelled out.
 ///
@@ -159,7 +160,7 @@ pub fn FeatureTabs(block: BlockId, props: FeatureTabsData) -> impl IntoView {
                                             </ul>
                                         </div>
                                         <div class="aspect-video overflow-hidden rounded-xl border border-border bg-muted">
-                                            {match tab.image_url.filter(|u| !u.is_empty()) {
+                                            {match tab.image_url.map(safe_image).filter(|u| !u.is_empty()) {
                                                 Some(src) => {
                                                     view! {
                                                         <img

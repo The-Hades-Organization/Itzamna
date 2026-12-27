@@ -5,7 +5,7 @@ use pb_model::blocks::VideoProps as VideoData;
 use crate::editable::Text;
 use crate::icon::Play;
 use crate::ui::{Container, Section, SectionHeading};
-use crate::url::safe_url;
+use crate::url::{safe_frame, safe_image};
 
 #[component]
 pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
@@ -18,6 +18,7 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
         ratio,
         caption,
     } = props;
+    let embed_url = safe_frame(embed_url);
     let frame_title = title.clone();
     let frame = format!(
         "relative overflow-hidden rounded-2xl border border-border bg-muted {}",
@@ -44,6 +45,7 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
                             view! {
                                 <>
                                     {thumbnail_url
+                                        .map(safe_image)
                                         .filter(|u| !u.is_empty())
                                         .map(|src| {
                                             view! {
@@ -66,7 +68,10 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
                         } else {
                             view! {
                                 <iframe
-                                    src=safe_url(embed_url)
+                                    // What a player needs to run, to keep its settings and
+                                    // to open its site in another tab.
+                                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                                    src=embed_url
                                     title=frame_title
                                     allowfullscreen="true"
                                     class="size-full border-0"
