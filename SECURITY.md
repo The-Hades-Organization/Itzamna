@@ -14,7 +14,7 @@ Include the version or the commit, the steps that reproduce the problem, what ha
 
 ## Supported versions
 
-Itzamna is pre-1.0. Security fixes go to `main` and to a new release. Only the latest release is supported.
+Security fixes go to `main` and to a new release. Only the latest release is supported.
 
 ## What is in scope
 
@@ -47,7 +47,7 @@ Inclua a versão ou o commit, os passos que reproduzem o problema, o que acontec
 
 ## Versões suportadas
 
-O Itzamna está antes da 1.0. As correções de segurança entram na `main` e numa release nova. Só a release mais recente tem suporte.
+As correções de segurança entram na `main` e numa release nova. Só a release mais recente tem suporte.
 
 ## O que está no escopo
 

@@ -1174,7 +1174,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "itzamna"
-version = "0.2.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "axum",
  "console_error_panic_hook",
@@ -1690,7 +1690,7 @@ checksum = "df94ce210e5bc13cb6651479fa48d14f601d9858cfe0467f43ae157023b938d3"
 
 [[package]]
 name = "pb_blocks"
-version = "0.2.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "leptos",
  "pb_model",
@@ -1701,7 +1701,7 @@ dependencies = [
 
 [[package]]
 name = "pb_export"
-version = "0.2.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "include_dir",
  "pb_model",
@@ -1712,14 +1712,14 @@ dependencies = [
 
 [[package]]
 name = "pb_i18n"
-version = "0.2.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "pb_model",
 ]
 
 [[package]]
 name = "pb_model"
-version = "0.2.1"
+version = "1.0.0-rc.1"
 dependencies = [
  "serde",
  "serde_json",

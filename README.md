@@ -22,7 +22,7 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
-> Itzamna is pre-1.0. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
+> Itzamna is close to 1.0: 1.0.0-rc.1 is a release candidate, on the [releases page](https://github.com/The-Hades-Organization/Itzamna/releases), and the release binary below is the latest stable version. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
 >
 > - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
 > - **Still open:** ways to sign in other than GitHub. In the exported project, the newsletter and contact form blocks keep what people send in a file on your server, and notify nobody.
