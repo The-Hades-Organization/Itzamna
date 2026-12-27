@@ -22,10 +22,10 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
-> Itzamna is pre-1.0: the format of saved pages can still change between versions. Before you update, stop Itzamna and copy the database.
+> Itzamna is pre-1.0. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
 >
-> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
-> - **Still open:** image upload (images are referenced by URL), and ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
+> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
+> - **Still open:** ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
 
 ## Quick start
 
@@ -34,14 +34,14 @@ It is for Rust developers who want to assemble a page visually and still own ord
 The [latest release](https://github.com/The-Hades-Organization/Itzamna/releases/latest) has one Linux x86_64 file with everything inside. It needs glibc 2.34 or newer, as in Debian 12 and Ubuntu 22.04.
 
 ```sh
-base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.1.0
-curl -fL --remote-name-all "$base/itzamna-0.1.0-x86_64" "$base/SHA256SUMS"
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.0
+curl -fL --remote-name-all "$base/itzamna-0.2.0-x86_64" "$base/SHA256SUMS"
 sha256sum --check SHA256SUMS
-chmod +x itzamna-0.1.0-x86_64
-./itzamna-0.1.0-x86_64       # http://127.0.0.1:3000
+chmod +x itzamna-0.2.0-x86_64
+./itzamna-0.2.0-x86_64       # http://127.0.0.1:3000
 ```
 
-This starts the default mode, which has no login and listens only on your machine. To use another port and stay local, set both variables: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.1.0-x86_64`. Read the warning above before you open it to other people.
+This starts the default mode, which has no login and listens only on your machine. To use another port and stay local, set both variables: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.0-x86_64`. Read the warning above before you open it to other people.
 
 ### From source
 
@@ -78,7 +78,7 @@ The canvas and the exported page render the same `pb_blocks` crate, so the block
 
 With `AUTH_MODE=accounts`, a page belongs to the account that created it and nobody else can open it. An account is a GitHub user: the same person finds the same pages in any browser. Itzamna asks GitHub for no permission and keeps only the user's numeric id and login.
 
-Without signing in you can try the editor and export the result. That draft stays in your browser, and moves to your account when you sign in. Pages are never deleted by themselves, only by their owner.
+Without signing in you can try the editor and export the result. That draft stays in your browser, and moves to your account when you sign in. Sending images needs an account. Pages are never deleted by themselves, only by their owner.
 
 If you lose access to your GitHub user, you lose access to your pages here. Export the ones that matter.
 
