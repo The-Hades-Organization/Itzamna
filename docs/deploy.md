@@ -21,7 +21,7 @@ give it a public address, turn on [accounts](#accounts-with-github).
 | `BACKUP_DIR` | none | Directory for [automatic backups](#backups). Without it there are none. |
 | `BACKUP_EVERY_HOURS` | `24` | Time between backups. |
 | `BACKUP_KEEP` | `7` | Backups kept. The oldest ones are deleted. |
-| `IMAGE_UPLOADS` | `on` | `off` refuses new [images](#images). Those already stored keep working. |
+| `IMAGE_UPLOADS` | `on` with accounts or on loopback, `off` otherwise | `off` refuses new [images](#images). Those already stored keep working. |
 | `MAX_IMAGE_KB` | `2048` | Size of one image. |
 | `MAX_IMAGES_MB` | `256` | Space of all images together. |
 
@@ -249,9 +249,12 @@ SVG included. Images are stored in the database, so backups have them, and go in
 `public/images`.
 
 - **Who can send.** With accounts, only people who are signed in. In the `shared` mode, everybody who reaches the
-  server, up to `MAX_IMAGES_MB` in total. Set `IMAGE_UPLOADS=off` if strangers can reach a shared server.
+  server, up to `MAX_IMAGES_MB` in total. That is why uploads start off when such a server listens beyond its own
+  machine, which includes Docker. If only people you trust reach it, set `IMAGE_UPLOADS=on`. If a proxy opens to
+  strangers a shared server on loopback, set `off`.
 - **Who can see.** Only the account that sent the image. The server also refuses to open it from a link or for another
-  site, so the server does not work as a host for files. The published page has to come from the exported project.
+  site, so the server does not work as a host for files. That relies on headers that browsers only send over HTTPS or
+  to their own machine, so on a network without HTTPS a link does open the image. The published page has to come from the exported project.
 - **When they are deleted.** An image that no page has used for 7 days is deleted. If the limit is reached, those unused
   for a day go at once. Deleting an account deletes its images.
 - **What is stored.** The file as it was sent, including the metadata, which in a photo can say where it was taken.
@@ -321,7 +324,7 @@ image had 167 MB.
 The [`render.yaml`](../render.yaml) blueprint builds the same image:
 
 1. In the Render dashboard, choose **New > Blueprint** and select the repository.
-2. Confirm. The blueprint already sets `DATABASE_URL`, and Render sets `PORT`.
+2. Confirm. The blueprint already sets `DATABASE_URL` and turns [image](#images) uploads off, and Render sets `PORT`.
 
 The result is a public address with no login, so use it only for a demo, or add the variables of
 [accounts](#accounts-with-github).

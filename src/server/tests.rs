@@ -796,6 +796,14 @@ async fn an_image_belongs_to_the_account_that_sent_it() {
     assert!(shown.header("cache-control").starts_with("private"));
     assert_eq!(ana.upload(image.clone()).await.json::<String>(), url);
 
+    // One that is read in several pieces.
+    let mut long = samples::png(5, 5);
+    long.extend((0..400_000u32).map(|n| (n % 251) as u8));
+    let address: String = ana.upload(long.clone()).await.json();
+    let shown = ana.get(&address).await;
+    assert_eq!(shown.header("content-length"), long.len().to_string());
+    assert!(shown.body == long, "the pieces do not add up");
+
     // The same bytes from another account do not reveal that they are already here.
     let own: String = bia.upload(image.clone()).await.json();
     assert_ne!(own, url);
@@ -881,6 +889,11 @@ async fn images_have_limits_and_a_rate() {
     };
     let server = server_with_images(limits.clone(), Some(images)).await;
     let mut ana = server.signed_in(1).await;
+    // What another site can make a browser ask for does not count.
+    for _ in 0..10 {
+        let reply = ana.get("/images").await;
+        assert_eq!(reply.status, StatusCode::METHOD_NOT_ALLOWED);
+    }
     let mut big = samples::png(3, 5);
     big.resize(8 * 1024, 0);
     let first = ana.upload(big.clone()).await;

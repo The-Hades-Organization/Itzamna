@@ -3,7 +3,9 @@
 //! They live in the database with the pages, so that a backup is still one file and
 //! deleting an account still takes everything with it.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use futures_util::TryStreamExt;
 use pb_model::Document;
@@ -28,6 +30,13 @@ const GRACE: &str = "-7 days";
 /// The same when there is no room for a new image.
 const GRACE_WHEN_FULL: &str = "-1 day";
 
+/// Looking for room reads every page of the owner while nobody else can save, so a full
+/// owner cannot ask for it again before this.
+const BETWEEN_SWEEPS: Duration = Duration::from_secs(10 * 60);
+
+/// How much of an image is read at a time.
+const PIECE: usize = 128 * 1024;
+
 pub(super) const IMAGES: [&str; 3] = [
     // `space` is what the row takes in the file, and `unused_since` is when it was
     // first seen that no page has it.
@@ -51,6 +60,36 @@ pub(super) const IMAGES: [&str; 3] = [
 pub struct Images {
     pool: SqlitePool,
     owner: Option<String>,
+    sweeps: Sweeps,
+}
+
+/// When each owner last had the images looked through for want of room.
+#[derive(Clone, Default)]
+pub(super) struct Sweeps(Arc<Mutex<HashMap<Option<String>, Instant>>>);
+
+impl Sweeps {
+    fn may_start(&self, owner: &Option<String>) -> bool {
+        let mut last = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        last.retain(|_, at| at.elapsed() < BETWEEN_SWEEPS);
+        if last.contains_key(owner) {
+            return false;
+        }
+        last.insert(owner.clone(), Instant::now());
+        true
+    }
+
+    #[cfg(test)]
+    pub(super) fn forget(&self) {
+        self.0.lock().unwrap().clear();
+    }
+}
+
+/// An image that can be read.
+#[derive(Clone)]
+pub struct FoundImage {
+    id: String,
+    pub kind: ImageType,
+    pub length: usize,
 }
 
 /// An image without its bytes.
@@ -74,6 +113,7 @@ impl Pages {
         Images {
             pool: self.pool.clone(),
             owner: self.owner.clone(),
+            sweeps: self.sweeps.clone(),
         }
     }
 }
@@ -116,7 +156,9 @@ impl Images {
         }
 
         let mut fits = self.check_room(&mut tx, space, limits).await;
-        if matches!(&fits, Err(error) if *error != ApiError::Internal) {
+        if matches!(&fits, Err(error) if *error != ApiError::Internal)
+            && self.sweeps.may_start(&self.owner)
+        {
             sweep(&mut tx, self.owner.as_deref(), GRACE_WHEN_FULL)
                 .await
                 .map_err(ApiError::internal)?;
@@ -182,15 +224,15 @@ impl Images {
     }
 
     /// The image behind a file name such as `<id>.png`.
-    pub async fn find(&self, file: &str) -> Result<Option<(ImageType, Vec<u8>)>, ApiError> {
+    pub async fn find(&self, file: &str) -> Result<Option<FoundImage>, ApiError> {
         let Some((id, extension)) = file.split_once('.') else {
             return Ok(None);
         };
         let Some(kind) = ImageType::from_extension(extension) else {
             return Ok(None);
         };
-        let bytes: Option<Vec<u8>> = sqlx::query_scalar(
-            "SELECT bytes FROM images WHERE owner_id IS ? AND id = ? AND kind = ?",
+        let length: Option<i64> = sqlx::query_scalar(
+            "SELECT length(bytes) FROM images WHERE owner_id IS ? AND id = ? AND kind = ?",
         )
         .bind(&self.owner)
         .bind(id)
@@ -198,7 +240,24 @@ impl Images {
         .fetch_optional(&self.pool)
         .await
         .map_err(ApiError::internal)?;
-        Ok(bytes.map(|bytes| (kind, bytes)))
+        Ok(length.map(|length| FoundImage {
+            id: id.into(),
+            kind,
+            length: length as usize,
+        }))
+    }
+
+    /// Up to [`PIECE`] bytes of `image` after the first `from`. Nothing if it was deleted
+    /// meanwhile.
+    pub async fn piece(&self, image: &FoundImage, from: usize) -> Result<Vec<u8>, sqlx::Error> {
+        sqlx::query_scalar("SELECT substr(bytes, ?, ?) FROM images WHERE owner_id IS ? AND id = ?")
+            .bind(from as i64 + 1)
+            .bind(PIECE as i64)
+            .bind(&self.owner)
+            .bind(&image.id)
+            .fetch_optional(&self.pool)
+            .await
+            .map(Option::unwrap_or_default)
     }
 
     /// The bytes of `image`, unless it was deleted meanwhile.
@@ -263,6 +322,8 @@ async fn sweep(tx: &mut Tx, owner: Option<&str>, grace: &str) -> Result<u64, sql
     if images.is_empty() {
         return Ok(0);
     }
+    // Only ids of images are kept: a page can name any number of others.
+    let known: HashSet<&str> = images.iter().map(|(id, _)| id.as_str()).collect();
     let mut used = HashSet::new();
     {
         let mut pages =
@@ -270,11 +331,11 @@ async fn sweep(tx: &mut Tx, owner: Option<&str>, grace: &str) -> Result<u64, sql
                 .bind(owner)
                 .fetch(&mut **tx);
         while let Some(json) = pages.try_next().await? {
-            used.extend(ids_in(&json).map(str::to_owned));
+            used.extend(ids_in(&json).filter_map(|id| known.get(id).copied()));
         }
     }
-    for (id, marked) in images {
-        let sql = match (used.contains(&id), marked) {
+    for (id, marked) in &images {
+        let sql = match (used.contains(id.as_str()), *marked) {
             (true, true) => "UPDATE images SET unused_since = NULL WHERE id = ?",
             (false, false) => "UPDATE images SET unused_since = datetime('now') WHERE id = ?",
             _ => continue,

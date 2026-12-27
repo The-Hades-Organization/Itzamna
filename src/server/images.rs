@@ -6,11 +6,12 @@
 
 use std::collections::HashMap;
 
-use axum::body::Bytes;
+use axum::body::{Body, Bytes};
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
+use futures_util::stream;
 
 use super::Access;
 use crate::api::ApiError;
@@ -35,22 +36,46 @@ pub async fn show(
         return Err(ApiError::NotFound);
     }
     let images = access.pages().map_err(|_| ApiError::NotFound)?.images();
-    let (kind, bytes) = images.find(&file).await?.ok_or(ApiError::NotFound)?;
-    Ok((
-        [
-            (header::CONTENT_TYPE, kind.content_type()),
-            // An address never gets another image. `private` and `vary` keep it away
-            // from proxies and from the next account in the same browser.
-            (header::CACHE_CONTROL, "private, max-age=86400, immutable"),
-            (header::VARY, "cookie, sec-fetch-site, sec-fetch-dest"),
-        ],
-        bytes,
-    )
-        .into_response())
+    let image = images.find(&file).await?.ok_or(ApiError::NotFound)?;
+    let length = image.length;
+    let headers = [
+        (header::CONTENT_TYPE, image.kind.content_type().to_string()),
+        (header::CONTENT_LENGTH, length.to_string()),
+        // An address never gets another image. `private` and `vary` keep it away from
+        // proxies and from the next account in the same browser.
+        (
+            header::CACHE_CONTROL,
+            "private, max-age=86400, immutable".into(),
+        ),
+        (
+            header::VARY,
+            "cookie, sec-fetch-site, sec-fetch-dest".into(),
+        ),
+    ];
+    // Read as it is sent. Whole images would let a few connections that never read
+    // fill the memory.
+    let pieces = stream::try_unfold(0, move |sent| {
+        let (images, image) = (images.clone(), image.clone());
+        async move {
+            if sent >= length {
+                return Ok(None);
+            }
+            match images.piece(&image, sent).await {
+                Ok(piece) if !piece.is_empty() => {
+                    let sent = sent + piece.len();
+                    Ok(Some((piece, sent)))
+                }
+                Ok(_) => Err(std::io::Error::other("the image was deleted meanwhile")),
+                Err(e) => Err(std::io::Error::other(e)),
+            }
+        }
+    });
+    Ok((headers, Body::from_stream(pieces)).into_response())
 }
 
-/// Refuses links to an image and other sites that show it. Every current browser sends
-/// these headers and no script can change them.
+/// Refuses links to an image and other sites that show it. Browsers send these headers
+/// over HTTPS and to their own machine, and no script can change them. Over plain HTTP
+/// in a network they do not, and then only `cross-origin-resource-policy` is left.
 fn is_for_a_page_of_this_site(headers: &HeaderMap) -> bool {
     let is = |name, allowed: &[&str]| {
         headers

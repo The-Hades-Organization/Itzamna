@@ -37,7 +37,6 @@ mod server {
     pub async fn run() -> Result<(), Box<dyn Error>> {
         let mode = AuthMode::from_vars(&env_var)?;
         let backups = BackupConfig::from_vars(&env_var)?;
-        let images = ImageLimits::from_vars(&env_var)?;
         let db_url = std::env::var("DATABASE_URL")
             .unwrap_or_else(|_| "sqlite://data/page-builder.db".to_string());
         let store = Store::open(&db_url)
@@ -48,6 +47,11 @@ mod server {
         let (host, port) = (env_var("HOST"), env_var("PORT"));
         options.site_addr = listen_addr(options.site_addr, host.as_deref(), port.as_deref())?;
         let addr = options.site_addr;
+        let known_people = matches!(mode, AuthMode::Accounts(_)) || addr.ip().is_loopback();
+        let images = ImageLimits::from_vars(&env_var, known_people)?;
+        if images.is_none() {
+            log!("image uploads are off; IMAGE_UPLOADS=on turns them on");
+        }
 
         let listener = tokio::net::TcpListener::bind(addr)
             .await

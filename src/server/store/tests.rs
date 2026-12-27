@@ -750,6 +750,7 @@ async fn image_count(store: &Store) -> i64 {
 
 /// Moves the clock of the images that no page uses.
 async fn a_week_goes_by(store: &Store) {
+    store.sweeps.forget();
     run(
         store,
         "UPDATE images SET unused_since = datetime(unused_since, '-8 days')",
@@ -808,6 +809,10 @@ async fn images_have_a_limit_of_their_own_and_make_room_when_full() {
     images.add(&samples::png(2, 2), &limits).await.unwrap();
     let third = samples::png(3, 3);
     let full = Err(ApiError::TooManyImages { limit: 2 });
+    assert_eq!(images.add(&third, &limits).await, full);
+    // Looking for room again has to wait, even if now there would be some.
+    let old = "UPDATE images SET unused_since = datetime('now', '-2 days')";
+    run(&store, old).await;
     assert_eq!(images.add(&third, &limits).await, full);
     // One that is already there takes nothing.
     assert!(images.add(&samples::png(2, 2), &limits).await.is_ok());
@@ -873,6 +878,6 @@ async fn images_go_with_the_backup_and_with_the_account() {
     let (_, same) = sign_in(&restored, "1").await;
     let file = url.strip_prefix("/images/").unwrap();
     let images = restored.pages_of(&same, quota()).images();
-    let (_, bytes) = images.find(file).await.unwrap().unwrap();
-    assert_eq!(bytes, image);
+    let found = images.find(file).await.unwrap().unwrap();
+    assert_eq!(images.piece(&found, 0).await.unwrap(), image);
 }

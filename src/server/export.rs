@@ -1,6 +1,7 @@
 //! The download of the generated project.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::Extension;
@@ -27,6 +28,10 @@ static IMAGE_MEMORY: Semaphore = Semaphore::const_new(MAX_IMAGES_MB as usize * 3
 
 /// The most that the images of one export may take.
 const MAX_IMAGES_MB: u32 = 64;
+
+/// Who has an export with images under way. Each has one at a time, so that a few that
+/// never read their download cannot take [`IMAGE_MEMORY`] from everybody.
+static WITH_IMAGES: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 /// How long an export waits for the memory of others, a browser may take without
 /// reading anything, and a whole download may last.
@@ -84,7 +89,11 @@ async fn zip(
         Ok(pages) => {
             let images = pages.images();
             let used = images.used_by(&doc).await?;
-            let memory = reserve(&used).await?;
+            let memory = if used.is_empty() {
+                None
+            } else {
+                Some((Turn::take(access.client())?, reserve(&used).await?))
+            };
             (Some((images, used)), memory)
         }
         Err(_) => (None, None),
@@ -93,17 +102,19 @@ async fn zip(
     let permit = EXPORTS.acquire().await.map_err(ApiError::internal)?;
     let server = tokio::runtime::Handle::current();
     // Compressing takes milliseconds of pure CPU, long enough to stall the
-    // other requests on this worker.
-    let bytes = tokio::task::spawn_blocking(move || {
+    // other requests on this worker. The permits go along, because this goes on even
+    // when the browser gives up and the request is dropped.
+    let (bytes, memory) = tokio::task::spawn_blocking(move || {
         let images = images
             .into_iter()
             .flat_map(|(images, used)| read_all(images, used, server.clone()));
-        export_zip(&doc, options, images)
+        let bytes = export_zip(&doc, options, images);
+        drop(permit);
+        bytes.map(|bytes| (bytes, memory))
     })
     .await
     .map_err(|e| ApiError::internal(format!("export panicked: {e}")))?
     .map_err(|e| ApiError::internal(format!("export failed: {e}")))?;
-    drop(permit);
 
     Ok(match memory {
         None => (headers, bytes).into_response(),
@@ -115,11 +126,31 @@ async fn zip(
     })
 }
 
-/// Waits until there is memory for `images`. `None` when there are none.
-async fn reserve(images: &[StoredImage]) -> Result<Option<SemaphorePermit<'static>>, ApiError> {
-    if images.is_empty() {
-        return Ok(None);
+/// The only export with images that somebody may have at a time, until it is dropped.
+struct Turn(String);
+
+impl Turn {
+    fn take(client: String) -> Result<Self, ApiError> {
+        let mut busy = WITH_IMAGES.lock().unwrap_or_else(PoisonError::into_inner);
+        if busy.get_or_insert_default().insert(client.clone()) {
+            Ok(Self(client))
+        } else {
+            Err(ApiError::RateLimited {
+                retry_after_secs: WAIT.as_secs() as u32,
+            })
+        }
     }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        let mut busy = WITH_IMAGES.lock().unwrap_or_else(PoisonError::into_inner);
+        busy.get_or_insert_default().remove(&self.0);
+    }
+}
+
+/// Waits until there is memory for `images`.
+async fn reserve(images: &[StoredImage]) -> Result<SemaphorePermit<'static>, ApiError> {
     let total: i64 = images.iter().map(|image| image.space).sum();
     let mb = u32::try_from(total / (1024 * 1024) + 1).unwrap_or(u32::MAX);
     if mb > MAX_IMAGES_MB {
@@ -128,7 +159,7 @@ async fn reserve(images: &[StoredImage]) -> Result<Option<SemaphorePermit<'stati
         });
     }
     match tokio::time::timeout(WAIT, IMAGE_MEMORY.acquire_many(mb)).await {
-        Ok(permit) => permit.map(Some).map_err(ApiError::internal),
+        Ok(permit) => permit.map_err(ApiError::internal),
         Err(_) => Err(ApiError::RateLimited {
             retry_after_secs: WAIT.as_secs() as u32,
         }),
@@ -151,7 +182,7 @@ fn read_all(
 /// A body that gives its memory back when it was sent, or when the browser stops
 /// reading. It runs in a task of its own because nothing asks a body for more while a
 /// connection is stuck.
-fn send(bytes: Bytes, memory: SemaphorePermit<'static>) -> Body {
+fn send(bytes: Bytes, memory: impl Send + 'static) -> Body {
     const CHUNK: usize = 256 * 1024;
     let (sender, receiver) = mpsc::channel::<std::io::Result<Bytes>>(1);
     tokio::spawn(async move {
@@ -178,6 +209,15 @@ fn send(bytes: Bytes, memory: SemaphorePermit<'static>) -> Body {
 mod tests {
     use super::*;
 
+    #[test]
+    fn each_has_one_export_with_images_at_a_time() {
+        let first = Turn::take("turn-a".into()).ok().unwrap();
+        assert!(Turn::take("turn-a".into()).is_err());
+        assert!(Turn::take("turn-b".into()).is_ok());
+        drop(first);
+        assert!(Turn::take("turn-a".into()).is_ok());
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_browser_that_stops_reading_gives_the_memory_back() {
         static MEMORY: Semaphore = Semaphore::const_new(1);
@@ -189,10 +229,8 @@ mod tests {
 
         let stuck = send(zip, MEMORY.acquire().await.unwrap());
         assert!(MEMORY.try_acquire().is_err());
-        tokio::time::timeout(2 * STALLED, MEMORY.acquire())
-            .await
-            .expect("the memory is still taken")
-            .unwrap();
+        let again = tokio::time::timeout(2 * STALLED, MEMORY.acquire()).await;
+        assert!(again.is_ok(), "the memory is still taken");
         drop(stuck);
     }
 }

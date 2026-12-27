@@ -8,6 +8,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
 use super::User;
+use super::images::Sweeps;
 use crate::api::ApiError;
 use crate::api::documents::{DocumentSummary, OpenDocument, Saved};
 
@@ -38,6 +39,7 @@ pub struct Quota {
 pub struct Pages {
     pub(super) pool: SqlitePool,
     pub(super) owner: Option<String>,
+    pub(super) sweeps: Sweeps,
     /// `None` for shared pages.
     quota: Option<Quota>,
 }
@@ -45,18 +47,20 @@ pub struct Pages {
 pub(super) type Tx = Transaction<'static, Sqlite>;
 
 impl Pages {
-    pub(super) fn shared(pool: SqlitePool) -> Self {
+    pub(super) fn shared(pool: SqlitePool, sweeps: Sweeps) -> Self {
         Self {
             pool,
             owner: None,
+            sweeps,
             quota: None,
         }
     }
 
-    pub(super) fn owned(pool: SqlitePool, user: &User, quota: Quota) -> Self {
+    pub(super) fn owned(pool: SqlitePool, sweeps: Sweeps, user: &User, quota: Quota) -> Self {
         Self {
             pool,
             owner: Some(user.id().into()),
+            sweeps,
             quota: Some(quota),
         }
     }

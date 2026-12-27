@@ -60,8 +60,10 @@ impl Default for ImageLimits {
 }
 
 impl ImageLimits {
-    /// `None` when the server takes no images.
-    pub fn from_vars(var: Vars) -> Result<Option<Self>, String> {
+    /// `None` when the server takes no images. `known_people` is whether whoever sends one
+    /// has an account or is on this machine: a server open to strangers would store files
+    /// for anybody, so there it has to be asked for.
+    pub fn from_vars(var: Vars, known_people: bool) -> Result<Option<Self>, String> {
         let defaults = Self::default();
         let limits = Self {
             max_image_kb: positive(var, "MAX_IMAGE_KB", defaults.max_image_kb)?,
@@ -70,7 +72,8 @@ impl ImageLimits {
             max_all_images_mb: positive(var, "MAX_IMAGES_MB", defaults.max_all_images_mb)?,
         };
         match var("IMAGE_UPLOADS").as_deref() {
-            None | Some("on") => Ok(Some(limits)),
+            None => Ok(known_people.then_some(limits)),
+            Some("on") => Ok(Some(limits)),
             Some("off") => Ok(None),
             Some(other) => Err(format!("IMAGE_UPLOADS is neither on nor off: {other:?}")),
         }
@@ -330,8 +333,16 @@ mod tests {
     #[test]
     fn images_can_be_turned_off_but_not_by_a_typo() {
         let read = |name: &'static str, value: &'static str| {
-            ImageLimits::from_vars(&|asked| (asked == name).then(|| value.to_string()))
+            ImageLimits::from_vars(&|asked| (asked == name).then(|| value.to_string()), true)
         };
+        let open = |value: Option<&str>| {
+            ImageLimits::from_vars(
+                &|asked| value.filter(|_| asked == "IMAGE_UPLOADS").map(Into::into),
+                false,
+            )
+        };
+        assert_eq!(open(None), Ok(None), "strangers can send");
+        assert_eq!(open(Some("on")), Ok(Some(ImageLimits::default())));
         assert_eq!(read("", ""), Ok(Some(ImageLimits::default())));
         assert_eq!(read("IMAGE_UPLOADS", "off"), Ok(None));
         assert!(read("IMAGE_UPLOADS", "false").is_err());

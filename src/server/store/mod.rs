@@ -70,6 +70,7 @@ const SCHEMA: i64 = 1;
 #[derive(Clone)]
 pub struct Store {
     pool: SqlitePool,
+    sweeps: images::Sweeps,
 }
 
 impl Store {
@@ -101,7 +102,10 @@ impl Store {
             .await?;
 
         migrate(&pool).await?;
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            sweeps: images::Sweeps::default(),
+        })
     }
 
     /// Closes the connections, which also folds the WAL back into the database file.
@@ -129,12 +133,12 @@ impl Store {
 
     /// The pages everybody shares.
     pub fn shared_pages(&self) -> Pages {
-        Pages::shared(self.pool.clone())
+        Pages::shared(self.pool.clone(), self.sweeps.clone())
     }
 
     /// The pages of one account. A [`User`] only comes from a valid session.
     pub(super) fn pages_of(&self, user: &User, quota: Quota) -> Pages {
-        Pages::owned(self.pool.clone(), user, quota)
+        Pages::owned(self.pool.clone(), self.sweeps.clone(), user, quota)
     }
 }
 

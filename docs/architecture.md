@@ -86,7 +86,9 @@ The tables have a version of their own, in SQLite's `user_version`. The server d
 
 Uploaded images are rows in SQLite, owned like the pages: `Images` can only be made from `Pages`, and every query has the owner. That keeps a backup in one file and lets an account go with everything it had.
 
-The server tells the type from the first bytes and reads the dimensions, but does not decode the pixels. It serves the image with the type it found. An image is only sent to its owner, for a page of the same site: a link to it, or another site showing it, gets a 404. Sending needs an account when there are accounts, so nobody can host files here anonymously.
+The server tells the type from the first bytes and reads the dimensions, but does not decode the pixels. It serves the image with the type it found. An image is only sent to its owner, for a page of the same site: a link to it, or another site showing it, gets a 404. Sending needs an account when there are accounts, so nobody can host files here anonymously. Without accounts, uploads start off unless the server only listens on loopback.
+
+Images are read from the database in pieces as they are sent. An export has to be whole in memory, so there is a limit for the images of all exports together, and each person has one of those exports at a time.
 
 The address inside a page is `/images/<id>.<type>`. The export writes the file to `public/images`, which the exported project serves under that same path, so the page needs no rewriting.
 

@@ -39,6 +39,7 @@ const DRAIN_BYTES: usize = 8 * 1024 * 1024;
 pub struct Access {
     kind: Kind,
     images: Option<ImageLimits>,
+    address: IpAddr,
 }
 
 #[derive(Clone)]
@@ -86,6 +87,14 @@ impl Access {
         let pages = self.pages_of(account)?;
         let limits = self.images.as_ref().ok_or(ApiError::ImagesOff)?;
         pages.images().add(bytes, limits).await
+    }
+
+    /// Who to count what the server does against: the account, or the address without one.
+    pub fn client(&self) -> String {
+        match &self.kind {
+            Kind::SignedIn(signed_in) => signed_in.user.id().into(),
+            Kind::Everybody(_) | Kind::Guest => self.address.to_string(),
+        }
     }
 
     /// Whether the editor can offer to send images.
@@ -211,9 +220,11 @@ pub async fn identify(State(app): State<AppState>, mut request: Request, next: N
             }
         }
     };
+    let address = address_of(&request);
     request.extensions_mut().insert(Access {
         kind,
         images: app.images,
+        address,
     });
 
     let mut response = next.run(request).await;
@@ -255,7 +266,8 @@ pub async fn limit_rate(State(app): State<AppState>, request: Request, next: Nex
             Some(&mode.requests)
         } else if path.starts_with("/export") {
             Some(&mode.exports)
-        } else if path == "/images" {
+        } else if path == "/images" && request.method() == Method::POST {
+            // Any site can make a browser ask for the address, but not send to it.
             Some(&mode.new_images)
         } else if path.starts_with("/images/") {
             Some(&mode.image_views)
