@@ -49,7 +49,10 @@ jobs:
       # embed-site reads target/site at compile time; an empty one is enough here.
       - run: mkdir -p target/site
       - run: cargo clippy --locked -p itzamna --no-default-features --features embed-site --all-targets -- -D warnings
+      - run: cargo test --locked -p itzamna --no-default-features --features embed-site --no-run
+      # They take seconds. The log names one that has been running for a minute.
       - run: cargo test --locked -p itzamna --no-default-features --features embed-site
+        timeout-minutes: 5
 
   wasm:
     name: wasm (clippy)
