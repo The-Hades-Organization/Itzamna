@@ -11,7 +11,7 @@ use super::User;
 use super::images::Sweeps;
 use crate::api::ApiError;
 use crate::api::documents::{DocumentSummary, OpenDocument, Saved};
-use crate::server::memory::Work;
+use crate::server::memory::{Share, Work};
 
 /// The list feeds a `<select>`, which is unusable long before this many entries.
 const LIST_LIMIT: i64 = 200;
@@ -78,6 +78,14 @@ impl Pages {
         }
     }
 
+    /// Hold it from before the query until after [`Self::read`].
+    async fn turn(&self) -> Result<Option<Share>, ApiError> {
+        match &self.work {
+            Some(work) => work.turn().await.map(Some),
+            None => Ok(None),
+        }
+    }
+
     /// Reads a stored page, once there is memory for it.
     async fn read(&self, json: &str) -> Result<Result<Document, ReadError>, ApiError> {
         let Some(work) = &self.work else {
@@ -122,6 +130,7 @@ impl Pages {
     pub async fn latest(&self) -> Result<Option<OpenDocument>, ApiError> {
         let mut newer = false;
         for offset in 0..MAX_UNREADABLE {
+            let _turn = self.turn().await?;
             let row: Option<(String, String, String)> = sqlx::query_as(
                 "SELECT id, doc_json, updated_at FROM documents
                  WHERE owner_id IS ? ORDER BY updated_at DESC LIMIT 1 OFFSET ?",
@@ -183,6 +192,7 @@ impl Pages {
 
     /// The stored page, or `None` if this owner has no such page.
     pub async fn find(&self, id: &str) -> Result<Option<OpenDocument>, ApiError> {
+        let _turn = self.turn().await?;
         let row: Option<(String, String)> = sqlx::query_as(
             "SELECT doc_json, updated_at FROM documents WHERE owner_id IS ? AND id = ?",
         )

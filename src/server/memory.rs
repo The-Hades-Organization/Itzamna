@@ -36,6 +36,10 @@ static WAITING: Budget = Budget::new(16 * MB, 8 * MB);
 /// one of them may use all of it.
 static WORK: Budget = Budget::new(48 * MB, 48 * MB);
 
+/// Requests that take a page out of the database. It is in memory from then on, before
+/// anybody knows how much of [`WORK`] it needs.
+static READING: Budget = Budget::new(4, 2);
+
 /// Parts of a page the server takes. A page of 20 KB has some 2,000.
 const MAX_PARTS: usize = 12_000;
 
@@ -175,6 +179,14 @@ impl Work {
             client: client.into(),
             shares: Arc::default(),
         }
+    }
+
+    /// Waits for a turn to take a page out of the database, which lasts until there is
+    /// room for the page or the turn is dropped. Gives back what it had, as
+    /// [`Self::reserve`] does.
+    pub async fn turn(&self) -> Result<Share, ApiError> {
+        self.finish();
+        READING.take(&self.client, 1, WAIT).await
     }
 
     /// Waits for what it takes to handle the page in `json`.

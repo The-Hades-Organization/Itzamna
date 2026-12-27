@@ -704,7 +704,7 @@ async fn the_largest_page_can_be_saved_opened_and_exported() {
     list.items = vec!["x".into(); 11_000];
     large.push(props);
 
-    // One client may be handling several, and none may wait for what it holds itself.
+    // None may wait for what it holds itself.
     for _ in 0..2 {
         let saved = ana.save(&one.id, &large).await;
         assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
@@ -714,6 +714,16 @@ async fn the_largest_page_can_be_saved_opened_and_exported() {
         let exported = ana.get(&format!("/export/{}.zip", one.id)).await;
         assert_eq!(exported.status, StatusCode::OK);
     }
+
+    // Nor for what the others hold.
+    let mut tabs = Vec::new();
+    for who in [1, 1, 1, 1, 1, 1, 2, 3] {
+        tabs.push(server.signed_in(who).await);
+    }
+    let answers = tabs.iter_mut().map(|tab| tab.load(&one.id));
+    let answers = futures_util::future::join_all(answers).await;
+    let answers: Vec<u16> = answers.iter().map(|a| a.status.as_u16()).collect();
+    assert_eq!(answers, [200, 200, 200, 200, 200, 200, 404, 404]);
 }
 
 #[tokio::test]
