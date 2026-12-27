@@ -1,4 +1,4 @@
-//! Icons of the toolbar.
+//! Icons of the toolbar and of the buttons in the panels.
 //!
 //! The paths come from [Lucide](https://lucide.dev) (ISC license). They live here
 //! and not in `pb_blocks` because that crate travels with every exported project,
@@ -13,6 +13,7 @@ pub enum Glyph {
     Undo,
     Redo,
     Download,
+    Upload,
 }
 
 impl Glyph {
@@ -27,6 +28,9 @@ impl Glyph {
             }
             Self::Redo => {
                 r#"<path d="m15 14 5-5-5-5" /><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13" />"#
+            }
+            Self::Upload => {
+                r#"<path d="M12 3v12" /><path d="m17 8-5-5-5 5" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />"#
             }
             Self::Download => {
                 r#"<path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" />"#

@@ -9,34 +9,16 @@ use crate::api::ApiError;
 /// A plain link would fail silently, or save the error as the file.
 #[cfg(feature = "hydrate")]
 pub async fn download_project(doc: &Document, hosting: bool) -> Result<(), ApiError> {
-    use leptos::prelude::{document, set_timeout, window};
-    use leptos::server_fn::error::FromServerFnError;
-    use wasm_bindgen::{JsCast, JsValue};
+    use leptos::prelude::{document, set_timeout};
+    use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
-    use web_sys::{Blob, Headers, HtmlAnchorElement, RequestInit, Response, Url};
+    use web_sys::{Blob, HtmlAnchorElement, Url};
 
-    let failed = |e: JsValue| ApiError::Protocol(format!("{e:?}"));
+    use super::request::{failed, post};
 
     let json = serde_json::to_string(doc).map_err(|e| ApiError::Protocol(e.to_string()))?;
-    let headers = Headers::new().map_err(failed)?;
-    headers
-        .set("content-type", "application/json")
-        .map_err(failed)?;
-    let request = RequestInit::new();
-    request.set_method("POST");
-    request.set_headers(&headers);
-    request.set_body(&json.into());
     let url = format!("/export?hosting={}", u8::from(hosting));
-    let response: Response = JsFuture::from(window().fetch_with_str_and_init(&url, &request))
-        .await
-        .map_err(failed)?
-        .unchecked_into();
-    if !response.ok() {
-        let body = JsFuture::from(response.text().map_err(failed)?)
-            .await
-            .map_err(failed)?;
-        return Err(ApiError::de(body.as_string().unwrap_or_default().into()));
-    }
+    let response = post(&url, &json.into(), Some("application/json")).await?;
     let name = response
         .headers()
         .get("content-disposition")

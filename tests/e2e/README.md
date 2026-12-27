@@ -1,6 +1,6 @@
 # Browser tests
 
-These tests drive a real browser to cover what Rust tests cannot: wasm hydration, HTML5 drag and drop, `contenteditable`, autosave, accounts and language switching.
+These tests drive a real browser to cover what Rust tests cannot: wasm hydration, HTML5 drag and drop, `contenteditable`, autosave, image upload, accounts and language switching.
 
 ## Run
 
@@ -19,10 +19,11 @@ node editor.mjs
 node drag-and-drop.mjs
 node persistence.mjs
 node saving.mjs
+node images.mjs
 node language.mjs
 ```
 
-`persistence.mjs`, `saving.mjs` and `language.mjs` create pages, so never point them at a database you care about. `language.mjs` is the only one that also accepts a database another script has used, for example right after `persistence.mjs`.
+`persistence.mjs`, `saving.mjs`, `images.mjs` and `language.mjs` create pages, so never point them at a database you care about. `language.mjs` is the only one that also accepts a database another script has used, for example right after `persistence.mjs`.
 
 `accounts.mjs` needs a server with accounts, built with a feature that lets the script stand in for GitHub:
 

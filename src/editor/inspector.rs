@@ -15,6 +15,7 @@ use pb_model::blocks::*;
 use pb_model::{BlockId, BlockProps, FontChoice, Oklch};
 
 use crate::editor::fields::*;
+use crate::editor::images::ImageInput;
 use crate::i18n::use_i18n;
 use crate::state::{EditorState, Panel, use_editor};
 
@@ -211,10 +212,10 @@ fn navbar_editor(m: &'static Messages, state: EditorState, id: BlockId, p: Navba
                 value=p.sticky
                 on_toggle=move |v| edit_as!(state, id, Navbar, move |p: &mut NavbarProps| p.sticky = v)
             />
-            <TextInput
+            <ImageInput
+                block=id
                 label=m.logo_url
                 value=p.logo_url.clone().unwrap_or_default()
-                placeholder="https://…"
                 on_input=move |v| {
                     edit_as!(
                         state, id, Navbar, move |p: &mut NavbarProps| p
@@ -289,10 +290,10 @@ fn hero_editor(m: &'static Messages, state: EditorState, id: BlockId, p: HeroPro
                 selected=index_of(&Align::ALL, p.align)
                 on_select=move |i| edit_as!(state, id, Hero, move |p: &mut HeroProps| p.align = Align::ALL[i])
             />
-            <TextInput
+            <ImageInput
+                block=id
                 label=m.hero_image_url
                 value=p.image_url.clone().unwrap_or_default()
-                placeholder="https://…"
                 on_input=move |v| {
                     edit_as!(
                         state, id, Hero, move |p: &mut HeroProps| p
@@ -1027,10 +1028,10 @@ fn feature_tabs_editor(
                                     })
                                 }
                             />
-                            <TextInput
+                            <ImageInput
+                                block=id
                                 label=m.image_url
                                 value=tab.image_url.clone().unwrap_or_default()
-                                placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, FeatureTabs, move |p: &mut FeatureTabsProps| {
                                         if let Some(t) = p.tabs.get_mut(t) {
@@ -1154,10 +1155,10 @@ fn split_content_editor(
                     edit_as!(state, id, SplitContent, move |p: &mut SplitContentProps| p.ratio = Ratio::ALL[i])
                 }
             />
-            <TextInput
+            <ImageInput
+                block=id
                 label=m.image_url
                 value=p.image_url.clone().unwrap_or_default()
-                placeholder="https://…"
                 on_input=move |v| {
                     edit_as!(
                         state, id, SplitContent, move |p: &mut SplitContentProps| p
@@ -1237,10 +1238,10 @@ fn split_content_editor(
 fn quote_editor(m: &'static Messages, state: EditorState, id: BlockId, p: QuoteProps) -> AnyView {
     view! {
         <Group title=m.author>
-            <TextInput
+            <ImageInput
+                block=id
                 label=m.photo_url
                 value=p.avatar_url.clone().unwrap_or_default()
-                placeholder="https://…"
                 on_input=move |v| {
                     edit_as!(
                         state, id, Quote, move |p: &mut QuoteProps| p
@@ -1497,10 +1498,10 @@ fn testimonials_editor(
                                     })
                                 }
                             />
-                            <TextInput
+                            <ImageInput
+                                block=id
                                 label=m.photo_url
                                 value=item.avatar_url.clone().unwrap_or_default()
-                                placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, Testimonials, move |p: &mut TestimonialsProps| {
                                         if let Some(it) = p.items.get_mut(t) {
@@ -1563,10 +1564,10 @@ fn logo_cloud_editor(
                                 edit_as!(state, id, LogoCloud, move |p: &mut LogoCloudProps| { p.items.remove(i); })
                             }
                         >
-                            <TextInput
+                            <ImageInput
+                                block=id
                                 label=m.logo_url
                                 value=item.image_url.clone()
-                                placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, LogoCloud, move |p: &mut LogoCloudProps| {
                                         if let Some(it) = p.items.get_mut(l) { it.image_url = v }
@@ -1621,10 +1622,10 @@ fn team_editor(m: &'static Messages, state: EditorState, id: BlockId, p: TeamPro
                                 edit_as!(state, id, Team, move |p: &mut TeamProps| { p.members.remove(i); })
                             }
                         >
-                            <TextInput
+                            <ImageInput
+                                block=id
                                 label=m.photo_url
                                 value=member.photo_url.clone().unwrap_or_default()
-                                placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, Team, move |p: &mut TeamProps| {
                                         if let Some(mm) = p.members.get_mut(at) {
@@ -1756,10 +1757,10 @@ fn gallery_editor(
                                 edit_as!(state, id, Gallery, move |p: &mut GalleryProps| { p.items.remove(i); })
                             }
                         >
-                            <TextInput
+                            <ImageInput
+                                block=id
                                 label=m.image_url
                                 value=item.image_url.clone()
-                                placeholder="https://…"
                                 on_input=move |v| {
                                     edit_as!(state, id, Gallery, move |p: &mut GalleryProps| {
                                         if let Some(it) = p.items.get_mut(g) { it.image_url = v }
@@ -1799,10 +1800,10 @@ fn video_editor(m: &'static Messages, state: EditorState, id: BlockId, p: VideoP
             <p class="text-xs text-muted-foreground">
                 {m.embed_url_help}
             </p>
-            <TextInput
+            <ImageInput
+                block=id
                 label=m.cover_url
                 value=p.thumbnail_url.clone().unwrap_or_default()
-                placeholder="https://…"
                 on_input=move |v| {
                     edit_as!(
                         state, id, Video, move |p: &mut VideoProps| p

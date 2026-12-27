@@ -73,6 +73,12 @@ await a.reload({ waitUntil: 'networkidle0' });
 await settle(500);
 check('the draft survives a reload', (await blocks(a)) === 9, `${await blocks(a)} blocks`);
 
+await a.click('.pb-canvas > [data-pb-kind="hero"]');
+await settle();
+await click(a, 'aside button[data-pb="image-upload"]');
+await settle(200);
+check('sending an image asks for an account', (await text(a, 'aside')).includes('Sign in to upload images'));
+
 // --- exporting without an account ---
 await a.evaluate(() => {
   const real = window.URL.createObjectURL;
