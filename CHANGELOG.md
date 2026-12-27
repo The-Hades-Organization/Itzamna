@@ -18,6 +18,7 @@ Images can be uploaded, and saved pages say which format they have. Pages from 0
 ### Changed
 
 - A page or a database in a format newer than the server knows is refused with a clear message, and left as it is.
+- **Security.** One address can have only 8 requests with a large body under way, and a body has 3 minutes to arrive, with no more than 20 seconds without data. Version 0.1.0 limits the size of a body, but not these, so slow requests could take much of the memory of the server. Update if other people can reach yours.
 
 ### Fixed
 
