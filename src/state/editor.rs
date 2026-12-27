@@ -1,10 +1,10 @@
 use leptos::prelude::*;
-use pb_model::{BlockId, BlockKind, Document};
+use pb_model::{BlockId, BlockKind, BlockProps, Document};
 
 use super::autosave::Autosave;
 use super::history::History;
 use crate::api::account::Viewer;
-use crate::api::documents::OpenDocument;
+use crate::api::documents::{OpenDocument, Uploads};
 use crate::api::{ApiError, SignInProblem};
 
 /// Preview width of the canvas.
@@ -81,6 +81,9 @@ pub enum Failure {
     OpenPage(ApiError),
     DeletePage(ApiError),
     Export(ApiError),
+    Upload(ApiError),
+    /// The block changed while its image was on the way.
+    ImageNotPlaced,
     SignIn(SignInProblem),
     Account(ApiError),
     /// Work kept in the browser could not go to the account.
@@ -93,6 +96,9 @@ pub struct EditorState {
     /// Who is editing. Does not change while the page is open: signing in and out
     /// load it again.
     pub viewer: StoredValue<Viewer>,
+    pub uploads: StoredValue<Uploads>,
+    /// Counts the pages opened. Blocks of different pages can have the same id.
+    opened: StoredValue<u32>,
     /// Database id of the open document, or a provisional one while it is a draft.
     pub doc_id: RwSignal<String>,
     pub save_state: RwSignal<SaveState>,
@@ -120,9 +126,11 @@ pub struct EditorState {
 }
 
 impl EditorState {
-    pub fn new(page: OpenDocument, viewer: Viewer) -> Self {
+    pub fn new(page: OpenDocument, viewer: Viewer, uploads: Uploads) -> Self {
         let state = Self {
             viewer: StoredValue::new(viewer),
+            uploads: StoredValue::new(uploads),
+            opened: StoredValue::new(0),
             doc_id: RwSignal::new(String::new()),
             save_state: RwSignal::new(SaveState::Saved),
             failure: RwSignal::new(None),
@@ -152,6 +160,15 @@ impl EditorState {
             Viewer::Account(account) => Some(account.id.clone()),
             Viewer::Guest | Viewer::Everybody => None,
         })
+    }
+
+    /// A block as it is now, to tell later whether an answer that took a while can still
+    /// be applied to it.
+    pub fn edit_target(&self, id: BlockId) -> (u32, Option<BlockProps>) {
+        let props = self
+            .doc
+            .with_untracked(|doc| doc.get(id).map(|block| block.props.clone()));
+        (self.opened.get_value(), props)
     }
 
     /// Opens the drawer, or closes it if it was the open one.
@@ -257,6 +274,7 @@ impl EditorState {
         if !is_draft {
             self.autosave.set_version(id.clone(), updated_at);
         }
+        self.opened.update_value(|n| *n += 1);
         self.history.update(|h| h.clear());
         self.selected.set(None);
         self.drop_index.set(None);
@@ -300,7 +318,7 @@ mod tests {
             doc,
             updated_at: "1".into(),
         };
-        EditorState::new(page, Viewer::Everybody)
+        EditorState::new(page, Viewer::Everybody, Uploads::Off)
     }
 
     #[test]
@@ -315,6 +333,31 @@ mod tests {
 
         state.edit(|doc| doc.name = "renamed".into());
         assert!(state.history.with_untracked(|h| h.can_undo()));
+    }
+
+    #[test]
+    fn a_block_is_another_one_after_an_edit_or_in_another_page() {
+        let owner = Owner::new();
+        owner.set();
+        let state = state(Document::starter());
+        let id = state.doc.with_untracked(|d| d.blocks[1].id);
+        let before = state.edit_target(id);
+        state.edit(|doc| doc.name = "renamed".into());
+        assert!(state.edit_target(id) == before);
+        state.edit(|doc| {
+            let props = &mut doc.get_mut(id).unwrap().props;
+            props.set_text("title", "other".into());
+        });
+        assert!(state.edit_target(id) != before);
+
+        state.undo();
+        assert!(state.edit_target(id) == before);
+        state.open(OpenDocument {
+            id: "another".into(),
+            doc: Document::starter(),
+            updated_at: "1".into(),
+        });
+        assert!(state.edit_target(id) != before);
     }
 
     #[test]

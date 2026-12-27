@@ -23,6 +23,8 @@ pub fn Notices() -> impl IntoView {
             Failure::OpenPage(e) => (m.page_open_failed)(&e.text(m)),
             Failure::DeletePage(e) => (m.delete_page_failed)(&e.text(m)),
             Failure::Export(e) => (m.export_failed)(&e.text(m)),
+            Failure::Upload(e) => (m.upload_failed)(&e.text(m)),
+            Failure::ImageNotPlaced => m.image_not_placed.into(),
             Failure::SignIn(problem) => problem.text(m).into(),
             Failure::Account(e) => (m.account_failed)(&e.text(m)),
             Failure::Recover(e) => (m.recover_failed)(&e.text(m)),

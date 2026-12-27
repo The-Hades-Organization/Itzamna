@@ -88,7 +88,7 @@ fn EditorRoute() -> impl IntoView {
 
 #[component]
 fn EditorShell(session: Session) -> impl IntoView {
-    let state = EditorState::new(session.page, session.viewer);
+    let state = EditorState::new(session.page, session.viewer, session.uploads);
     // How the sign-in went comes in the address. Both the server and the browser
     // read it, so the hydrated page matches.
     let problem = use_query_map().with_untracked(|query| {

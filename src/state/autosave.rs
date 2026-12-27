@@ -289,7 +289,7 @@ impl EditorState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::documents::OpenDocument;
+    use crate::api::documents::{OpenDocument, Uploads};
 
     fn page(name: &str) -> Document {
         Document::blank(name)
@@ -332,7 +332,7 @@ mod tests {
     fn switching_pages_keeps_the_unsaved_edit_of_the_previous_one() {
         let owner = Owner::new();
         owner.set();
-        let state = EditorState::new(open("a", "1"), Viewer::Everybody);
+        let state = EditorState::new(open("a", "1"), Viewer::Everybody, Uploads::Off);
         assert!(state.autosave.is_empty());
 
         state.edit(|doc| doc.name = "edited".into());
@@ -351,7 +351,7 @@ mod tests {
     fn a_page_the_server_does_not_have_is_a_draft_until_it_is_edited() {
         let owner = Owner::new();
         owner.set();
-        let state = EditorState::new(open("a", ""), Viewer::Guest);
+        let state = EditorState::new(open("a", ""), Viewer::Guest, Uploads::Off);
         assert_eq!(state.save_state.get_untracked(), SaveState::Draft);
         assert!(state.save_state.get_untracked().is_safe_to_leave());
         assert!(state.autosave.is_empty() && state.autosave.version("a").is_none());
