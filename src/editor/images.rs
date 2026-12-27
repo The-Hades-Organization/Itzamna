@@ -50,17 +50,19 @@ pub fn ImageInput(
             }
             note.set(Some(Note::Uploading));
             let on_input = on_input.clone();
-            let target = state.edit_target(block);
+            let id = state.uploading(block);
             leptos::task::spawn_local(async move {
                 let sent = upload(file, state.account_id()).await;
                 // Any edit rebuilds the panel, and this field may be gone by now.
                 note.try_set(None);
                 match sent {
-                    // The field is found by its position in the block, so it is only the
-                    // same one while the block is.
-                    Ok(url) if state.edit_target(block) == target => on_input(url),
-                    Ok(_) => state.failure.set(Some(Failure::ImageNotPlaced)),
+                    Ok(url) => {
+                        if !state.uploaded(id, Some(|| on_input(url))) {
+                            state.failure.set(Some(Failure::ImageNotPlaced));
+                        }
+                    }
                     Err(error) => {
+                        state.uploaded(id, None::<fn()>);
                         if let Some(Some(error)) = problem.try_set(Some(error)) {
                             state.failure.set(Some(Failure::Upload(error)));
                         }

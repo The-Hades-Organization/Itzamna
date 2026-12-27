@@ -15,6 +15,7 @@ use pb_model::blocks::*;
 use pb_model::{BlockId, BlockProps, FontChoice, Oklch};
 
 use crate::editor::fields::*;
+use crate::editor::focus::FocusKeeper;
 use crate::editor::images::ImageInput;
 use crate::i18n::use_i18n;
 use crate::state::{EditorState, Panel, use_editor};
@@ -30,16 +31,18 @@ pub fn Inspector() -> impl IntoView {
     let state = use_editor();
     let i18n = use_i18n();
     let tab = RwSignal::new(Tab::Block);
+    let fields = NodeRef::new();
+    let focus = FocusKeeper::new(fields);
 
     let open = move || state.panel.get() == Some(Panel::Inspector);
 
     view! {
-        <aside class=move || {
+        <aside aria-label=i18n.text(|m| m.settings) class=move || {
             format!(
                 "fixed inset-y-0 right-0 z-40 flex w-80 max-w-[85vw] flex-col border-l \
                  border-border bg-card transition-transform duration-200 lg:static lg:z-auto \
                  lg:max-w-none lg:shrink-0 lg:translate-x-0 {}",
-                if open() { "translate-x-0" } else { "translate-x-full" },
+                if open() { "translate-x-0" } else { "invisible translate-x-full lg:visible" },
             )
         }>
             <div class="flex shrink-0 gap-1 border-b border-border p-2">
@@ -49,6 +52,7 @@ pub fn Inspector() -> impl IntoView {
                         view! {
                             <button
                                 type="button"
+                                aria-pressed=move || (tab.get() == t).to_string()
                                 class=move || {
                                     format!(
                                         "min-h-9 flex-1 rounded-md px-3 py-1.5 text-xs font-medium transition-colors lg:min-h-0 {}",
@@ -76,8 +80,14 @@ pub fn Inspector() -> impl IntoView {
                 </button>
             </div>
 
-            <div class="flex flex-col gap-4 overflow-y-auto p-4">
-                {move || match tab.get() {
+            <div
+                node_ref=fields
+                class="flex flex-col gap-4 overflow-y-auto p-4"
+                on:keydown=move |ev| focus.on_key(&ev)
+            >
+                {move || {
+                    focus.restore();
+                    match tab.get() {
                     Tab::Theme => theme_editor(i18n.t(), state),
                     Tab::Block => {
                         match state.selected.get() {
@@ -90,7 +100,7 @@ pub fn Inspector() -> impl IntoView {
                             }
                         }
                     }
-                }}
+                }}}
             </div>
         </aside>
     }

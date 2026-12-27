@@ -177,7 +177,7 @@ pub fn Toolbar() -> impl IntoView {
                                 };
                                 view! {
                                     <select
-                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none lg:h-8 min-[1700px]:max-w-44"
+                                        class="h-9 max-w-32 shrink-0 rounded-md border border-input bg-background px-2 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:h-8 min-[1700px]:max-w-44"
                                         aria-label=i18n.text(|m| m.switch_page)
                                         data-pb="page-switcher"
                                         on:change:target=move |ev| open_doc(ev.target())
@@ -243,6 +243,7 @@ pub fn Toolbar() -> impl IntoView {
                         view! {
                             <button
                                 type="button"
+                                aria-pressed=move || (state.viewport.get() == vp).to_string()
                                 class=move || {
                                     format!(
                                         "rounded-md px-3 py-1 text-xs font-medium transition-colors {}",
@@ -267,7 +268,7 @@ pub fn Toolbar() -> impl IntoView {
             // take their work with them, so it has to be in sight.
             <div class="flex min-w-0 items-center gap-2 lg:ml-auto lg:shrink-0">
                 <div class="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto lg:flex-none lg:overflow-visible">
-                <span data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
+                <span role="status" data-pb-save=move || save_state_slug(&state.save_state.get()) class=move || {
                     let s = state.save_state.get();
                     format!(
                         "shrink-0 text-xs whitespace-nowrap lg:min-w-16 lg:text-right {}",
@@ -427,6 +428,7 @@ fn PanelToggle(panel: Panel, label: Signal<&'static str>, children: Children) ->
             type="button"
             title=label
             aria-label=label
+            aria-expanded=move || (state.panel.get() == Some(panel)).to_string()
             data-pb=match panel {
                 Panel::Palette => "open-palette",
                 Panel::Inspector => "open-inspector",

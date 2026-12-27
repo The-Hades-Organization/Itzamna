@@ -10,6 +10,7 @@ use pb_model::BlockInstance;
 use wasm_bindgen::JsCast;
 
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
+use crate::editor::focus::focus_block_button;
 use crate::i18n::{I18n, use_i18n};
 use crate::state::{DragPayload, use_editor};
 
@@ -33,7 +34,7 @@ pub fn Canvas() -> impl IntoView {
     };
 
     view! {
-        <div
+        <main
             class="min-w-0 flex-1 overflow-auto bg-muted/40 p-3 lg:p-6"
             on:click=move |_| state.selected.set(None)
         >
@@ -61,7 +62,7 @@ pub fn Canvas() -> impl IntoView {
                     {move || render_blocks(blocks.get(), i18n)}
                 </div>
             </div>
-        </div>
+        </main>
     }
 }
 
@@ -139,6 +140,8 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
         <div
             data-pb-block=id.to_string()
             data-pb-kind=kind.slug()
+            role="group"
+            aria-label=move || (i18n.t().block_name)(kind)
             class=move || {
                 let ring = if selected() {
                     "ring-2 ring-brand ring-offset-0"
@@ -154,12 +157,18 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 stay_in_editor(&ev);
                 state.select(id);
             }
+            // With the keyboard, getting to anything in a block is what selects it.
+            on:focusin=move |_| {
+                if !state.selected.with_untracked(|open| *open == Some(id)) {
+                    state.select(id);
+                }
+            }
         >
             <div class=move || {
                 let visible = if selected() {
                     "opacity-100"
                 } else {
-                    "opacity-0 group-hover/frame:opacity-100"
+                    "opacity-0 group-hover/frame:opacity-100 group-focus-within/frame:opacity-100"
                 };
                 format!(
                     "absolute top-2 right-2 z-20 flex items-center gap-1 rounded-md border border-border bg-popover p-1 shadow-sm transition-opacity {visible}",
@@ -177,24 +186,34 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 <ChromeButton
                     label=i18n.text(|m| m.move_up)
                     disabled=Signal::derive(move || index == 0)
-                    on_click=move || state.edit(|doc| doc.nudge(id, -1))
+                    action="up"
+                    on_click=move || {
+                        state.edit(|doc| doc.nudge(id, -1));
+                        focus_block_button(id, "up");
+                    }
                 >
                     "↑"
                 </ChromeButton>
                 <ChromeButton
                     label=i18n.text(|m| m.move_down)
                     disabled=Signal::derive(move || index + 1 >= total)
-                    on_click=move || state.edit(|doc| doc.nudge(id, 1))
+                    action="down"
+                    on_click=move || {
+                        state.edit(|doc| doc.nudge(id, 1));
+                        focus_block_button(id, "down");
+                    }
                 >
                     "↓"
                 </ChromeButton>
                 <ChromeButton
                     label=i18n.text(|m| m.duplicate)
                     disabled=Signal::derive(|| false)
+                    action="duplicate"
                     on_click=move || {
                         state.edit(|doc| {
                             doc.duplicate(id);
-                        })
+                        });
+                        focus_block_button(id, "duplicate");
                     }
                 >
                     "⧉"
@@ -203,6 +222,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                     label=i18n.text(|m| m.remove)
                     disabled=Signal::derive(|| false)
                     destructive=true
+                    action="remove"
                     on_click=move || {
                         state
                             .edit(|doc| {
@@ -240,6 +260,8 @@ fn ChromeButton(
     label: Signal<&'static str>,
     #[prop(into)] disabled: Signal<bool>,
     #[prop(optional)] destructive: bool,
+    /// Finds the button again after the canvas is rebuilt.
+    action: &'static str,
     on_click: impl Fn() + 'static,
     children: Children,
 ) -> impl IntoView {
@@ -254,6 +276,7 @@ fn ChromeButton(
             type="button"
             title=label
             aria-label=label
+            data-pb-act=action
             disabled=disabled
             class=format!(
                 "grid size-9 place-items-center rounded text-sm transition-colors disabled:pointer-events-none disabled:opacity-30 lg:size-7 lg:text-xs {tone}",

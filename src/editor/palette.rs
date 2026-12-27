@@ -17,12 +17,12 @@ pub fn Palette() -> impl IntoView {
     let open = move || state.panel.get() == Some(Panel::Palette);
 
     view! {
-        <aside class=move || {
+        <aside aria-label=i18n.text(|m| m.blocks) class=move || {
             format!(
                 "fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-6 overflow-y-auto \
                  border-r border-border bg-card p-4 transition-transform duration-200 lg:static \
                  lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 {}",
-                if open() { "translate-x-0" } else { "-translate-x-full" },
+                if open() { "translate-x-0" } else { "invisible -translate-x-full lg:visible" },
             )
         }>
             <div class="flex items-center justify-between lg:hidden">

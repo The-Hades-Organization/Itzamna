@@ -90,6 +90,14 @@ pub enum Failure {
     Recover(ApiError),
 }
 
+/// An image on its way to a block.
+#[derive(Clone)]
+struct Uploading {
+    id: u32,
+    block: BlockId,
+    target: (u32, Option<BlockProps>),
+}
+
 /// The whole editor state, shared through context.
 #[derive(Clone, Copy)]
 pub struct EditorState {
@@ -97,6 +105,8 @@ pub struct EditorState {
     /// load it again.
     pub viewer: StoredValue<Viewer>,
     pub uploads: StoredValue<Uploads>,
+    /// Images on the way, each with the block it is for as it was then.
+    uploading: StoredValue<Vec<Uploading>>,
     /// Counts the pages opened. Blocks of different pages can have the same id.
     opened: StoredValue<u32>,
     /// Database id of the open document, or a provisional one while it is a draft.
@@ -130,6 +140,7 @@ impl EditorState {
         let state = Self {
             viewer: StoredValue::new(viewer),
             uploads: StoredValue::new(uploads),
+            uploading: StoredValue::new(Vec::new()),
             opened: StoredValue::new(0),
             doc_id: RwSignal::new(String::new()),
             save_state: RwSignal::new(SaveState::Saved),
@@ -164,11 +175,48 @@ impl EditorState {
 
     /// A block as it is now, to tell later whether an answer that took a while can still
     /// be applied to it.
-    pub fn edit_target(&self, id: BlockId) -> (u32, Option<BlockProps>) {
+    fn edit_target(&self, id: BlockId) -> (u32, Option<BlockProps>) {
         let props = self
             .doc
             .with_untracked(|doc| doc.get(id).map(|block| block.props.clone()));
         (self.opened.get_value(), props)
+    }
+
+    /// Marks an image on its way to `block`, and returns what to call [`Self::uploaded`] with.
+    pub fn uploading(&self, block: BlockId) -> u32 {
+        let target = self.edit_target(block);
+        self.uploading
+            .try_update_value(|all| {
+                let id = all.iter().map(|one| one.id + 1).max().unwrap_or(0);
+                all.push(Uploading { id, block, target });
+                id
+            })
+            .unwrap_or_default()
+    }
+
+    /// Calls `place` when the image arrived, and says whether it did.
+    ///
+    /// The field of an image is found by its position in the block, so it is only the same
+    /// one while the block is. Another image that was placed in the meantime moves nothing.
+    pub fn uploaded(&self, id: u32, place: Option<impl FnOnce()>) -> bool {
+        let mut all = self.uploading.get_value();
+        let Some(at) = all.iter().position(|one| one.id == id) else {
+            return false;
+        };
+        let done = all.remove(at);
+        let fits = self.edit_target(done.block) == done.target;
+        let placed = fits && place.is_some();
+        if let Some(place) = place.filter(|_| fits) {
+            place();
+            let now = self.edit_target(done.block);
+            for one in &mut all {
+                if one.block == done.block && one.target == done.target {
+                    one.target = now.clone();
+                }
+            }
+        }
+        self.uploading.set_value(all);
+        placed
     }
 
     /// Opens the drawer, or closes it if it was the open one.
@@ -358,6 +406,41 @@ mod tests {
             updated_at: "1".into(),
         });
         assert!(state.edit_target(id) != before);
+    }
+
+    #[test]
+    fn images_sent_together_are_all_placed() {
+        let owner = Owner::new();
+        owner.set();
+        let state = state(Document::starter());
+        let id = state.doc.with_untracked(|d| d.blocks[1].id);
+        let write = |path: &'static str, text: &'static str| {
+            move || {
+                state.edit(|doc| {
+                    let props = &mut doc.get_mut(id).unwrap().props;
+                    props.set_text(path, text.into());
+                });
+            }
+        };
+
+        let (first, second, third) = (
+            state.uploading(id),
+            state.uploading(id),
+            state.uploading(id),
+        );
+        assert!(state.uploaded(second, Some(write("title", "second"))));
+        assert!(!state.uploaded(third, None::<fn()>), "it failed");
+        assert!(state.uploaded(first, Some(write("subtitle", "first"))));
+        assert!(!state.uploaded(first, Some(write("title", "again"))));
+
+        // Anything else that changed the block may have moved the field.
+        let late = state.uploading(id);
+        write("title", "typed")();
+        assert!(!state.uploaded(late, Some(write("title", "late"))));
+        let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());
+        write("title", "typed")();
+        assert!(state.doc.with_untracked(|d| d.blocks[1].props == title));
+        assert!(state.uploading.with_value(Vec::is_empty));
     }
 
     #[test]
