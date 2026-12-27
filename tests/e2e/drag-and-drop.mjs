@@ -15,7 +15,7 @@ const frames = () => page.$$('.pb-canvas > [data-pb-block]');
 /** Index of the slot currently marked as the destination, or null. */
 const activeSlot = () => page.evaluate(() => {
   const el = [...document.querySelectorAll('.pb-canvas > [data-pb-slot]')]
-    .find(e => e.className.includes('bg-primary'));
+    .find(e => e.className.includes('bg-brand'));
   return el ? Number(el.dataset.pbSlot) : null;
 });
 

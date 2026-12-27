@@ -3,8 +3,9 @@
 # Builds the self-contained Linux x86_64 release. Run it through
 # scripts/build-release.sh, which also checks the result and cleans up.
 #
-# Debian bookworm ships glibc 2.36, so the binary runs on any distribution with
-# that version or newer. SQLite is compiled in by sqlx.
+# Debian bookworm has glibc 2.36, but the binary only needs the version of the newest
+# symbol it uses: 2.34 for release 0.1.0. The last step writes it to glibc-required
+# and build-release.sh refuses one above its limit. SQLite is compiled in by sqlx.
 
 FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS builder
 
