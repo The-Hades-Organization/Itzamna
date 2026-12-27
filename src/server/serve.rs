@@ -46,8 +46,7 @@ const IDLE: Duration = Duration::from_secs(150);
 /// How long a client that is behind has to receive [`PROGRESS`] more of an answer.
 const STALLED: Duration = Duration::from_secs(60);
 
-/// About 1 KB a second, slower than any connection that can show the editor. An answer
-/// that leaves a byte at a time would keep its memory for hours.
+/// About 1 KB a second, slower than any connection that can show the editor.
 const PROGRESS: usize = 64 * 1024;
 
 /// Serves `router` until `stop` ends, and then waits for the requests under way.

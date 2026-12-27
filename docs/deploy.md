@@ -250,8 +250,7 @@ through an SSH tunnel, or with accounts at `PUBLIC_URL`. In any other case, such
 proxy with a name of its own, or Render without accounts, set `ALLOWED_HOSTS` before you update.
 
 A page with more than 12,000 parts, which is more than 300 blocks, opens but can no longer be saved or exported from
-the editor. Remove some of it or split it in two. The version already saved can still be exported, at
-`/export/<page id>.zip`.
+the editor until you remove some of it. If you have one, split it in two or export it before you update.
 
 The database does not change, so you can go back to 0.2.0.
 
