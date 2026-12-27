@@ -43,7 +43,8 @@ These only matter with `AUTH_MODE=accounts`. The first three are required then:
 | `NEW_IMAGES_PER_HOUR` | `60` | Images sent from one address, including the refused ones. |
 
 A value that cannot be understood stops the server with an error, so a typo does not turn a protection off. Reaching
-a limit refuses the new write and never deletes or cuts what is stored.
+a limit refuses the new write and never deletes or cuts a page. For images, it first deletes those that no page has
+used for a day.
 
 The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTOS_SITE_ROOT`; see the
 [Dockerfile](../Dockerfile).
@@ -161,7 +162,7 @@ sudo hephaestus rollback itzamna --release <version>
 
 Rollback changes the binary, not the database. Do not roll back a public server to a version from before
 `AUTH_MODE` existed: that version opens the same database, ignores who owns each page, and shows all of them to
-everybody.
+everybody. Going from 0.2.0 to 0.1.0 also [affects images](#from-010-to-020).
 
 `hephaestus apps remove itzamna` deletes the data directory together with the app, backups included.
 
@@ -176,6 +177,61 @@ Check that the app is in the right mode before `hephaestus domain set`. The log 
 ```sh
 sudo hephaestus logs itzamna -n 20
 ```
+
+## Update
+
+Stop Itzamna, copy the database, and start the new version. With `BACKUP_DIR` set, the server also makes a copy when
+it starts, but only if the last one is old enough, so make one by hand before an update.
+
+### With Hephaestus
+
+Stop the app and copy the database:
+
+```sh
+sudo hephaestus stop itzamna
+data=/srv/apps/itzamna/data
+sudo -u hph-itzamna cp "$data/page-builder.db" "$data/page-builder.db.before-update"
+sudo ls -l "$data"
+```
+
+If the list still has `page-builder.db-wal`, copy it to `page-builder.db.before-update-wal`: it has the last saves.
+Then, in the directory with the new binary:
+
+```sh
+sudo hephaestus deploy itzamna ./itzamna-<version>-x86_64 --version <version>
+```
+
+The deploy starts the app. If it is refused, the app stays stopped, and `sudo hephaestus start itzamna` starts the
+version you had.
+
+### With the binary or Docker
+
+With the binary on its own, stop it, copy `data/page-builder.db`, and start the new file from the same directory. From
+another one it would create an empty database, unless `DATABASE_URL` is set.
+
+With Docker, stop the container, copy the database inside the volume, then build and run the new version:
+
+```sh
+docker run --rm --entrypoint cp -v itzamna-data:/var/data itzamna \
+  /var/data/page-builder.db /var/data/page-builder.db.before-update
+```
+
+In both cases, if `page-builder.db-wal` is still next to the database after the stop, copy it too, as
+`page-builder.db.before-update-wal`: it has the last saves.
+
+### From 0.1.0 to 0.2.0
+
+- **Pages.** Nothing to do. Each page is upgraded when it is opened and written in the new format at its next save.
+  Drafts and edits kept in a browser are upgraded the same way.
+- **Images.** The database gets a table for them. With accounts, or when the server listens on loopback, people can
+  send images as soon as you update. Set `IMAGE_UPLOADS=off` if you do not want that. In any other case, such as
+  Docker without accounts, uploads are off until you set `on`. See [Images](#images).
+- **Space.** Images can take up to `MAX_IMAGES_MB`, 256 by default, on top of `MAX_DB_MB`, and as much again in each
+  backup. With accounts and the default limits, the 7 backups and the one being made can take up to 4 GB.
+- **Going back.** 0.1.0 opens the database and the pages, but knows nothing about images: pages show them broken, and
+  the projects it exports come without them. With accounts, their space counts toward `MAX_DB_MB`, so it can refuse new
+  pages and pages that grow. The images are still there when you update again. From 0.2.0 on, a version refuses a
+  database or a page in a format newer than the one it knows, and leaves it as it is.
 
 ## Accounts with GitHub
 
@@ -252,9 +308,12 @@ SVG included. Images are stored in the database, so backups have them, and go in
   server, up to `MAX_IMAGES_MB` in total. That is why uploads start off when such a server listens beyond its own
   machine, which includes Docker. If only people you trust reach it, set `IMAGE_UPLOADS=on`. If a proxy opens to
   strangers a shared server on loopback, set `off`.
-- **Who can see.** Only the account that sent the image. The server also refuses to open it from a link or for another
-  site, so the server does not work as a host for files. That relies on headers that browsers only send over HTTPS or
-  to their own machine, so on a network without HTTPS a link does open the image. The published page has to come from the exported project.
+- **Who can see.** With accounts, only the one that sent the image. In the `shared` mode, everybody who reaches the
+  server. The server also refuses to open it from a link or for another site, so it does not work as a host for files.
+  That relies on headers that browsers only send over HTTPS or to their own machine, so on a network without HTTPS a
+  link does open the image. The published page has to come from the exported project.
+- **Fixed limits.** An image can have up to 50 megapixels, and the images of one export up to 64 MB. The server sends
+  at most 16 images at once to one account, or to one address without accounts, and the next ones wait.
 - **When they are deleted.** An image that no page has used for 7 days is deleted. If the limit is reached, those unused
   for a day go at once. Deleting an account deletes its images.
 - **What is stored.** The file as it was sent, including the metadata, which in a photo can say where it was taken.
@@ -281,10 +340,10 @@ one. With Hephaestus:
 
 ```sh
 sudo hephaestus stop itzamna
-cd /srv/apps/itzamna/data
-sudo -u hph-itzamna mv page-builder.db page-builder.db.broken
-sudo -u hph-itzamna rm -f page-builder.db-wal page-builder.db-shm
-sudo -u hph-itzamna cp backups/itzamna-<date>.db page-builder.db
+data=/srv/apps/itzamna/data
+sudo -u hph-itzamna mv "$data/page-builder.db" "$data/page-builder.db.broken"
+sudo -u hph-itzamna rm -f "$data/page-builder.db-wal" "$data/page-builder.db-shm"
+sudo -u hph-itzamna cp "$data/backups/itzamna-<date>.db" "$data/page-builder.db"
 sudo hephaestus start itzamna
 ```
 
@@ -327,7 +386,7 @@ The [`render.yaml`](../render.yaml) blueprint builds the same image:
 2. Confirm. The blueprint already sets `DATABASE_URL` and turns [image](#images) uploads off, and Render sets `PORT`.
 
 The result is a public address with no login, so use it only for a demo, or add the variables of
-[accounts](#accounts-with-github).
+[accounts](#accounts-with-github) and delete `IMAGE_UPLOADS`.
 
 The disk of the `free` plan is temporary: pages are lost on each deploy, restart or hibernation. To keep them, use
 a paid plan and mount a disk at `/var/data`:

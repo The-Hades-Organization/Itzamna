@@ -18,7 +18,7 @@ Itzamna is pre-1.0. Security fixes go to `main` and to a new release. Only the l
 
 ## What is in scope
 
-- **Accounts:** reading, changing, deleting or exporting the page of another account, learning that it exists, signing somebody into an account that is not theirs, or using a session that ended.
+- **Accounts:** reading, changing, deleting or exporting the page or an image of another account, learning that it exists, signing somebody into an account that is not theirs, or using a session that ended.
 - **Export:** page content that escapes its string literal and becomes code in the generated project, or a file written outside the project folder when the zip is extracted.
 - **Pages:** page content that runs script in the editor or in the exported page.
 - **Local use:** a website you visit that reads or changes the pages of an editor running on your machine.
@@ -51,7 +51,7 @@ O Itzamna está antes da 1.0. As correções de segurança entram na `main` e nu
 
 ## O que está no escopo
 
-- **Contas:** ler, alterar, apagar ou exportar a página de outra conta, descobrir que ela existe, fazer alguém entrar numa conta que não é a dele ou usar uma sessão encerrada.
+- **Contas:** ler, alterar, apagar ou exportar a página ou uma imagem de outra conta, descobrir que ela existe, fazer alguém entrar numa conta que não é a dele ou usar uma sessão encerrada.
 - **Exportação:** conteúdo da página que escapa do literal de texto e vira código no projeto gerado, ou arquivo gravado fora da pasta do projeto ao extrair o zip.
 - **Páginas:** conteúdo da página que executa script no editor ou na página exportada.
 - **Uso local:** site visitado por você que lê ou altera as páginas de um editor rodando na sua máquina.

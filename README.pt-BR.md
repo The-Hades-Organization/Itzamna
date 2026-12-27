@@ -22,10 +22,10 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
-> O Itzamna está antes da 1.0: o formato das páginas salvas ainda pode mudar de uma versão para outra. Antes de atualizar, pare o Itzamna e copie o banco.
+> O Itzamna está antes da 1.0. Uma versão nova converte as páginas salvas pelas anteriores, e, a partir da 0.2.0, uma versão antiga recusa as páginas que não conhece. Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês.
 >
-> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
-> - **Em aberto:** envio de imagens (elas entram por URL) e outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
+> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, envio de imagens, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
+> - **Em aberto:** outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
 
 ## Como rodar
 
@@ -34,14 +34,14 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 A [release mais recente](https://github.com/The-Hades-Organization/Itzamna/releases/latest) traz um arquivo único para Linux x86_64, com tudo dentro. Ele precisa da glibc 2.34 ou mais nova, como a do Debian 12 e a do Ubuntu 22.04.
 
 ```sh
-base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.1.0
-curl -fL --remote-name-all "$base/itzamna-0.1.0-x86_64" "$base/SHA256SUMS"
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.0
+curl -fL --remote-name-all "$base/itzamna-0.2.0-x86_64" "$base/SHA256SUMS"
 sha256sum --check SHA256SUMS
-chmod +x itzamna-0.1.0-x86_64
-./itzamna-0.1.0-x86_64       # http://127.0.0.1:3000
+chmod +x itzamna-0.2.0-x86_64
+./itzamna-0.2.0-x86_64       # http://127.0.0.1:3000
 ```
 
-Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.1.0-x86_64`. Leia o aviso acima antes de abrir para outras pessoas.
+Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.0-x86_64`. Leia o aviso acima antes de abrir para outras pessoas.
 
 ### A partir do código
 
@@ -78,7 +78,7 @@ O canvas e a página exportada usam o mesmo crate `pb_blocks`, então o markup d
 
 Com `AUTH_MODE=accounts`, a página pertence à conta que a criou e ninguém mais consegue abri-la. A conta é um usuário do GitHub: a mesma pessoa encontra as mesmas páginas em qualquer navegador. O Itzamna não pede nenhuma permissão ao GitHub e guarda só o id numérico e o login do usuário.
 
-Sem entrar, dá para experimentar o editor e exportar o resultado. Esse rascunho fica no navegador e vai para a conta quando você entra. Nenhuma página é apagada sozinha: só o dono apaga.
+Sem entrar, dá para experimentar o editor e exportar o resultado. Esse rascunho fica no navegador e vai para a conta quando você entra. Para enviar imagens, é preciso ter uma conta. Nenhuma página é apagada sozinha: só o dono apaga.
 
 Quem perde o acesso ao usuário do GitHub perde o acesso às páginas daqui. Exporte as que importam.
 

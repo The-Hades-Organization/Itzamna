@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
+Images can be uploaded, and saved pages say which format they have. Pages from 0.1.0 are upgraded when you open them. Before you update, copy the database: see [Update](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.0/docs/deploy.md#update).
+
+### Added
+
+- **Images.** A button in the image fields sends a PNG, JPEG, GIF or WebP file, up to 2 MB. The type comes from the content, and SVG is refused. Images are stored in the database, so backups have them, and the exported project has those of the page. Each account only sees its own, and the server does not show them to other sites.
+- **Limits for images.** By size and for the whole server, and with accounts also by account and by address, each with a variable. Uploads start on only with accounts or when the server listens only on its own machine; `IMAGE_UPLOADS` changes that. An image that no page has used for 7 days is deleted.
+- **Format of the pages.** The database and the drafts in the browser carry a format version. Pages without one, from 0.1.0, are upgraded when they are opened and written in the new format when they are saved.
+- An update guide, with what to know before you go back to an older version.
+
+### Changed
+
+- A page or a database in a format newer than the server knows is refused with a clear message, and left as it is.
+
+### Fixed
+
+- Tests that start several servers could stop each other.
+- The browser test of drag and drop looks for the right marker.
+
 ## [0.1.0] - 2026-12-27
 
 First release. By default there is no authentication: see the warning in the README before you expose the server.
