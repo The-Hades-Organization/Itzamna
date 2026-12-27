@@ -68,9 +68,9 @@ pub fn Video(block: BlockId, props: VideoData) -> impl IntoView {
                         } else {
                             view! {
                                 <iframe
-                                    // What a player needs to run, to keep its settings and
-                                    // to open its site in another tab.
-                                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                                    // What a player needs to run, to keep its settings, to
+                                    // ask for a password and to open its site in another tab.
+                                    sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
                                     src=embed_url
                                     title=frame_title
                                     allowfullscreen="true"
