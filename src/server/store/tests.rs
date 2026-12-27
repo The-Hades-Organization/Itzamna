@@ -689,3 +689,42 @@ async fn a_database_of_a_newer_version_is_refused_untouched() {
     .unwrap();
     assert_eq!(indexes, 0);
 }
+
+#[tokio::test]
+async fn work_that_0_1_0_already_stored_is_not_stored_again() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    let (saved, draft, copy) = (new_id(), new_id(), new_id());
+    // As 0.1.0 leaves them: a draft, and a page made of edits that found another version.
+    let doc = page("kept");
+    let first = ana.save_new(&draft, &doc).await.unwrap();
+    let second = ana.recover(&copy, Some("gone"), &doc).await.unwrap();
+    run(
+        &store,
+        "UPDATE documents SET doc_json = json_remove(doc_json, '$.format')",
+    )
+    .await;
+    assert_eq!(ana.recover(&draft, None, &doc).await, Ok(first));
+    assert_eq!(ana.recover(&copy, Some("gone"), &doc).await, Ok(second));
+    assert_eq!(count(&store).await, 2);
+    ana.recover(&saved, None, &doc).await.unwrap();
+    assert_eq!(count(&store).await, 3);
+}
+
+#[tokio::test]
+async fn edits_of_a_page_that_became_newer_get_a_page_of_their_own() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    let first = ana.create(&page("newer")).await.unwrap();
+    run(
+        &store,
+        "UPDATE documents SET doc_json = json_set(doc_json, '$.format', 99)",
+    )
+    .await;
+    let edits = page("edits");
+    let base = Some(first.updated_at.as_str());
+    let own = ana.recover(&first.id, base, &edits).await.unwrap();
+    assert_ne!(own.id, first.id);
+    assert_eq!(stored(&ana, &own.id).await, Some(edits));
+    assert_eq!(ana.find(&first.id).await, Err(ApiError::NewerFormat));
+}

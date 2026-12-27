@@ -35,19 +35,29 @@ fn storage() -> Option<web_sys::Storage> {
     leptos::prelude::window().local_storage().ok().flatten()
 }
 
+/// Where a page is kept. An entry of a newer version stays for that version to read:
+/// what this one keeps of the same page goes next to it.
+#[cfg(feature = "hydrate")]
+fn key(storage: &web_sys::Storage, id: &str) -> String {
+    let key = format!("{PREFIX}{id}");
+    match storage.get_item(&key) {
+        Ok(Some(json)) if is_newer(&json) => format!("{key}:{}", pb_model::FORMAT),
+        _ => key,
+    }
+}
+
 /// Whether the browser took it. It refuses when storage is blocked or full.
 pub fn keep(kept: &Kept) -> bool {
     #[cfg(feature = "hydrate")]
     if let (Some(storage), Ok(json)) = (storage(), serde_json::to_string(kept)) {
-        let key = format!("{PREFIX}{}", kept.id);
-        return storage.set_item(&key, &json).is_ok();
+        return storage.set_item(&key(&storage, &kept.id), &json).is_ok();
     }
     let _ = (kept, PREFIX);
     false
 }
 
-/// The text of every entry.
-fn entries() -> Vec<String> {
+/// The key and the text of every entry.
+fn entries() -> Vec<(String, String)> {
     #[cfg_attr(not(feature = "hydrate"), expect(unused_mut))]
     let mut found = Vec::new();
     #[cfg(feature = "hydrate")]
@@ -57,7 +67,7 @@ fn entries() -> Vec<String> {
                 && key.starts_with(PREFIX)
                 && let Ok(Some(json)) = storage.get_item(&key)
             {
-                found.push(json);
+                found.push((key, json));
             }
         }
     }
@@ -68,7 +78,7 @@ fn entries() -> Vec<String> {
 pub fn all() -> Vec<(String, Kept)> {
     let mut found: Vec<(String, Kept)> = entries()
         .into_iter()
-        .filter_map(|json| {
+        .filter_map(|(_, json)| {
             let kept = serde_json::from_str(&json).ok()?;
             Some((json, kept))
         })
@@ -77,20 +87,28 @@ pub fn all() -> Vec<(String, Kept)> {
     found
 }
 
-/// Whether something was kept by a newer version, which [`all`] leaves out. It stays
-/// in the browser for that version to read.
-pub fn any_newer() -> bool {
-    entries().iter().any(|json| is_newer(json))
+/// Whether a newer version kept something for `account`, or a draft for whoever comes.
+/// [`all`] leaves it out.
+pub fn any_newer(account: Option<&str>) -> bool {
+    entries().iter().any(|(_, json)| {
+        is_newer(json) && owner_of(json).is_none_or(|owner| Some(&*owner) == account)
+    })
 }
 
 fn is_newer(json: &str) -> bool {
     serde_json::from_str::<Kept>(json).is_err_and(|e| pb_model::is_newer_format(&e.to_string()))
 }
 
+/// The owner of an entry, even of one that cannot be read whole.
+fn owner_of(json: &str) -> Option<String> {
+    let entry: serde_json::Value = serde_json::from_str(json).ok()?;
+    entry.get("owner")?.as_str().map(str::to_owned)
+}
+
 pub fn forget(id: &str) {
     #[cfg(feature = "hydrate")]
     if let Some(storage) = storage() {
-        let _ = storage.remove_item(&format!("{PREFIX}{id}"));
+        let _ = storage.remove_item(&key(&storage, id));
     }
     #[cfg(not(feature = "hydrate"))]
     let _ = id;
@@ -100,7 +118,7 @@ pub fn forget(id: &str) {
 pub fn forget_unchanged(id: &str, json: &str) {
     #[cfg(feature = "hydrate")]
     if let Some(storage) = storage()
-        && storage.get_item(&format!("{PREFIX}{id}")) == Ok(Some(json.into()))
+        && storage.get_item(&key(&storage, id)) == Ok(Some(json.into()))
     {
         forget(id);
     }
@@ -108,11 +126,16 @@ pub fn forget_unchanged(id: &str, json: &str) {
     let _ = (id, json);
 }
 
-/// Forgets what belongs to an account that was deleted.
+/// Forgets what belongs to an account that was deleted, whatever version kept it.
 pub fn forget_account(owner: &str) {
-    for (_, kept) in all() {
-        if kept.owner.as_deref() == Some(owner) {
-            forget(&kept.id);
+    for (key, json) in entries() {
+        if owner_of(&json).as_deref() == Some(owner) {
+            #[cfg(feature = "hydrate")]
+            if let Some(storage) = storage() {
+                let _ = storage.remove_item(&key);
+            }
+            #[cfg(not(feature = "hydrate"))]
+            let _ = key;
         }
     }
 }
@@ -137,6 +160,9 @@ mod tests {
         let mut draft: serde_json::Value = serde_json::from_str(DRAFT).unwrap();
         draft["doc"]["format"] = 99.into();
         assert!(is_newer(&draft.to_string()));
+        assert_eq!(owner_of(&draft.to_string()), None);
+        draft["owner"] = "ana".into();
+        assert_eq!(owner_of(&draft.to_string()).as_deref(), Some("ana"));
         assert!(!is_newer("{}"));
     }
 }

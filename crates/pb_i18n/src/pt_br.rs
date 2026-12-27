@@ -71,7 +71,7 @@ pub static PT_BR: Messages = Messages {
     error_signed_out: "sua sessão terminou. Suas edições ficam neste navegador até você entrar de novo.",
     error_wrong_confirmation: "o nome não confere com o da sua conta.",
     error_invalid_page: "a página tem um valor que não pode ser guardado.",
-    error_newer_format: "a página foi salva por uma versão mais nova do Itzamna. Nada foi alterado. Recarregue esta aba e, se a mensagem voltar, atualize o servidor.",
+    error_newer_format: "uma versão mais nova do Itzamna salvou esta página, então nada foi alterado. O servidor precisa ser atualizado. Se já foi, recarregue esta aba.",
     error_too_many_pages: |limit| {
         format!("você chegou ao limite de {limit} páginas. Apague uma que não usa mais.")
     },

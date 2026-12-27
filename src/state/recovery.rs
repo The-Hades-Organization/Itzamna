@@ -15,13 +15,14 @@ use crate::api::documents::{OpenDocument, recover_document};
 pub fn recover_kept(state: EditorState) {
     Effect::new(move |_| {
         let viewer = state.viewer.get_value();
-        if viewer != Viewer::Everybody
-            && state.failure.with_untracked(Option::is_none)
-            && local::any_newer()
-        {
-            state
-                .failure
-                .set(Some(Failure::Recover(ApiError::NewerFormat)));
+        let newer = ApiError::NewerFormat;
+        let problem = match &viewer {
+            Viewer::Guest if local::any_newer(None) => Some(Failure::OpenPage(newer)),
+            Viewer::Account(a) if local::any_newer(Some(&a.id)) => Some(Failure::Recover(newer)),
+            _ => None,
+        };
+        if problem.is_some() && state.failure.with_untracked(Option::is_none) {
+            state.failure.set(problem);
         }
         match viewer {
             Viewer::Everybody => {}

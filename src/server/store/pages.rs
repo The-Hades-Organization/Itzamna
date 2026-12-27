@@ -218,22 +218,27 @@ impl Pages {
     ) -> Result<Saved, ApiError> {
         let json = self.encode(doc)?;
         let by_draft = self.derived_id(id, "")?;
-        let by_content = self.derived_id(id, &json)?;
+        // Without the format, so that it is the id that a build from before it would give.
+        let format = format!("\"format\":{FORMAT},");
+        let by_content = self.derived_id(id, &json.replacen(&format, "", 1))?;
         let mut tx = self.begin().await?;
 
-        let already: Option<(String, String)> = sqlx::query_as(
-            "SELECT id, updated_at FROM documents
-             WHERE owner_id IS ?1 AND (id = ?2 OR (id IN (?3, ?4) AND doc_json = ?5))",
+        let stored: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT id, updated_at, doc_json FROM documents
+             WHERE owner_id IS ? AND id IN (?, ?, ?)",
         )
         .bind(&self.owner)
         .bind(&by_content)
         .bind(id)
         .bind(&by_draft)
-        .bind(&json)
-        .fetch_optional(&mut *tx)
+        .fetch_all(&mut *tx)
         .await
         .map_err(ApiError::internal)?;
-        if let Some((id, updated_at)) = already {
+        // The pages are compared and not their text, which changes with the format.
+        let already = stored.into_iter().find(|(id, _, json)| {
+            *id == by_content || Document::from_json(json.as_bytes()).as_ref() == Ok(doc)
+        });
+        if let Some((id, updated_at, _)) = already {
             return Ok(Saved { id, updated_at });
         }
 
@@ -247,7 +252,11 @@ impl Pages {
         .await
         .map_err(ApiError::internal)?;
         let updated = match unchanged {
-            Some(_) => self.update(&mut tx, id, &doc.name, &json).await?,
+            Some(_) => match self.update(&mut tx, id, &doc.name, &json).await {
+                // That page stays as it is, and these edits get one of their own.
+                Err(ApiError::NewerFormat) => None,
+                updated => updated?,
+            },
             None => None,
         };
         let saved = match updated {
@@ -315,9 +324,11 @@ impl Pages {
         if format > i64::from(FORMAT) {
             return Err(ApiError::NewerFormat);
         }
-        // A full database still takes edits that do not make it grow.
+        // A full database still takes edits that do not make it grow. Upgrading the format
+        // adds a few bytes that nobody typed.
+        let slack = if format < i64::from(FORMAT) { 64 } else { 0 };
         if let Some(quota) = &self.quota
-            && json.len() as i64 > size
+            && json.len() as i64 > size + slack
         {
             check_space(tx, quota).await?;
         }
