@@ -20,6 +20,7 @@ node drag-and-drop.mjs
 node persistence.mjs
 node saving.mjs
 node images.mjs
+node keyboard.mjs
 node language.mjs
 ```
 
@@ -48,6 +49,8 @@ These variables choose the server and the browser:
 | `BROWSER` | `chrome` | `firefox` runs the scripts in Firefox |
 | `CHROME` | `/usr/bin/google-chrome-stable` | Path to Chrome or Chromium |
 | `FIREFOX` | `/usr/bin/firefox` | Path to Firefox |
+
+`export.mjs` and `exported-forms.mjs` belong to [`tests/release`](../release), whose scripts try a release binary and run in CI before a release is published: these tests, updating from older versions, Caddy, Hephaestus, and an exported project.
 
 `mobile-shot.mjs` is not a test. It captures the editor at phone and desktop widths, opens each drawer and reports whether the page scrolls horizontally. It writes to `OUT` (default `/tmp`).
 

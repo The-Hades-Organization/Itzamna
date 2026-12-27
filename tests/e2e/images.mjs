@@ -77,6 +77,28 @@ await settle(1800);
 await page.reload({ waitUntil: 'networkidle0' });
 check('it is still there after a reload', (await shown())?.width === 120);
 
+// Two images on their way to the same block: neither may push the other out.
+await page.click('[data-pb-palette="gallery"]');
+await settle();
+await page.$eval('.pb-canvas > [data-pb-kind="gallery"]', el => el.click());
+await settle();
+const red = file('red.png', png(50, 40, [220, 30, 30]));
+const green = file('green.png', png(60, 40, [30, 220, 30]));
+await page.evaluate(() => {
+  const real = window.fetch;
+  window.fetch = async (...args) => {
+    const response = await real(...args);
+    if (String(args[0]).startsWith('/images')) await new Promise(r => setTimeout(r, 1000));
+    return response;
+  };
+});
+const inputs = await page.$$('aside input[data-pb="image-upload"]');
+await inputs[0].uploadFile(red);
+await inputs[1].uploadFile(green);
+await settle(3500);
+const both = await page.$$eval('.pb-canvas > [data-pb-kind="gallery"] img', els => els.slice(0, 2).map(img => img.naturalWidth));
+check('two images sent together are both placed', both.join() === '50,60', both.join());
+
 const direct = await browser.newPage();
 const reply = await direct.goto(new globalThis.URL(image.src, URL).href);
 check('a link to it opens nothing', reply.status() === 404, `${reply.status()}`);
