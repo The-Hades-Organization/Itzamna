@@ -254,9 +254,15 @@ In both cases, if `page-builder.db-wal` is still next to the database after the 
   [security fixes](../SECURITY.md#supported-versions).
 
 **Going back.** The database does not change, so 0.2.2 and the release candidates open it, with what you saved in 1.0.0.
-Stop Itzamna and start the older binary, or use [Roll back](#roll-back) with Hephaestus. You only need the copy you made
-before the update to undo the edits made since. In that case, also put back `page-builder.db.before-update-wal`, if you
-have it, as `page-builder.db-wal`; if you do not, delete the `page-builder.db-wal` and `page-builder.db-shm` that are there.
+Stop Itzamna and start the older binary, or use [Roll back](#roll-back) with Hephaestus.
+
+You only need the copy you made before the update to undo what was saved since. To put it back:
+
+1. Stop Itzamna.
+2. Move `page-builder.db` somewhere else, and delete `page-builder.db-wal` and `page-builder.db-shm` if they are there.
+3. Copy `page-builder.db.before-update` to `page-builder.db`. If you have `page-builder.db.before-update-wal`, copy it to
+   `page-builder.db-wal`.
+4. Start the version you want. With Hephaestus, run the copies as `hph-itzamna`, as in [Restore](#restore).
 
 ### To 1.0.0-rc.2 or 0.2.2
 
