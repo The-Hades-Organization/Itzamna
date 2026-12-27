@@ -22,7 +22,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
-> O Itzamna está antes da 1.0: o formato das páginas salvas ainda pode mudar de uma versão para outra. Guarde uma cópia do banco antes de atualizar.
+> O Itzamna está antes da 1.0: o formato das páginas salvas ainda pode mudar de uma versão para outra. Antes de atualizar, pare o Itzamna e copie o banco.
 >
 > - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
 > - **Em aberto:** envio de imagens (elas entram por URL) e outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
