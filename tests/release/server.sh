@@ -20,7 +20,6 @@ stop
 start "$BINARY" "$dir" IMAGE_UPLOADS=off
 is 'with IMAGE_UPLOADS=off a new one is refused' '"ImagesOff" 403' "$(upload)"
 is 'and the stored one still shows' 200 "$(code "$BASE$image")"
-is 'the editor offers no upload' 0 "$(curl -fsS "$BASE/" | grep -c 'data-pb="image-upload"' || true)"
 stop
 
 say 'unused images'

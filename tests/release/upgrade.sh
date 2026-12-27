@@ -27,13 +27,14 @@ for version in ${PREVIOUS:-0.1.0 0.2.0}; do
   save "$old" "$id" "$page" >/dev/null
   call "$old" create_document 'name=Second&locale=pt-BR' >/dev/null
   before=$(call "$old" load_document "id=$id" | jq -cS '.doc | del(.format)')
+  pages=$(call "$old" list_documents '' | jq length)
   stop
 
   # The guide: stop, copy the database and what is left of the last saves, start.
   cp "$database" "$database.before-update"
   if [[ -e $database-wal ]]; then cp "$database-wal" "$database.before-update-wal"; fi
   start "$BINARY" "$PWD"
-  is 'both pages are listed' 2 "$(call "$BINARY" list_documents '' | jq length)"
+  is 'every page is listed' "$pages" "$(call "$BINARY" list_documents '' | jq length)"
   after=$(call "$BINARY" load_document "id=$id" | jq -cS '.doc | del(.format)')
   is 'the page is the same' "$before" "$after"
   if [[ -n $image ]]; then
