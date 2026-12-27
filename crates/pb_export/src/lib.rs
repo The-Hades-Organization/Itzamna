@@ -76,6 +76,7 @@ pub fn project_files(doc: &Document, options: ExportOptions) -> Vec<(String, Vec
     add("src/main.rs", SRC_MAIN.to_string());
     add("src/app.rs", app_rs(doc));
     add("src/page.rs", page_rs(doc));
+    add("src/forms.rs", forms_rs(doc));
 
     if options.hosting {
         add("Dockerfile", DOCKERFILE.to_string());
@@ -220,6 +221,21 @@ fn app_rs(doc: &Document) -> String {
         .replace("__LANG__", doc.lang.tag())
         .replace("__NOT_FOUND__", &format!("{:?}", text::not_found(doc.lang)))
         .replace("__TITLE__", &format!("{:?}", doc.name))
+}
+
+fn forms_rs(doc: &Document) -> String {
+    let lang = doc.lang;
+    include_str!("templates/forms.rs.txt")
+        .replace("__LANG__", lang.tag())
+        .replace("__SENT__", &format!("{:?}", text::form_sent(lang)))
+        .replace(
+            "__INCOMPLETE__",
+            &format!("{:?}", text::form_incomplete(lang)),
+        )
+        .replace("__FAILED__", &format!("{:?}", text::form_failed(lang)))
+        .replace("__BACK__", &format!("{:?}", text::back(lang)))
+        // Last, because it has text that somebody typed.
+        .replace("/*__FORMS__*/", &codegen::forms(doc))
 }
 
 fn fly_toml(doc: &Document) -> String {

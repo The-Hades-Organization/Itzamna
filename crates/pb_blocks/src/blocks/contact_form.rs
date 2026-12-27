@@ -3,7 +3,7 @@ use pb_model::BlockId;
 use pb_model::blocks::{ContactFormProps as ContactFormData, FieldKind};
 
 use crate::editable::Text;
-use crate::ui::{Button, Container, Section, SectionHeading, TextArea, TextField};
+use crate::ui::{BlockForm, Button, Container, Section, SectionHeading, TextArea, TextField};
 
 #[component]
 pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
@@ -26,9 +26,10 @@ pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
                     subtitle=subtitle
                     centered=true
                 />
-                // Deliberately a `<div>` and not a `<form>`: with nowhere to
-                // submit to, a real form would reload the page on Enter.
-                <div class="flex flex-col gap-4 rounded-2xl border border-border bg-card p-8 shadow-sm">
+                <BlockForm
+                    block=block
+                    class="flex flex-col gap-4 rounded-2xl border border-border bg-card p-8 shadow-sm"
+                >
                     {fields
                         .into_iter()
                         .enumerate()
@@ -46,10 +47,12 @@ pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
                                         {field.required.then(|| view! { <span class="text-destructive">" *"</span> })}
                                     </span>
                                     {if long {
-                                        view! { <TextArea placeholder=field.placeholder /> }.into_any()
+                                        view! { <TextArea name=format!("f{i}") required=field.required placeholder=field.placeholder /> }.into_any()
                                     } else {
                                         view! {
                                             <TextField
+                                                name=format!("f{i}")
+                                                required=field.required
                                                 input_type=input_type
                                                 placeholder=field.placeholder
                                             />
@@ -71,7 +74,7 @@ pub fn ContactForm(block: BlockId, props: ContactFormData) -> impl IntoView {
                                 </p>
                             }
                         })}
-                </div>
+                </BlockForm>
             </Container>
         </Section>
     }

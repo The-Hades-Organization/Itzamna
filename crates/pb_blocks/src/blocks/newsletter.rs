@@ -3,7 +3,7 @@ use pb_model::BlockId;
 use pb_model::blocks::{NewsletterProps as NewsletterData, NewsletterVariant};
 
 use crate::editable::Text;
-use crate::ui::{Button, ButtonVariant, Container, Section, TextField};
+use crate::ui::{BlockForm, Button, ButtonVariant, Container, Section, TextField};
 
 #[component]
 pub fn Newsletter(block: BlockId, props: NewsletterData) -> impl IntoView {
@@ -51,8 +51,11 @@ pub fn Newsletter(block: BlockId, props: NewsletterData) -> impl IntoView {
                             }
                         })}
                 </div>
-                <div class="flex w-full max-w-md flex-col gap-3 @xl:flex-row">
+                <BlockForm block=block class="flex w-full max-w-md flex-col gap-3 @xl:flex-row">
                     <TextField
+                        name="f0"
+                        required=true
+                        label="Email"
                         input_type="email"
                         placeholder=placeholder
                         class="flex-1 bg-background text-foreground"
@@ -60,7 +63,7 @@ pub fn Newsletter(block: BlockId, props: NewsletterData) -> impl IntoView {
                     <Button variant=button class="h-10 w-full @xl:w-auto">
                         <Text block=block path="button_label" value=button_label />
                     </Button>
-                </div>
+                </BlockForm>
                 {(!note.is_empty())
                     .then(|| {
                         view! {

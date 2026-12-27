@@ -18,3 +18,31 @@ pub fn empty_page(lang: Locale) -> &'static str {
         Locale::PtBr => "Esta página ainda não tem blocos.",
     }
 }
+
+pub fn form_sent(lang: Locale) -> &'static str {
+    match lang {
+        Locale::En => "Thank you. Your message was sent.",
+        Locale::PtBr => "Obrigado. Sua mensagem foi enviada.",
+    }
+}
+
+pub fn form_incomplete(lang: Locale) -> &'static str {
+    match lang {
+        Locale::En => "Something is missing. Go back and check the fields.",
+        Locale::PtBr => "Falta alguma coisa. Volte e confira os campos.",
+    }
+}
+
+pub fn form_failed(lang: Locale) -> &'static str {
+    match lang {
+        Locale::En => "Your message was not sent. Try again in a few minutes.",
+        Locale::PtBr => "Sua mensagem não foi enviada. Tente de novo em alguns minutos.",
+    }
+}
+
+pub fn back(lang: Locale) -> &'static str {
+    match lang {
+        Locale::En => "Back to the page",
+        Locale::PtBr => "Voltar para a página",
+    }
+}

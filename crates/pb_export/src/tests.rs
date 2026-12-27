@@ -232,7 +232,39 @@ fn zip_opens_and_carries_the_project() {
     assert!(names.iter().any(|n| n.ends_with("/Dockerfile")));
 }
 
-/// The test that actually proves the export: writes the project out and compiles it.
+#[test]
+fn forms_are_received_with_the_text_somebody_typed() {
+    let mut doc = Document::blank("Test");
+    doc.push(BlockKind::Newsletter.default_props());
+    let mut props = BlockKind::ContactForm.default_props();
+    props.set_text("title", r#"" }]; __SENT__ /*__FORMS__*/ \"#.into());
+    props.set_text("fields.0.label", "\"quotes\"\nand lines".into());
+    doc.push(props);
+    let forms = text(
+        &project_files(&doc, ExportOptions::default()),
+        "src/forms.rs",
+    );
+    syn::parse_file(&forms).unwrap_or_else(|e| panic!("{e}\n\n{forms}"));
+    assert_eq!(forms.matches("FormOfPage {\n        block:").count(), 2);
+    assert!(forms.contains(r#"\"quotes\"\nand lines"#), "{forms}");
+
+    let none = project_files(&Document::blank("Test"), ExportOptions::default());
+    syn::parse_file(&text(&none, "src/forms.rs")).unwrap();
+}
+
+/// Sends a request to the running project, and returns the whole answer.
+fn ask(address: &str, request: &str) -> std::io::Result<String> {
+    use std::io::Read;
+    let mut stream = std::net::TcpStream::connect(address)?;
+    stream.set_read_timeout(Some(std::time::Duration::from_secs(20)))?;
+    stream.write_all(request.as_bytes())?;
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer)?;
+    Ok(answer)
+}
+
+/// The test that actually proves the export: writes the project out, compiles it, and
+/// sends a form to it.
 ///
 /// It is the only place that catches `pb_blocks` drifting from what the templates
 /// declare: if a block gains a dependency and the template's `Cargo.toml` does not
@@ -242,7 +274,7 @@ fn zip_opens_and_carries_the_project() {
 /// `cargo test -p pb_export -- --ignored --nocapture`.
 #[test]
 #[ignore = "compiles a whole Rust project; takes minutes"]
-fn generated_project_compiles() {
+fn generated_project_compiles_and_receives_forms() {
     use std::fs;
     use std::process::Command;
 
@@ -264,7 +296,7 @@ fn generated_project_compiles() {
     }
 
     let output = Command::new("cargo")
-        .args(["check", "--features", "ssr"])
+        .args(["build", "--features", "ssr"])
         .current_dir(root)
         .output()
         .expect("could not run cargo");
@@ -274,4 +306,73 @@ fn generated_project_compiles() {
         "the exported project does not compile:\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
+
+    const ADDRESS: &str = "127.0.0.1:39127";
+    let mut server = Command::new(root.join("target/debug/landing"))
+        .current_dir(root)
+        .env("LEPTOS_OUTPUT_NAME", "landing")
+        .env("LEPTOS_SITE_ADDR", ADDRESS)
+        .spawn()
+        .expect("could not run the project");
+    let result = std::panic::catch_unwind(|| try_the_forms(ADDRESS, root, &doc));
+    server.kill().unwrap();
+    server.wait().unwrap();
+    if let Err(panic) = result {
+        std::panic::resume_unwind(panic);
+    }
+}
+
+fn try_the_forms(address: &str, root: &std::path::Path, doc: &Document) {
+    let get = format!("GET / HTTP/1.1\r\nhost: {address}\r\nconnection: close\r\n\r\n");
+    let page = (0..60)
+        .find_map(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            ask(address, &get).ok()
+        })
+        .expect("the project does not answer");
+    let id = |kind: BlockKind| {
+        let block = doc.blocks.iter().find(|b| b.props.kind() == kind);
+        block.unwrap().id.0
+    };
+    let (contact, newsletter) = (id(BlockKind::ContactForm), id(BlockKind::Newsletter));
+    for block in [contact, newsletter] {
+        let form = format!("action=\"/forms/{block}\"");
+        assert!(page.contains(&form), "no {form} in {page}");
+    }
+
+    let send = |block: u64, extra: &str, body: &str| {
+        let length = body.len();
+        let request = format!(
+            "POST /forms/{block} HTTP/1.1\r\nhost: {address}\r\nconnection: close\r\n\
+             content-type: application/x-www-form-urlencoded\r\ncontent-length: {length}\r\n\
+             {extra}\r\n{body}"
+        );
+        let answer = ask(address, &request).unwrap();
+        answer.split(' ').nth(1).unwrap().to_string()
+    };
+    let own = "sec-fetch-site: same-origin\r\n";
+    let fields = "f0=Ana&f1=ana%40example.org&f2=a&f3=line%0Aline+%22x%22";
+    assert_eq!(send(contact, own, fields), "200");
+    let origin = format!("origin: http://{address}\r\n");
+    assert_eq!(send(newsletter, &origin, "f0=bia%40example.org"), "200");
+
+    // None of these is kept.
+    assert_eq!(send(newsletter, own, "f0="), "422");
+    assert_eq!(send(newsletter, own, "f0=nonsense"), "422");
+    let robot = "f0=robot%40example.org&website=x";
+    assert_eq!(send(newsletter, own, robot), "200");
+    let foreign = "sec-fetch-site: cross-site\r\n";
+    assert_eq!(send(newsletter, foreign, "f0=c%40example.org"), "403");
+    let foreign = "origin: https://other.example\r\n";
+    assert_eq!(send(newsletter, foreign, "f0=c%40example.org"), "403");
+    assert_eq!(send(9_999, own, "f0=c%40example.org"), "404");
+    let long = format!("f0={}", "a".repeat(40_000));
+    assert_eq!(send(newsletter, own, &long), "413");
+
+    let kept = std::fs::read_to_string(root.join("data/forms.jsonl")).unwrap();
+    let lines: Vec<&str> = kept.lines().collect();
+    assert_eq!(lines.len(), 2, "{kept}");
+    assert!(lines[0].contains("ana@example.org"), "{kept}");
+    assert!(lines[0].contains(r#"line\nline \"x\""#), "{kept}");
+    assert!(lines[1].contains("bia@example.org"), "{kept}");
 }

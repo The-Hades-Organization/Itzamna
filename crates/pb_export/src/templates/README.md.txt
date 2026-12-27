@@ -32,6 +32,7 @@ LEPTOS_OUTPUT_NAME=landing LEPTOS_SITE_ROOT=target/site \
 |---|---|
 | `src/page.rs` | The page: one component per block, with its props spelled out |
 | `src/app.rs` | HTML shell, `<Title>`, routes |
+| `src/forms.rs` | Receives the forms of the page |
 | `style/main.css` | Tailwind v4 and the color tokens of the theme |
 | `public/images` | The images you uploaded, if the page uses any |
 | `crates/pb_blocks` | The blocks (hero, features, FAQ...) and the UI primitives |
@@ -40,6 +41,23 @@ LEPTOS_OUTPUT_NAME=landing LEPTOS_SITE_ROOT=target/site \
 
 To change a text, edit `src/page.rs`. To change how a block looks across the
 page, edit its component in `crates/pb_blocks/src/blocks/`.
+
+## Forms
+
+What people send with the newsletter and contact blocks is kept on the server, in
+`data/forms.jsonl` next to where you start it, with one JSON object per line. `FORMS_FILE`
+sets another path. Nobody is notified: read the file, or change `store` in `src/forms.rs`
+to send it somewhere else too.
+
+```bash
+tail -n 5 data/forms.jsonl
+```
+
+- The file has personal data, and only the user that runs the server can read it.
+- The page takes 60 forms a minute and stops when the file has 20 MB. The log says so.
+- If you add, remove or reorder fields in `src/page.rs`, change the list in
+  `src/forms.rs` too.
+- Behind a proxy, keep the `Host` header, as Caddy does. Old browsers need it.
 /*__FONT__*/
 The blocks use Tailwind **container queries**, not viewport breakpoints: they
 adapt to the width of whatever container they are placed in.

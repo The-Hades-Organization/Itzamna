@@ -5,4 +5,10 @@ services:
       - "3000:3000"
     environment:
       LEPTOS_SITE_ADDR: 0.0.0.0:3000
+    volumes:
+      # What people send with the forms.
+      - forms:/app/data
     restart: unless-stopped
+
+volumes:
+  forms:

@@ -25,7 +25,7 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > Itzamna is pre-1.0. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
 >
 > - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
-> - **Still open:** ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
+> - **Still open:** ways to sign in other than GitHub. In the exported project, the newsletter and contact form blocks keep what people send in a file on your server, and notify nobody.
 
 ## Quick start
 

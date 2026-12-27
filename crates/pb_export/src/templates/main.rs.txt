@@ -18,7 +18,9 @@ async fn main() {
             move || shell(opts.clone())
         })
         .fallback(leptos_axum::file_and_error_handler(shell))
-        .with_state(leptos_options);
+        .with_state(leptos_options)
+        .merge(landing::forms::router());
+    landing::forms::check();
 
     log!("listening on http://{addr}");
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();

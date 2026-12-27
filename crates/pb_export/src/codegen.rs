@@ -1,5 +1,6 @@
 //! Generates the `src/page.rs` of the exported project.
 
+use pb_model::blocks::FieldKind;
 use pb_model::{BlockProps, Document};
 
 use crate::rust_literal::{Rust, Writer};
@@ -120,5 +121,41 @@ pub fn page_rs(doc: &Document) -> String {
     }
 
     out.push_str("    }\n}\n");
+    out
+}
+
+/// The forms of the page, as items of the list in `src/forms.rs`.
+pub fn forms(doc: &Document) -> String {
+    let field = |label: &str, required: bool, email: bool| {
+        format!("Field {{ label: {label:?}, required: {required}, email: {email} }}")
+    };
+    let mut out = String::new();
+    for block in &doc.blocks {
+        let (title, fields) = match &block.props {
+            BlockProps::Newsletter(p) => (&p.title, vec![field("Email", true, true)]),
+            BlockProps::ContactForm(p) => (
+                &p.title,
+                p.fields
+                    .iter()
+                    .map(|f| field(&f.label, f.required, f.kind == FieldKind::Email))
+                    .collect(),
+            ),
+            _ => continue,
+        };
+        out.push_str(&format!(
+            "\n    FormOfPage {{\n        block: {},\n        title: {title:?},\n        fields: &[",
+            block.id.0
+        ));
+        for field in &fields {
+            out.push_str(&format!("\n            {field},"));
+        }
+        if !fields.is_empty() {
+            out.push_str("\n        ");
+        }
+        out.push_str("],\n    },");
+    }
+    if !out.is_empty() {
+        out.push('\n');
+    }
     out
 }

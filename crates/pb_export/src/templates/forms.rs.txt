@@ -1,0 +1,181 @@
+//! Receives what people send with the forms of the page, and keeps it in a file with one
+//! JSON object per line: `data/forms.jsonl`, or the path in `FORMS_FILE`.
+//!
+//! To send it somewhere else too, such as an email or another service, change `store`.
+
+use std::collections::HashMap;
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
+use std::path::PathBuf;
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+use axum::extract::{DefaultBodyLimit, Path};
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{Html, IntoResponse, Response};
+use axum::routing::post;
+use axum::{Form, Router};
+use leptos::logging::{error, log};
+use serde_json::json;
+
+struct FormOfPage {
+    /// The id of the block, which is also in the address the form is sent to.
+    block: u64,
+    title: &'static str,
+    fields: &'static [Field],
+}
+
+struct Field {
+    label: &'static str,
+    required: bool,
+    email: bool,
+}
+
+/// The forms of `page.rs`. The fields are sent as `f0`, `f1` and so on, in this order.
+const FORMS: &[FormOfPage] = &[/*__FORMS__*/];
+
+const MAX_BODY: usize = 32 * 1024;
+/// When the file gets here, forms are refused until somebody moves it away.
+const MAX_FILE: u64 = 20 * 1024 * 1024;
+/// How many forms are taken in a minute, from everybody together.
+const PER_MINUTE: u32 = 60;
+
+pub fn router() -> Router {
+    Router::new()
+        .route("/forms/{block}", post(receive))
+        .layer(DefaultBodyLimit::max(MAX_BODY))
+}
+
+/// Says at startup where the forms go, or that they cannot be kept.
+pub fn check() {
+    if FORMS.is_empty() {
+        return;
+    }
+    let path = path();
+    match open(&path) {
+        Ok(_) => log!("forms are kept in {}", path.display()),
+        Err(e) => error!("FORMS CANNOT BE KEPT in {}: {e}", path.display()),
+    }
+}
+
+async fn receive(
+    Path(block): Path<u64>,
+    headers: HeaderMap,
+    Form(sent): Form<HashMap<String, String>>,
+) -> Response {
+    let Some(form) = FORMS.iter().find(|form| form.block == block) else {
+        return answer(StatusCode::NOT_FOUND, __FAILED__);
+    };
+    if !is_same_origin(&headers) {
+        return answer(StatusCode::FORBIDDEN, __FAILED__);
+    }
+    // People do not see this field. Programs that fill in everything do.
+    if sent.get("website").is_some_and(|value| !value.is_empty()) {
+        return answer(StatusCode::OK, __SENT__);
+    }
+
+    let mut fields = Vec::new();
+    for (i, field) in form.fields.iter().enumerate() {
+        let value = sent.get(&format!("f{i}")).map_or("", |value| value.trim());
+        let missing = field.required && value.is_empty();
+        if missing || (field.email && !value.is_empty() && !value.contains('@')) {
+            return answer(StatusCode::UNPROCESSABLE_ENTITY, __INCOMPLETE__);
+        }
+        fields.push(json!({ "label": field.label, "value": value }));
+    }
+    if fields.iter().all(|field| field["value"] == "") {
+        return answer(StatusCode::UNPROCESSABLE_ENTITY, __INCOMPLETE__);
+    }
+    if !in_time() {
+        return answer(StatusCode::TOO_MANY_REQUESTS, __FAILED__);
+    }
+
+    let at = SystemTime::now().duration_since(UNIX_EPOCH);
+    let line = json!({
+        "at": at.map_or(0, |at| at.as_secs()),
+        "form": form.block,
+        "title": form.title,
+        "fields": fields,
+    });
+    match tokio::task::spawn_blocking(move || store(&line.to_string())).await {
+        Ok(Ok(())) => answer(StatusCode::OK, __SENT__),
+        Ok(Err(e)) => {
+            error!("A FORM WAS LOST: {e}");
+            answer(StatusCode::INTERNAL_SERVER_ERROR, __FAILED__)
+        }
+        Err(e) => {
+            error!("A FORM WAS LOST: {e}");
+            answer(StatusCode::INTERNAL_SERVER_ERROR, __FAILED__)
+        }
+    }
+}
+
+fn path() -> PathBuf {
+    std::env::var_os("FORMS_FILE")
+        .filter(|path| !path.is_empty())
+        .map_or_else(|| "data/forms.jsonl".into(), PathBuf::from)
+}
+
+fn open(path: &PathBuf) -> io::Result<fs::File> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    let mut options = OpenOptions::new();
+    options.create(true).append(true);
+    // What people send is only for whoever runs the server.
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)
+}
+
+fn store(line: &str) -> io::Result<()> {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut file = open(&path())?;
+    if file.metadata()?.len() + line.len() as u64 > MAX_FILE {
+        return Err(io::Error::other("the file is full; move it away"));
+    }
+    file.write_all(format!("{line}\n").as_bytes())?;
+    file.sync_data()
+}
+
+/// Whether there is still room for a form in this minute.
+fn in_time() -> bool {
+    static MINUTE: Mutex<Option<(Instant, u32)>> = Mutex::new(None);
+    let mut minute = MINUTE.lock().unwrap_or_else(PoisonError::into_inner);
+    let (since, count) = minute.get_or_insert((Instant::now(), 0));
+    if since.elapsed() >= Duration::from_secs(60) {
+        (*since, *count) = (Instant::now(), 0);
+    }
+    *count += 1;
+    *count <= PER_MINUTE
+}
+
+/// Refuses forms that another site sends through the browser of a visitor.
+fn is_same_origin(headers: &HeaderMap) -> bool {
+    if let Some(site) = headers.get("sec-fetch-site") {
+        return site == "same-origin";
+    }
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    match (origin.to_str(), headers.get(header::HOST)) {
+        (Ok(origin), Some(host)) => origin
+            .split_once("://")
+            .is_some_and(|(_, origin)| origin.as_bytes() == host.as_bytes()),
+        _ => false,
+    }
+}
+
+fn answer(status: StatusCode, text: &str) -> Response {
+    let page = format!(
+        "<!DOCTYPE html><html lang=\"__LANG__\"><head><meta charset=\"utf-8\">\
+         <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+         <title>{text}</title><link rel=\"stylesheet\" href=\"/pkg/landing.css\"></head>\
+         <body><main style=\"max-width:32rem;margin:20vh auto;padding:0 1.5rem;text-align:center\">\
+         <h1 style=\"font-size:1.25rem;margin-bottom:1rem\">{text}</h1>\
+         <a href=\"/\" style=\"text-decoration:underline\">{}</a></main></body></html>",
+        __BACK__
+    );
+    (status, Html(page)).into_response()
+}

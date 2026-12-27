@@ -1364,7 +1364,7 @@ fn newsletter_editor(
                 }
             />
             <p class="text-xs text-muted-foreground">
-                {m.newsletter_is_visual}
+                {m.newsletter_note}
             </p>
         </Group>
     }
@@ -1430,7 +1430,7 @@ fn contact_form_editor(
                 }
             />
             <p class="text-xs text-muted-foreground">
-                {m.form_is_visual}
+                {m.form_note}
             </p>
         </Group>
     }

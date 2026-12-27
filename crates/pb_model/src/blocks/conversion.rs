@@ -1,8 +1,7 @@
 //! Conversion blocks: pricing, email capture and contact form.
 //!
-//! The two form blocks are *visual*. They render the fields with the right look
-//! and submit nothing — the exported page stays static, and wiring up a real
-//! destination is a decision for whoever publishes it, not for the builder.
+//! The two form blocks only send something in the exported project, whose server keeps it
+//! in a file. Where else it should go is up to whoever publishes the page.
 
 use serde::{Deserialize, Serialize};
 
