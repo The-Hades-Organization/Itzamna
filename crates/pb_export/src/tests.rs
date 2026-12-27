@@ -366,10 +366,11 @@ fn try_the_forms(address: &str, root: &std::path::Path, doc: &Document) {
     let foreign = "origin: https://other.example\r\n";
     assert_eq!(send(newsletter, foreign, "f0=c%40example.org"), "403");
     assert_eq!(send(9_999, own, "f0=c%40example.org"), "404");
-    // It is refused by the length, before any of it is sent.
+    // Only as much as it takes to be refused. The answer would be lost if more arrived.
     let long = format!(
         "POST /forms/{newsletter} HTTP/1.1\r\nhost: {address}\r\nconnection: close\r\n{own}\
-         content-type: application/x-www-form-urlencoded\r\ncontent-length: 40000\r\n\r\n"
+         content-type: application/x-www-form-urlencoded\r\ncontent-length: 40000\r\n\r\n{}",
+        "a".repeat(32 * 1024 + 1)
     );
     let answer = ask(address, &long).unwrap();
     assert!(answer.starts_with("HTTP/1.1 413"), "{answer}");

@@ -1,7 +1,7 @@
-//! Keeps the keyboard where it was when an edit rebuilds the element that has the focus.
+//! Keeps the focus of the keyboard on what it was on.
 //!
-//! The panel and the canvas are made again after each edit. Without this, the focus would
-//! go back to the start of the page, and whoever uses the keyboard would start over.
+//! An edit draws the panel and the canvas again over the elements that were there. What
+//! had the focus may be gone, or belong to another block by now.
 
 use leptos::html::Div;
 use leptos::prelude::*;

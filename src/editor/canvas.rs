@@ -12,7 +12,7 @@ use wasm_bindgen::JsCast;
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
 use crate::editor::focus::{focus_block_button, focus_inspector};
 use crate::i18n::{I18n, use_i18n};
-use crate::state::{DragPayload, Panel, use_editor};
+use crate::state::{DragPayload, Panel, Tab, use_editor};
 
 #[component]
 pub fn Canvas() -> impl IntoView {
@@ -183,6 +183,7 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                     action="edit"
                     on_click=move || {
                         state.select(id);
+                        state.tab.set(Tab::Block);
                         state.panel.set(Some(Panel::Inspector));
                         focus_inspector();
                     }

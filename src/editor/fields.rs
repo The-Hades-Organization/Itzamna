@@ -50,9 +50,10 @@ pub fn Choice(
     selected: usize,
     on_select: impl Fn(usize) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
+    let name = label.clone();
     view! {
         // Not a `Field`: a click on a `<label>` would press the first button.
-        <div role="group" aria-label=label.clone() class="flex flex-col gap-1.5">
+        <div role="group" aria-label=name class="flex flex-col gap-1.5">
             <span class="text-xs font-medium text-muted-foreground">{label}</span>
             <div class="flex flex-wrap gap-1 rounded-md border border-input p-0.5">
                 {options
@@ -234,6 +235,7 @@ pub fn StringList(
                 .map(|(i, item)| {
                     view! {
                         <ItemActions
+                            index=i
                             title=item
                             on_up=move || on_move(i, -1)
                             on_down=move || on_move(i, 1)
@@ -259,6 +261,7 @@ pub fn ItemBox(
     view! {
         <div class="flex flex-col gap-2 rounded-md border border-border p-2">
             <ItemActions
+                index=index
                 title=title
                 on_up=move || on_move(index, -1)
                 on_down=move || on_move(index, 1)

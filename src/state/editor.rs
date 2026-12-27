@@ -42,6 +42,13 @@ pub enum Panel {
     Inspector,
 }
 
+/// What the inspector shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Block,
+    Theme,
+}
+
 /// Autosave status. `Saved` means that the server has every edit, including those
 /// made to a page that is no longer the open one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,6 +116,8 @@ pub struct EditorState {
     pub uploads: StoredValue<Uploads>,
     /// Images on the way, each with the block it is for as it was then.
     uploading: StoredValue<Vec<Uploading>>,
+    /// What the next upload is called.
+    next_upload: StoredValue<u32>,
     /// Counts the pages opened. Blocks of different pages can have the same id.
     opened: StoredValue<u32>,
     /// Database id of the open document, or a provisional one while it is a draft.
@@ -122,6 +131,7 @@ pub struct EditorState {
     pub viewport: RwSignal<Viewport>,
     /// Drawer open on a narrow screen. See [`Panel`].
     pub panel: RwSignal<Option<Panel>>,
+    pub tab: RwSignal<Tab>,
     /// Whether the strip with the account is showing.
     pub account_open: RwSignal<bool>,
     /// Insertion position under the cursor during a drag, `None` otherwise.
@@ -143,6 +153,7 @@ impl EditorState {
             viewer: StoredValue::new(viewer),
             uploads: StoredValue::new(uploads),
             uploading: StoredValue::new(Vec::new()),
+            next_upload: StoredValue::new(0),
             opened: StoredValue::new(0),
             doc_id: RwSignal::new(String::new()),
             save_state: RwSignal::new(SaveState::Saved),
@@ -152,6 +163,7 @@ impl EditorState {
             selected: RwSignal::new(None),
             viewport: RwSignal::new(Viewport::Desktop),
             panel: RwSignal::new(None),
+            tab: RwSignal::new(Tab::Block),
             account_open: RwSignal::new(false),
             drop_index: RwSignal::new(None),
             drag: RwSignal::new(None),
@@ -188,19 +200,18 @@ impl EditorState {
     /// Takes the place of another that was on its way to the same field.
     pub fn uploading(&self, block: BlockId, field: usize) -> u32 {
         let target = self.edit_target(block);
-        self.uploading
-            .try_update_value(|all| {
-                let id = all.iter().map(|one| one.id + 1).max().unwrap_or(0);
-                all.retain(|one| (one.block, one.field, &one.target) != (block, field, &target));
-                all.push(Uploading {
-                    id,
-                    block,
-                    field,
-                    target,
-                });
-                id
-            })
-            .unwrap_or_default()
+        let id = self.next_upload.get_value();
+        self.next_upload.set_value(id.wrapping_add(1));
+        self.uploading.update_value(|all| {
+            all.retain(|one| (one.block, one.field, &one.target) != (block, field, &target));
+            all.push(Uploading {
+                id,
+                block,
+                field,
+                target,
+            });
+        });
+        id
     }
 
     /// Calls `place` when the image arrived. False when it has nowhere to go any more. An
@@ -457,6 +468,16 @@ mod tests {
         let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());
         write("title", "typed")();
         assert!(state.doc.with_untracked(|d| d.blocks[1].props == title));
+        assert!(state.uploading.with_value(Vec::is_empty));
+
+        // One that was replaced is not taken for another that started later.
+        let old = state.uploading(id, 0);
+        let new = state.uploading(id, 0);
+        assert!(state.uploaded(new, Some(write("title", "new"))));
+        let other = state.uploading(id, 1);
+        assert!(state.uploaded(old, Some(write("title", "old"))));
+        assert!(state.uploading.with_value(|all| all.len() == 1));
+        assert!(state.uploaded(other, Some(write("subtitle", "other"))));
         assert!(state.uploading.with_value(Vec::is_empty));
     }
 

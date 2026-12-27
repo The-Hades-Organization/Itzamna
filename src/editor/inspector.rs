@@ -18,19 +18,13 @@ use crate::editor::fields::*;
 use crate::editor::focus::{FocusKeeper, leave_panel};
 use crate::editor::images::ImageInput;
 use crate::i18n::use_i18n;
-use crate::state::{EditorState, Panel, use_editor};
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tab {
-    Block,
-    Theme,
-}
+use crate::state::{EditorState, Panel, Tab, use_editor};
 
 #[component]
 pub fn Inspector() -> impl IntoView {
     let state = use_editor();
     let i18n = use_i18n();
-    let tab = RwSignal::new(Tab::Block);
+    let tab = state.tab;
     let fields = NodeRef::new();
     let focus = FocusKeeper::new(fields);
 

@@ -63,9 +63,9 @@ await press('Enter');
 await settle();
 check('Enter in the palette adds a block', (await kinds()).length === before.length + 1);
 
-const second = await page.$eval('.pb-canvas > [data-pb-block]:nth-of-type(4)', el => el.dataset.pbBlock);
 const order = () => page.$$eval('.pb-canvas > [data-pb-block]', els => els.map(e => e.dataset.pbBlock));
-const start = (await order()).indexOf(second);
+const start = 3;
+const second = (await order())[start];
 await page.focus(`[data-pb-block="${second}"] [data-pb-act="up"]`);
 await settle(200);
 const tools = await page.$eval(`[data-pb-block="${second}"] [data-pb-act="up"]`,
