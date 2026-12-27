@@ -1,4 +1,5 @@
-// Adds every block to a page and exports it with the button. `OUT` is where the zip goes.
+// Adds every block to a page, with a player in one video and an address that is not one in
+// another, and exports it with the button. `OUT` is where the zip goes.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,6 +17,17 @@ const kinds = await page.$$eval('[data-pb-palette]', els => els.map(e => e.datas
 for (const kind of kinds) {
   await page.$eval(`[data-pb-palette="${kind}"]`, el => el.click());
   await settle(60);
+}
+await page.$eval('[data-pb-palette="video"]', el => el.click());
+await settle();
+for (const [i, address] of ['http://127.0.0.1:9/embed/1', 'data:text/plain,hello'].entries()) {
+  await page.$$eval('.pb-canvas > [data-pb-kind="video"]', (all, n) => all[n].click(), i);
+  await settle();
+  await page.$eval('aside input[placeholder^="https://www.youtube.com/embed/"]', (input, text) => {
+    input.value = text;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }, address);
+  await settle();
 }
 await page.$eval('.pb-canvas > [data-pb-kind="contact_form"]', el => el.click());
 await settle();

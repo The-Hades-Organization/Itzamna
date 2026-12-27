@@ -1,6 +1,6 @@
 [package]
 name = "itzamna"
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 license = "MIT"
 publish = false
 edition = "2024"
@@ -13,7 +13,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 edition = "2024"
 
 [workspace.dependencies]

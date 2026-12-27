@@ -216,7 +216,7 @@ pub static PT_BR: Messages = Messages {
     remove_network: "Remover rede",
     video: "Vídeo",
     embed_url: "URL de incorporação",
-    embed_url_help: "Use o endereço de incorporação (com /embed/), não o da barra do navegador. Vazio, o bloco mostra a capa com o botão de play.",
+    embed_url_help: "Use o endereço de incorporação (com /embed/), não o da barra do navegador. Ele começa com https://. Vazio, o bloco mostra a capa com o botão de play.",
 
     /* Inspector: buttons that add to a list */
     add_item: "+ Item",

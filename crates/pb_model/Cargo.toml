@@ -2,7 +2,7 @@
 name = "pb_model"
 license = "MIT"
 publish = false
-version = "1.0.0-rc.1"
+version = "1.0.0-rc.2"
 edition = "2024"
 
 # No leptos dependency: this crate compiles for wasm and for native targets, and

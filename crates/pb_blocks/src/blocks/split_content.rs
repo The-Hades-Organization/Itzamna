@@ -6,6 +6,7 @@ use crate::editable::Text;
 use crate::hint::MissingImage;
 use crate::icon::Icon;
 use crate::ui::{ButtonLink, Container, Section};
+use crate::url::safe_image;
 
 #[component]
 pub fn SplitContent(block: BlockId, props: SplitContentData) -> impl IntoView {
@@ -100,7 +101,7 @@ pub fn SplitContent(block: BlockId, props: SplitContentData) -> impl IntoView {
                     "overflow-hidden rounded-2xl border border-border bg-muted {} {image_order}",
                     ratio.class(),
                 )>
-                    {match image_url.filter(|u| !u.is_empty()) {
+                    {match image_url.map(safe_image).filter(|u| !u.is_empty()) {
                         Some(src) => {
                             view! {
                                 <img

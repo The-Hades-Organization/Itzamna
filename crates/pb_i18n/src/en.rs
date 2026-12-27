@@ -211,7 +211,7 @@ pub static EN: Messages = Messages {
     remove_network: "Remove network",
     video: "Video",
     embed_url: "Embed URL",
-    embed_url_help: "Use the embed address (with /embed/), not the one in the browser's address bar. While it is empty, the block shows the cover with a play button.",
+    embed_url_help: "Use the embed address (with /embed/), not the one in the browser's address bar. It starts with https://. While it is empty, the block shows the cover with a play button.",
 
     /* Inspector: buttons that add to a list */
     add_item: "+ Item",

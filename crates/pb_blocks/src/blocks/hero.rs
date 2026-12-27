@@ -5,6 +5,7 @@ use pb_model::blocks::{Align, HeroProps as HeroData, HeroVariant};
 use crate::editable::Text;
 use crate::hint::MissingImage;
 use crate::ui::{ButtonLink, ButtonSize, ButtonVariant, Container, Section};
+use crate::url::safe_image;
 
 #[component]
 pub fn Hero(block: BlockId, props: HeroData) -> impl IntoView {
@@ -95,7 +96,7 @@ pub fn Hero(block: BlockId, props: HeroData) -> impl IntoView {
 /// with an empty half looks like a layout bug, not a pending field.
 #[component]
 fn HeroMedia(image_url: Option<String>) -> impl IntoView {
-    match image_url.filter(|u| !u.is_empty()) {
+    match image_url.map(safe_image).filter(|u| !u.is_empty()) {
         Some(src) => view! {
             <img
                 src=src

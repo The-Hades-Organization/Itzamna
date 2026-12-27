@@ -4,7 +4,7 @@ use pb_model::blocks::{NavbarProps as NavbarData, NavbarVariant};
 
 use crate::editable::Text;
 use crate::ui::{ButtonLink, ButtonSize, Container, Section};
-use crate::url::safe_url;
+use crate::url::{safe_image, safe_link};
 
 #[component]
 pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
@@ -32,6 +32,7 @@ pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
             <Container class="flex h-16 items-center justify-between gap-6">
                 <a href="#" class="flex items-center gap-2 font-semibold tracking-tight">
                     {logo_url
+                        .map(safe_image)
                         .filter(|u| !u.is_empty())
                         .map(|src| {
                             view! { <img src=src alt="" class="h-7 w-auto object-contain" /> }
@@ -46,7 +47,7 @@ pub fn Navbar(block: BlockId, props: NavbarData) -> impl IntoView {
                         .map(|(i, link)| {
                             view! {
                                 <a
-                                    href=safe_url(link.href)
+                                    href=safe_link(link.href)
                                     class="text-sm text-muted-foreground transition-colors hover:text-foreground"
                                 >
                                     <Text

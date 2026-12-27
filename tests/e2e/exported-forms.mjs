@@ -20,6 +20,8 @@ const send = async form => {
 };
 
 await page.goto(URL, { waitUntil: 'networkidle0' });
+const players = await page.$$eval('iframe', all => all.map(f => `${f.getAttribute('src')} ${f.hasAttribute('sandbox')}`));
+check('only the video with an address has a player', players.join() === 'http://127.0.0.1:9/embed/1 true', players.join());
 const contact = '#contato form';
 const required = await page.$eval(contact, form => form.checkValidity());
 check('the browser asks for the required fields', required === false);
