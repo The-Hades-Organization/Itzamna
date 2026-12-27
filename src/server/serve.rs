@@ -43,8 +43,12 @@ const FIRST_REQUEST: Duration = Duration::from_secs(30);
 /// Caddy, which would otherwise send a request on a connection being closed.
 const IDLE: Duration = Duration::from_secs(150);
 
-/// How long a client may go without receiving any part of an answer.
+/// How long a client that is behind has to receive [`PROGRESS`] more of an answer.
 const STALLED: Duration = Duration::from_secs(60);
+
+/// About 1 KB a second, slower than any connection that can show the editor. An answer
+/// that leaves a byte at a time would keep its memory for hours.
+const PROGRESS: usize = 64 * 1024;
 
 /// Serves `router` until `stop` ends, and then waits for the requests under way.
 pub async fn serve(listener: TcpListener, router: Router, stop: impl Future<Output = ()>) {
@@ -136,33 +140,39 @@ where
     }
 }
 
-/// A connection that fails when the client receives nothing for [`STALLED`].
+/// A connection that fails when the client takes [`STALLED`] to receive [`PROGRESS`].
 struct Impatient<S> {
     inner: S,
-    stalled: Option<Pin<Box<Sleep>>>,
+    /// Since the client fell behind: when to give up, and how much it received.
+    behind: Option<(Pin<Box<Sleep>>, usize)>,
 }
 
 impl<S> Impatient<S> {
     fn new(inner: S) -> Self {
         Self {
             inner,
-            stalled: None,
+            behind: None,
         }
     }
 
-    fn check<T>(
+    fn check(
         &mut self,
         cx: &mut Context<'_>,
-        result: Poll<io::Result<T>>,
-    ) -> Poll<io::Result<T>> {
-        if result.is_ready() {
-            self.stalled = None;
-            return result;
+        result: Poll<io::Result<usize>>,
+    ) -> Poll<io::Result<usize>> {
+        if let Poll::Ready(result) = result {
+            if let (Some((_, received)), Ok(sent)) = (&mut self.behind, &result) {
+                *received += sent;
+                if *received >= PROGRESS {
+                    self.behind = None;
+                }
+            }
+            return Poll::Ready(result);
         }
-        let stalled = self
-            .stalled
-            .get_or_insert_with(|| Box::pin(tokio::time::sleep(STALLED)));
-        match stalled.as_mut().poll(cx) {
+        let (give_up, _) = self
+            .behind
+            .get_or_insert_with(|| (Box::pin(tokio::time::sleep(STALLED)), 0));
+        match give_up.as_mut().poll(cx) {
             Poll::Ready(()) => Poll::Ready(Err(io::ErrorKind::TimedOut.into())),
             Poll::Pending => Poll::Pending,
         }
@@ -203,8 +213,8 @@ impl<S: AsyncWrite + Unpin> AsyncWrite for Impatient<S> {
     }
 
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
-        // Not checked: a socket flushes at once, and clearing the clock here would hide a
-        // write that is stuck.
+        // hyper only gets here after it wrote everything it had.
+        self.behind = None;
         Pin::new(&mut self.inner).poll_flush(cx)
     }
 
@@ -252,13 +262,28 @@ mod tests {
         let (mut client, task) = connect();
         client.write_all(REQUEST).await.unwrap();
         // Slow, but receiving.
-        let mut some = [0; 1024];
+        let mut some = [0; PROGRESS / 2];
         for _ in 0..5 {
-            tokio::time::sleep(STALLED / 2).await;
+            tokio::time::sleep(STALLED / 3).await;
             client.read_exact(&mut some).await.unwrap();
         }
         assert!(!task.is_finished());
         assert!(timeout(STALLED * 2, task).await.is_ok(), "still open");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_client_that_receives_next_to_nothing_is_given_up() {
+        let (mut client, task) = connect();
+        client.write_all(REQUEST).await.unwrap();
+        let trickle = async {
+            while client.read_u8().await.is_ok() {
+                tokio::time::sleep(STALLED / 10).await;
+            }
+        };
+        tokio::select! {
+            ended = timeout(STALLED * 2, task) => assert!(ended.is_ok(), "still open"),
+            () = trickle => {}
+        }
     }
 
     #[tokio::test(start_paused = true)]

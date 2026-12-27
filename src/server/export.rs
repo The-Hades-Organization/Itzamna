@@ -122,6 +122,8 @@ async fn zip(
 
     Ok(match memory {
         None => {
+            // This may wait for a client that is slow to receive.
+            access.work().finish();
             let body = answer(access.client(), bytes.into()).await?;
             (headers, body).into_response()
         }

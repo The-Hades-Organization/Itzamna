@@ -53,7 +53,7 @@ refused, and the editor tries to save again by itself.
 
 - A body has 3 minutes to arrive, and no more than 20 seconds without data. The headers of a request can have 32 KB.
 - There can be 800 connections, 400 of them from one address, unless it is a proxy on the same machine. One is closed
-  after 60 seconds without receiving any of an answer, or 150 seconds without a request.
+  when it receives an answer at less than 64 KB a minute, or after 150 seconds without a request.
 - A page can have 12,000 parts, which are the texts, names and lists in its JSON. That is more than 300 blocks.
 
 The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTOS_SITE_ROOT`; see the
@@ -247,8 +247,13 @@ In both cases, if `page-builder.db-wal` is still next to the database after the 
 
 The server now refuses requests to a [name](#host-names) it does not know. Nothing changes if you open it on `localhost`,
 through an SSH tunnel, or with accounts at `PUBLIC_URL`. In any other case, such as another machine on the network, a
-proxy with a name of its own, or Render without accounts, set `ALLOWED_HOSTS` before you update. The database does not
-change, so you can go back to 0.2.0.
+proxy with a name of its own, or Render without accounts, set `ALLOWED_HOSTS` before you update.
+
+A page with more than 12,000 parts, which is more than 300 blocks, opens but can no longer be saved or exported from
+the editor. Remove some of it or split it in two. The version already saved can still be exported, at
+`/export/<page id>.zip`.
+
+The database does not change, so you can go back to 0.2.0.
 
 ### From 0.1.0 to 0.2.0
 

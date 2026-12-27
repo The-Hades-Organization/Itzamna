@@ -62,7 +62,15 @@ mod server {
         let app = AppState::new(store.clone(), mode, images, hosts);
         app.start_maintenance(backups);
         log!("{}", app.describe());
-        log!("listening on http://{addr}");
+        // 0.0.0.0 is where to listen, not an address to open.
+        if addr.ip().is_unspecified() {
+            log!(
+                "listening on {addr}. On this machine, open http://localhost:{}",
+                addr.port()
+            );
+        } else {
+            log!("listening on http://{addr}");
+        }
 
         let (stopping, mut stopped) = tokio::sync::watch::channel(());
         let serve = serve(listener, router(options, app), async move {

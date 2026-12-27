@@ -27,7 +27,7 @@ pub static BODIES: Pair = Pair::new(SMALL_BODY_KB, (12 * MB, 4 * MB), (32 * MB, 
 pub static GUEST_BODIES: Pair = Pair::new(SMALL_BODY_KB, (6 * MB, 2 * MB), (12 * MB, 4 * MB));
 
 /// Answers on their way out.
-static ANSWERS: Pair = Pair::new(SMALL_ANSWER_KB, (16 * MB, 4 * MB), (32 * MB, 16 * MB));
+static ANSWERS: Pair = Pair::new(SMALL_ANSWER_KB, (24 * MB, 2 * MB), (32 * MB, 8 * MB));
 
 /// Pages being read, changed or rendered. Nobody holds this while waiting for a client, so
 /// one of them may use all of it.
@@ -165,7 +165,12 @@ impl Work {
     }
 
     /// Waits for what it takes to handle the page in `json`.
+    ///
+    /// Gives back what it had for another page, such as the small one that a request to
+    /// open a page counts as. Requests that keep a part while they wait for the rest would
+    /// wait for each other, or for themselves.
     pub async fn reserve(&self, json: &[u8]) -> Result<Share, ApiError> {
+        self.finish();
         // Measured: rendering takes some 4 KB for each part.
         let parts = u32::try_from(parts(json)).unwrap_or(u32::MAX);
         let cost = kb(json.len())

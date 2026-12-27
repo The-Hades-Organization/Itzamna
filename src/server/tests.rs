@@ -15,7 +15,7 @@ use axum::{Json, Router};
 use futures_util::StreamExt;
 use leptos::config::LeptosOptions;
 use leptos::server_fn::ServerFn;
-use pb_model::{Document, Locale};
+use pb_model::{BlockKind, BlockProps, Document, Locale};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
@@ -689,6 +689,31 @@ async fn limits_answer_with_their_own_status() {
         assert_eq!(reply.status, StatusCode::PAYLOAD_TOO_LARGE);
     }
     assert_eq!(ana.load(&one.id).await.json::<OpenDocument>().doc, one.doc);
+}
+
+#[tokio::test]
+async fn the_largest_page_can_be_saved_opened_and_exported() {
+    let server = accounts_server(Limits::default()).await;
+    let mut ana = server.signed_in(1).await;
+    let one: OpenDocument = ana.create("one").await.json();
+    let mut large = page("large");
+    let mut props = BlockKind::Checklist.default_props();
+    let BlockProps::Checklist(list) = &mut props else {
+        panic!("not a checklist");
+    };
+    list.items = vec!["x".into(); 11_000];
+    large.push(props);
+
+    // One client may be handling several, and none may wait for what it holds itself.
+    for _ in 0..2 {
+        let saved = ana.save(&one.id, &large).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        let opened = ana.load(&one.id).await;
+        assert_eq!(opened.status, StatusCode::OK, "{}", opened.text());
+        assert_eq!(opened.json::<OpenDocument>().doc, large);
+        let exported = ana.get(&format!("/export/{}.zip", one.id)).await;
+        assert_eq!(exported.status, StatusCode::OK);
+    }
 }
 
 #[tokio::test]
