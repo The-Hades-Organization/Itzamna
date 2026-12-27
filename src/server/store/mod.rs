@@ -57,6 +57,14 @@ const ACCOUNTS: [&str; 5] = [
     "CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id)",
 ];
 
+/// Version of the tables, kept in `user_version`. The pages inside them have a version
+/// of their own, [`pb_model::FORMAT`].
+///
+/// Raise it, here and in the `PRAGMA` of [`migrate`], only when an older build would
+/// damage or misread the result. A new table is no reason to: it would stop people
+/// from going back to the previous version for nothing.
+const SCHEMA: i64 = 1;
+
 #[derive(Clone)]
 pub struct Store {
     pool: SqlitePool,
@@ -134,6 +142,16 @@ impl Store {
 /// page in it.
 async fn migrate(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let found: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&mut *tx)
+        .await?;
+    if found > SCHEMA {
+        let cause = format!(
+            "a newer version of Itzamna wrote it (schema {found}, and this version knows \
+             up to {SCHEMA}). Update Itzamna, or restore a backup from before the update"
+        );
+        return Err(sqlx::Error::Configuration(cause.into()));
+    }
     for sql in ACCOUNTS {
         sqlx::query(sql).execute(&mut *tx).await?;
     }
@@ -159,6 +177,9 @@ async fn migrate(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     .execute(&mut *tx)
     .await?;
     sqlx::query("DROP INDEX IF EXISTS idx_documents_updated")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("PRAGMA user_version = 1")
         .execute(&mut *tx)
         .await?;
     tx.commit().await

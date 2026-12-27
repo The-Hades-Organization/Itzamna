@@ -577,3 +577,154 @@ async fn only_the_newest_backups_are_kept() {
         assert_eq!(mode & 0o777, 0o600);
     }
 }
+
+/* ------------------------------- page format -------------------------------- */
+
+/// The dump of a database that release 0.1.0 made: a page with every block and the
+/// starter page in Portuguese.
+const RELEASE_0_1_0: &str = include_str!("fixtures/0.1.0.sql");
+const ENGLISH_PAGE: &str = "c0a1aad7-ec51-4337-9dbf-28f0e95e0e9f";
+
+async fn database_of_0_1_0() -> (tempfile::TempDir, std::path::PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("0.1.0.db");
+    let options = SqliteConnectOptions::new()
+        .filename(&file)
+        .create_if_missing(true);
+    let old = SqlitePool::connect_with(options).await.unwrap();
+    sqlx::raw_sql(RELEASE_0_1_0).execute(&old).await.unwrap();
+    old.close().await;
+    (dir, file)
+}
+
+async fn json_of(store: &Store, id: &str) -> serde_json::Value {
+    let json: String = sqlx::query_scalar("SELECT doc_json FROM documents WHERE id = ?")
+        .bind(id)
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    serde_json::from_str(&json).unwrap()
+}
+
+#[tokio::test]
+async fn pages_of_0_1_0_open_whole_and_are_upgraded_by_the_next_save() {
+    let (_dir, file) = database_of_0_1_0().await;
+    let store = open(&file).await;
+    let shared = store.shared_pages();
+    assert_eq!(
+        names(&shared).await,
+        ["Minha landing page", "My landing page"]
+    );
+    let latest = shared.latest().await.unwrap().unwrap();
+    assert_eq!(latest.doc.lang, Locale::PtBr);
+
+    let mut old = json_of(&store, ENGLISH_PAGE).await;
+    assert_eq!(old.get("format"), None);
+    let open = shared.find(ENGLISH_PAGE).await.unwrap().unwrap();
+    assert_eq!(open.doc.blocks.len(), pb_model::BlockKind::ALL.len());
+    assert_eq!(
+        json_of(&store, ENGLISH_PAGE).await,
+        old,
+        "opening a page wrote to it"
+    );
+
+    shared.save(ENGLISH_PAGE, &open.doc).await.unwrap();
+    old["format"] = pb_model::FORMAT.into();
+    assert_eq!(json_of(&store, ENGLISH_PAGE).await, old);
+    assert_eq!(stored(&shared, ENGLISH_PAGE).await, Some(open.doc));
+}
+
+#[tokio::test]
+async fn a_page_of_a_newer_format_is_neither_opened_nor_overwritten() {
+    let (_dir, store) = scratch().await;
+    let shared = store.shared_pages();
+    let readable = shared.create(&page("readable")).await.unwrap().id;
+    let newer = shared.create(&page("newer")).await.unwrap().id;
+    run(
+        &store,
+        "UPDATE documents SET doc_json = json_set(doc_json, '$.format', 99)
+         WHERE name = 'newer'",
+    )
+    .await;
+    let before = json_of(&store, &newer).await;
+
+    assert_eq!(shared.find(&newer).await, Err(ApiError::NewerFormat));
+    let save = shared.save(&newer, &page("older")).await;
+    assert_eq!(save, Err(ApiError::NewerFormat));
+    assert_eq!(json_of(&store, &newer).await, before);
+
+    // The others go on working, and without others it is an error and not a new page.
+    let starter = page("starter");
+    assert_eq!(shared.latest_or(&starter).await.unwrap().id, readable);
+    shared.delete(&readable).await.unwrap();
+    let error = shared.latest_or(&starter).await;
+    assert_eq!(error, Err(ApiError::NewerFormat));
+    assert_eq!(count(&store).await, 1);
+}
+
+#[tokio::test]
+async fn a_database_of_a_newer_version_is_refused_untouched() {
+    let (dir, store) = scratch().await;
+    let version: i64 = sqlx::query_scalar("PRAGMA user_version")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+    assert_eq!(version, SCHEMA);
+    run(&store, "PRAGMA user_version = 99").await;
+    run(&store, "DROP INDEX idx_documents_owner_updated").await;
+    store.close().await;
+
+    let file = dir.path().join("nested/test.db");
+    let error = Store::open(&format!("sqlite://{}", file.display())).await;
+    let error = error.err().unwrap().to_string();
+    assert!(error.contains("newer version"), "{error}");
+    let left = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&file))
+        .await
+        .unwrap();
+    let indexes: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM sqlite_schema WHERE name = 'idx_documents_owner_updated'",
+    )
+    .fetch_one(&left)
+    .await
+    .unwrap();
+    assert_eq!(indexes, 0);
+}
+
+#[tokio::test]
+async fn work_that_0_1_0_already_stored_is_not_stored_again() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    let (saved, draft, copy) = (new_id(), new_id(), new_id());
+    // As 0.1.0 leaves them: a draft, and a page made of edits that found another version.
+    let doc = page("kept");
+    let first = ana.save_new(&draft, &doc).await.unwrap();
+    let second = ana.recover(&copy, Some("gone"), &doc).await.unwrap();
+    run(
+        &store,
+        "UPDATE documents SET doc_json = json_remove(doc_json, '$.format')",
+    )
+    .await;
+    assert_eq!(ana.recover(&draft, None, &doc).await, Ok(first));
+    assert_eq!(ana.recover(&copy, Some("gone"), &doc).await, Ok(second));
+    assert_eq!(count(&store).await, 2);
+    ana.recover(&saved, None, &doc).await.unwrap();
+    assert_eq!(count(&store).await, 3);
+}
+
+#[tokio::test]
+async fn edits_of_a_page_that_became_newer_get_a_page_of_their_own() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    let first = ana.create(&page("newer")).await.unwrap();
+    run(
+        &store,
+        "UPDATE documents SET doc_json = json_set(doc_json, '$.format', 99)",
+    )
+    .await;
+    let edits = page("edits");
+    let base = Some(first.updated_at.as_str());
+    let own = ana.recover(&first.id, base, &edits).await.unwrap();
+    assert_ne!(own.id, first.id);
+    assert_eq!(stored(&ana, &own.id).await, Some(edits));
+    assert_eq!(ana.find(&first.id).await, Err(ApiError::NewerFormat));
+}

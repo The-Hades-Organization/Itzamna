@@ -5,6 +5,7 @@
 //! `pb_export` describes how it becomes Rust code.
 
 mod document;
+mod format;
 mod ids;
 mod locale;
 mod starter;
@@ -17,6 +18,7 @@ pub mod blocks;
 mod tests;
 
 pub use document::{BlockInstance, Document};
+pub use format::{FORMAT, ReadError, is_newer_format};
 pub use ids::BlockId;
 pub use locale::Locale;
 pub use theme::{FontChoice, Oklch, Theme};

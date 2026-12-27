@@ -2,12 +2,13 @@
 
 use std::collections::HashMap;
 
+use axum::Extension;
+use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Json};
 use pb_export::{ExportOptions, export_zip, slug};
-use pb_model::Document;
+use pb_model::{Document, ReadError};
 use tokio::sync::Semaphore;
 
 use super::Access;
@@ -37,8 +38,12 @@ pub async fn stored(
 /// the server, people can take their work with them.
 pub async fn sent(
     Query(params): Query<HashMap<String, String>>,
-    Json(doc): Json<Document>,
+    body: Bytes,
 ) -> Result<Response, ApiError> {
+    let doc = Document::from_json(&body).map_err(|e| match e {
+        ReadError::Newer { .. } => ApiError::NewerFormat,
+        ReadError::Invalid(_) => ApiError::InvalidPage,
+    })?;
     let _permit = EXPORTS.acquire().await.map_err(ApiError::internal)?;
     zip(doc, &params).await
 }
