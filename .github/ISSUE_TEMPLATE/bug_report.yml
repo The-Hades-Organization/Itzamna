@@ -41,8 +41,8 @@ body:
   - type: input
     id: version
     attributes:
-      label: Commit
-      description: The output of `git rev-parse --short HEAD`.
+      label: Version
+      description: The release, such as `0.1.0`, or the output of `git rev-parse --short HEAD` if you run from source.
   - type: input
     id: environment
     attributes:

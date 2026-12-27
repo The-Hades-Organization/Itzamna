@@ -17,7 +17,6 @@ give it a public address, turn on [accounts](#accounts-with-github).
 | `LEPTOS_ENV` | `DEV` | Set `PROD` outside development. |
 | `LEPTOS_SITE_ROOT` | `target/site` | Directory with the static files. Not used by the self-contained binary. |
 | `LEPTOS_OUTPUT_NAME` | `itzamna`, set at build time | Name of the wasm and CSS files under `/pkg`. |
-
 | `AUTH_MODE` | `shared` | `shared`: no login, everybody works on the same pages. `accounts`: each person signs in with GitHub and sees only their own. |
 | `BACKUP_DIR` | none | Directory for [automatic backups](#backups). Without it there are none. |
 | `BACKUP_EVERY_HOURS` | `24` | Time between backups. |
@@ -48,7 +47,13 @@ The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTO
 A Hephaestus release is a single ELF binary, so the static files must be inside it. The `embed-site` feature does
 that, and the release script turns it on.
 
-### Build the release
+### Get the binary
+
+Download the binary and `SHA256SUMS` from the
+[latest release](https://github.com/The-Hades-Organization/Itzamna/releases/latest). The
+[README](../README.md#with-the-release-binary) has the commands.
+
+To deploy a commit that is not in a release, build it:
 
 ```sh
 scripts/build-release.sh

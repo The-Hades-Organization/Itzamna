@@ -10,11 +10,11 @@
 
 Report it privately through GitHub Security Advisories: **Security → Report a vulnerability** on this repository ([direct link](https://github.com/The-Hades-Organization/Itzamna/security/advisories/new)). Please do not open a public issue, pull request or discussion about it.
 
-Include the commit, the steps that reproduce the problem, what happened and what you expected. We aim to acknowledge reports within 7 days and will keep you informed until a fix is available.
+Include the version or the commit, the steps that reproduce the problem, what happened and what you expected. We aim to acknowledge reports within 7 days and will keep you informed until a fix is available.
 
 ## Supported versions
 
-Itzamna is pre-1.0 and has no published release. Only the latest commit on `main` receives security fixes.
+Itzamna is pre-1.0. Security fixes go to `main` and to a new release. Only the latest release is supported.
 
 ## What is in scope
 
@@ -43,11 +43,11 @@ Itzamna is pre-1.0 and has no published release. Only the latest commit on `main
 
 Reporte de forma privada pelos GitHub Security Advisories: **Security → Report a vulnerability** neste repositório ([link direto](https://github.com/The-Hades-Organization/Itzamna/security/advisories/new)). Não abra issue, pull request nem discussão pública.
 
-Inclua o commit, os passos que reproduzem o problema, o que aconteceu e o que era esperado. A meta é confirmar o recebimento em até 7 dias e manter você informado até a correção sair.
+Inclua a versão ou o commit, os passos que reproduzem o problema, o que aconteceu e o que era esperado. A meta é confirmar o recebimento em até 7 dias e manter você informado até a correção sair.
 
 ## Versões suportadas
 
-O Itzamna está antes da 1.0 e não tem release publicada. Só o último commit da `main` recebe correções de segurança.
+O Itzamna está antes da 1.0. As correções de segurança entram na `main` e numa release nova. Só a release mais recente tem suporte.
 
 ## O que está no escopo
 
