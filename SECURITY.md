@@ -14,7 +14,13 @@ Include the version or the commit, the steps that reproduce the problem, what ha
 
 ## Supported versions
 
-Security fixes go to `main` and to a new release. Only the latest release is supported.
+| Version | Security fixes |
+|---|---|
+| Latest 1.x release | Yes |
+| Older 1.x releases | No: update to the latest one |
+| 0.x and the 1.0.0 release candidates | No, since 1.0.0 |
+
+Security fixes go to `main` and to a new 1.x release. There will be no more 0.2.x releases. Version 1.0.0 opens the same database, and [Update](docs/deploy.md#to-100) says what to check when you come from 0.2.x.
 
 ## What is in scope
 
@@ -47,7 +53,13 @@ Inclua a versão ou o commit, os passos que reproduzem o problema, o que acontec
 
 ## Versões suportadas
 
-As correções de segurança entram na `main` e numa release nova. Só a release mais recente tem suporte.
+| Versão | Correções de segurança |
+|---|---|
+| A 1.x mais recente | Sim |
+| Outras 1.x | Não: atualize para a mais recente |
+| 0.x e as candidatas da 1.0.0 | Não, desde a 1.0.0 |
+
+As correções de segurança entram na `main` e numa release nova da série 1.x. Não haverá outras versões 0.2.x. A 1.0.0 abre o mesmo banco, e [Update](docs/deploy.md#to-100), em inglês, diz o que conferir ao sair da 0.2.x.
 
 ## O que está no escopo
 

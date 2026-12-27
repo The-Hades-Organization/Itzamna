@@ -22,7 +22,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
-> O Itzamna está perto da 1.0: a 1.0.0-rc.2 é uma candidata a lançamento, na [página de versões](https://github.com/The-Hades-Organization/Itzamna/releases), e o binário da release, abaixo, é a última versão estável. Uma versão nova converte as páginas salvas pelas anteriores, e, a partir da 0.2.0, uma versão antiga recusa as páginas que não conhece. Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês.
+> O Itzamna 1.0 mantém as suas páginas, o banco e as configurações funcionando em toda a série 1.x: os detalhes estão em [Compatibility](docs/compatibility.md), em inglês. Ele abre o que as versões 0.x salvaram. Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês.
 >
 > - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, envio de imagens, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
 > - **Em aberto:** outras formas de entrar além do GitHub. No projeto exportado, os blocos de captura de e-mail e de formulário de contato guardam o que as pessoas enviam num arquivo do seu servidor e não avisam ninguém.
@@ -34,14 +34,14 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 A [release mais recente](https://github.com/The-Hades-Organization/Itzamna/releases/latest) traz um arquivo único para Linux x86_64, com tudo dentro. Ele precisa da glibc 2.34 ou mais nova, como a do Debian 12 e a do Ubuntu 22.04.
 
 ```sh
-base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.2
-curl -fL --remote-name-all "$base/itzamna-0.2.2-x86_64" "$base/SHA256SUMS"
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v1.0.0
+curl -fL --remote-name-all "$base/itzamna-1.0.0-x86_64" "$base/SHA256SUMS"
 sha256sum --check SHA256SUMS
-chmod +x itzamna-0.2.2-x86_64
-./itzamna-0.2.2-x86_64       # http://127.0.0.1:3000
+chmod +x itzamna-1.0.0-x86_64
+./itzamna-1.0.0-x86_64       # http://127.0.0.1:3000
 ```
 
-Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.2-x86_64`. Leia o aviso acima antes de abrir para outras pessoas. Para abri-lo por um nome ou endereço que não seja `localhost`, defina `ALLOWED_HOSTS`: veja [Host names](docs/deploy.md#host-names), em inglês.
+Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-1.0.0-x86_64`. Leia o aviso acima antes de abrir para outras pessoas. Para abri-lo por um nome ou endereço que não seja `localhost`, defina `ALLOWED_HOSTS`: veja [Host names](docs/deploy.md#host-names), em inglês.
 
 ### A partir do código
 

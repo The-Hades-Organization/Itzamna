@@ -243,6 +243,27 @@ docker run --rm --entrypoint cp -v itzamna-data:/var/data itzamna \
 In both cases, if `page-builder.db-wal` is still next to the database after the stop, copy it too, as
 `page-builder.db.before-update-wal`: it has the last saves.
 
+### To 1.0.0
+
+- **From 1.0.0-rc.2.** Nothing changes but the version.
+- **From 1.0.0-rc.1.** Read [the next section](#to-100-rc2-or-022).
+- **From 0.2.2.** No setting to change. The forms of a project you exported before send nothing. To get
+  [forms that send](compatibility.md#exported-projects), export the page again. They keep what people type in a file
+  of the project, `data/forms.jsonl`, and send no email or notification.
+- **From 0.2.1 or older.** Read the next sections too, down to your version. 0.2.x gets no more
+  [security fixes](../SECURITY.md#supported-versions).
+
+**Going back.** The database does not change, so 0.2.2 and the release candidates open it, with what you saved in 1.0.0.
+Stop Itzamna and start the older binary, or use [Roll back](#roll-back) with Hephaestus.
+
+You only need the copy you made before the update to undo what was saved since. To put it back:
+
+1. Stop Itzamna.
+2. Move `page-builder.db` somewhere else, and delete `page-builder.db-wal` and `page-builder.db-shm` if they are there.
+3. Copy `page-builder.db.before-update` to `page-builder.db`. If you have `page-builder.db.before-update-wal`, copy it to
+   `page-builder.db-wal`.
+4. Start the version you want. With Hephaestus, run the copies as `hph-itzamna`, as in [Restore](#restore).
+
 ### To 1.0.0-rc.2 or 0.2.2
 
 A field with an address of a kind it does not take is now shown as an empty one: see the
