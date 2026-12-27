@@ -75,7 +75,7 @@ The database, `data/page-builder.db`, is created on the first run in the directo
 
 - **Pages.** Several in one database, saved as you edit, with undo and redo.
 - **Previews.** The page as it looks on a desktop, a tablet and a phone.
-- **Theme.** Brand color, neutral tones, rounding, font and dark mode, with six presets to start from.
+- **Theme.** Brand color, neutral tones, rounding, font and dark mode, with six color presets to start from.
 - **Images.** PNG, JPEG, GIF and WebP, up to 2 MB each by default. They are stored in the database and go into the exported project. Uploads start off on a server without accounts that listens beyond its own machine: see [Images](docs/deploy.md#images).
 - **Keyboard.** Each block has a button that goes to its panel, and the focus follows what you move.
 - **Backups.** With `BACKUP_DIR` set, the server copies the database there by itself: see [Backups](docs/deploy.md#backups).
@@ -86,7 +86,7 @@ The export button downloads a zip with a cargo-leptos project. `src/page.rs` hol
 
 To run it you need rustup, cargo-leptos and Node.js 20 or newer, as in [From source](#from-source). The `README.md` in the zip has the commands.
 
-What people send with the newsletter and contact form blocks is kept on your server, in `data/forms.jsonl`. The project sends no email and notifies nobody: you read the file, or change `src/forms.rs` to send the data somewhere else. Projects exported by 0.2.2 or older have forms that send nothing, until you export the page again.
+What people send with the newsletter and contact form blocks is kept on your server, in `data/forms.jsonl`. The project sends no email and notifies nobody: you read the file, or change `src/forms.rs` to send the data somewhere else. On Fly.io, add a volume first, or the forms are lost: the README in the zip shows how. Projects exported by 0.2.2 or older have forms that send nothing, until you export the page again.
 
 The canvas and the exported page render the same `pb_blocks` crate, so the block markup exists only once. [Architecture](docs/architecture.md) explains this and the other design decisions.
 
@@ -145,7 +145,7 @@ You can host the release binary, on its own or with [Hephaestus](https://github.
 
 **Not tested in 1.0.0:**
 
-- Signing in through the real GitHub. The tests use a stand-in for it.
+- Signing in through the real GitHub, or with the release binary. The tests use a stand-in for GitHub and a development build.
 - The Docker image and the Render blueprint of this repository.
 - The volume that keeps the forms of an exported project on Fly.io.
 - The editor with a real screen reader.

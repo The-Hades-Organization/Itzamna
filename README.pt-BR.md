@@ -75,7 +75,7 @@ O banco, `data/page-builder.db`, é criado na primeira execução, na pasta em q
 
 - **Páginas.** Várias no mesmo banco, salvas enquanto você edita, com desfazer e refazer.
 - **Prévias.** A página como ela aparece no desktop, no tablet e no celular.
-- **Tema.** Cor da marca, tons neutros, arredondamento, fonte e modo escuro, com seis combinações prontas para começar.
+- **Tema.** Cor da marca, tons neutros, arredondamento, fonte e modo escuro, com seis combinações de cores prontas para começar.
 - **Imagens.** PNG, JPEG, GIF e WebP, com até 2 MB cada por padrão. Elas ficam no banco e vão para o projeto exportado. O envio começa desligado num servidor sem contas que escuta além da própria máquina: veja [Images](docs/deploy.md#images), em inglês.
 - **Teclado.** Cada bloco tem um botão que leva ao painel dele, e o foco acompanha o que você move.
 - **Backups.** Com `BACKUP_DIR` definido, o servidor copia o banco para lá sozinho: veja [Backups](docs/deploy.md#backups), em inglês.
@@ -86,7 +86,7 @@ O botão de exportar baixa um zip com um projeto cargo-leptos. O `src/page.rs` t
 
 Para rodá-lo, você precisa do rustup, do cargo-leptos e do Node.js 20 ou mais novo, como em [A partir do código](#a-partir-do-código). O `README.md` do zip, em inglês, traz os comandos.
 
-O que as pessoas enviam pelos blocos de captura de e-mail e de formulário de contato fica no seu servidor, em `data/forms.jsonl`. O projeto não manda e-mail nem avisa ninguém: você lê o arquivo ou muda o `src/forms.rs` para mandar os dados a outro lugar. Nos projetos exportados pela 0.2.2 ou por versões anteriores, os formulários não enviam nada até você exportar a página de novo.
+O que as pessoas enviam pelos blocos de captura de e-mail e de formulário de contato fica no seu servidor, em `data/forms.jsonl`. O projeto não manda e-mail nem avisa ninguém: você lê o arquivo ou muda o `src/forms.rs` para mandar os dados a outro lugar. No Fly.io, crie antes um volume, senão os formulários se perdem: o README do zip mostra como. Nos projetos exportados pela 0.2.2 ou por versões anteriores, os formulários não enviam nada até você exportar a página de novo.
 
 O canvas e a página exportada usam o mesmo crate `pb_blocks`, então o markup de cada bloco existe uma vez só. A página de [arquitetura](docs/architecture.md) explica essa e as outras decisões de projeto.
 
@@ -147,7 +147,7 @@ Você pode hospedar o binário da release, sozinho ou com o [Hephaestus](https:/
 
 **Sem teste na 1.0.0:**
 
-- O login pelo GitHub de verdade. Os testes usam um substituto.
+- O login pelo GitHub de verdade ou com o binário da release. Os testes usam um substituto do GitHub e uma compilação de desenvolvimento.
 - A imagem Docker e o blueprint do Render deste repositório.
 - O volume que guarda os formulários de um projeto exportado no Fly.io.
 - O editor com um leitor de tela de verdade.
