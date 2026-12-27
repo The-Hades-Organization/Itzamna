@@ -83,7 +83,7 @@ pub fn ButtonLink(
     }
 }
 
-/// A button that acts. Purely visual for now: no block generates a working form.
+/// A button that sends the [`BlockForm`](super::BlockForm) it is in. In the editor it does nothing.
 #[component]
 pub fn Button(
     #[prop(optional)] variant: ButtonVariant,
@@ -92,7 +92,7 @@ pub fn Button(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <button type="button" class=button_class(variant, size, &class)>
+        <button type=if cfg!(feature = "editable") { "button" } else { "submit" } class=button_class(variant, size, &class)>
             {children()}
         </button>
     }

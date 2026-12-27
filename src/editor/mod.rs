@@ -4,6 +4,7 @@ mod confirm;
 pub mod dnd;
 mod download;
 pub mod fields;
+pub mod focus;
 mod icons;
 mod images;
 pub mod inspector;

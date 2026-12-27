@@ -12,7 +12,7 @@ on:
       - scripts/release-notes.sh
       - scripts/release.Dockerfile
       - rust-toolchain.toml
-      # The regular CI runs neither cargo-leptos nor Tailwind, so a dependency that
+      # The regular CI runs neither cargo-leptos nor Tailwind nor a browser, so what
       # breaks them would only show up on the tag.
       - .cargo/config.toml
       - Cargo.toml
@@ -21,7 +21,10 @@ on:
       - package-lock.json
       - public/**
       - style/**
-      - src/server/embedded.rs
+      - src/**
+      - crates/**
+      - tests/e2e/**
+      - tests/release/**
 
 concurrency:
   group: release-${{ github.ref }}
@@ -92,10 +95,55 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  try:
+    name: try the binary (${{ matrix.what }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [browser, upgrade, server, proxy, hephaestus, export]
+    env:
+      CADDY_VERSION: 2.11.9
+      CADDY_SHA256: 5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb
+      CARGO_LEPTOS_VERSION: 0.3.7
+      CARGO_LEPTOS_SHA256: 97f9269a23837918be8a01c18c46239d060d87bb070f65625381be4a41159eda
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: itzamna-x86_64
+          path: dist
+      - if: matrix.what == 'browser' || matrix.what == 'export'
+        run: npm ci
+        working-directory: tests/e2e
+      - if: matrix.what == 'proxy'
+        name: Get Caddy
+        run: |
+          curl -fsSLo caddy.tar.gz "https://github.com/caddyserver/caddy/releases/download/v$CADDY_VERSION/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+          echo "$CADDY_SHA256  caddy.tar.gz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf caddy.tar.gz -C "$RUNNER_TEMP/bin" caddy
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - if: matrix.what == 'export'
+        name: Get the toolchain and cargo-leptos
+        run: |
+          rustup toolchain install
+          name=cargo-leptos-x86_64-unknown-linux-musl
+          curl -fsSLo leptos.tar.gz "https://github.com/leptos-rs/cargo-leptos/releases/download/v$CARGO_LEPTOS_VERSION/$name.tar.gz"
+          echo "$CARGO_LEPTOS_SHA256  leptos.tar.gz" | sha256sum --check
+          tar xzf leptos.tar.gz -C ~/.cargo/bin --strip-components=1 "$name/cargo-leptos"
+      - run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          BINARY="$(find dist -name 'itzamna-*')"
+          chmod +x "$BINARY"
+          BINARY="$BINARY" bash "tests/release/${{ matrix.what }}.sh"
+
   publish:
     name: GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

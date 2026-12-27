@@ -25,7 +25,7 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > Itzamna is pre-1.0. A new version upgrades the pages saved by older ones, and from 0.2.0 on, an older version refuses pages it does not know. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
 >
 > - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
-> - **Still open:** ways to sign in other than GitHub. The newsletter and contact form blocks are visual only: they do not send anything until you connect them in the exported code.
+> - **Still open:** ways to sign in other than GitHub. In the exported project, the newsletter and contact form blocks keep what people send in a file on your server, and notify nobody.
 
 ## Quick start
 
@@ -103,13 +103,14 @@ New pages and new blocks start in the language of the interface. Changing it doe
 | `src/api` | Server functions: what the browser can ask of the server. |
 | `src/server` | Routes, access control, sign-in, SQLite persistence and backups. |
 | `tests/e2e` | Browser tests (Puppeteer). |
+| `tests/release` | Scripts that try a release binary in CI. |
 
 ## Tests
 
 ```sh
 cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
 cargo test -p itzamna --no-default-features --features ssr   # server and editor state
-cargo test -p pb_export -- --ignored     # type-checks an exported project; takes minutes
+cargo test -p pb_export -- --ignored     # builds and runs an exported project; takes minutes
 ```
 
 Hydration, drag and drop, inline editing, autosave, accounts and language switching need a real browser: see [tests/e2e](tests/e2e/README.md).
@@ -117,6 +118,10 @@ Hydration, drag and drop, inline editing, autosave, accounts and language switch
 ## Deploy
 
 You can host the release binary. The repository also has the script that builds it, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
+
+## Compatibility
+
+[docs/compatibility.md](docs/compatibility.md) says what the versions of 1.x keep: pages, database, environment variables and exported projects.
 
 ## Contributing
 

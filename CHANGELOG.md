@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- **Forms that work in the exported project.** The newsletter and contact form blocks send what people type to the server of the project, which keeps it in `data/forms.jsonl`. The README of the project says how to read it and how to send it somewhere else. The panel of both blocks says so before you export. Until now these forms sent nothing.
+- [Compatibility](docs/compatibility.md): what stays the same between the versions of 1.x.
+
+### Changed
+
+- The editor is easier to use with the keyboard and a screen reader. Each block has a button that goes to its panel, the focus follows what you move, every button has a name, Escape closes the drawers of a small screen, and a closed drawer is out of the way.
+- Each release is tried before it is published: in a browser, behind Caddy, with Hephaestus, with databases of the earlier releases, and by building an exported project.
+
+### Fixed
+
+- Two images sent at the same time to the same block are both placed. The second one used to be refused.
+
 ## [0.2.1] - 2026-12-27
 
 **If you open Itzamna by a name or an address other than `localhost` or the one in `PUBLIC_URL`, set `ALLOWED_HOSTS` before you update.** See [Host names](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.1/docs/deploy.md#host-names). The database does not change.

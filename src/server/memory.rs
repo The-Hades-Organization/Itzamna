@@ -342,6 +342,16 @@ mod tests {
         assert!(third.is_err());
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn pages_leave_the_database_in_turns() {
+        let work = Work::new("somebody who reads");
+        let (first, second) = (work.turn().await, work.turn().await);
+        assert!(first.is_ok() && second.is_ok());
+        assert!(work.turn().await.is_err());
+        drop(first);
+        assert!(work.turn().await.is_ok());
+    }
+
     #[tokio::test]
     async fn bytes_keep_their_share_until_they_are_gone() {
         static BUDGET: Budget = Budget::new(1, 1);

@@ -25,7 +25,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > O Itzamna está antes da 1.0. Uma versão nova converte as páginas salvas pelas anteriores, e, a partir da 0.2.0, uma versão antiga recusa as páginas que não conhece. Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês.
 >
 > - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, envio de imagens, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
-> - **Em aberto:** outras formas de entrar além do GitHub. Os blocos de captura de e-mail e de formulário de contato são só visuais: não enviam nada até você ligá-los no código exportado.
+> - **Em aberto:** outras formas de entrar além do GitHub. No projeto exportado, os blocos de captura de e-mail e de formulário de contato guardam o que as pessoas enviam num arquivo do seu servidor e não avisam ninguém.
 
 ## Como rodar
 
@@ -105,13 +105,14 @@ A documentação em `docs/` é em inglês.
 | `src/api` | Server functions: o que o navegador pode pedir ao servidor. |
 | `src/server` | Rotas, controle de acesso, login, persistência em SQLite e backups. |
 | `tests/e2e` | Testes de navegador (Puppeteer). |
+| `tests/release` | Scripts que testam o binário de release no CI. |
 
 ## Testes
 
 ```sh
 cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
 cargo test -p itzamna --no-default-features --features ssr   # servidor e estado do editor
-cargo test -p pb_export -- --ignored     # checa os tipos de um projeto exportado; leva minutos
+cargo test -p pb_export -- --ignored     # compila e roda um projeto exportado; leva minutos
 ```
 
 Hidratação, arrastar e soltar, edição na página, salvamento automático, contas e troca de idioma precisam de um navegador de verdade: veja [tests/e2e](tests/e2e/README.md).
@@ -119,6 +120,10 @@ Hidratação, arrastar e soltar, edição na página, salvamento automático, co
 ## Deploy
 
 Você pode hospedar o binário da release. O repositório também traz o script que o gera, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
+
+## Compatibilidade
+
+[docs/compatibility.md](docs/compatibility.md), em inglês, diz o que as versões 1.x mantêm: páginas, banco, variáveis de ambiente e projetos exportados.
 
 ## Como contribuir
 

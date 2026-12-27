@@ -7,6 +7,7 @@ use leptos::prelude::*;
 use pb_model::blocks::{BlockGroup, BlockKind};
 
 use crate::editor::dnd::{end_drag, start_drag};
+use crate::editor::focus::leave_panel;
 use crate::i18n::use_i18n;
 use crate::state::{DragPayload, Panel, use_editor};
 
@@ -17,12 +18,12 @@ pub fn Palette() -> impl IntoView {
     let open = move || state.panel.get() == Some(Panel::Palette);
 
     view! {
-        <aside class=move || {
+        <aside data-pb="palette" aria-label=i18n.text(|m| m.blocks) class=move || {
             format!(
                 "fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col gap-6 overflow-y-auto \
                  border-r border-border bg-card p-4 transition-transform duration-200 lg:static \
                  lg:z-auto lg:w-64 lg:max-w-none lg:shrink-0 lg:translate-x-0 {}",
-                if open() { "translate-x-0" } else { "-translate-x-full" },
+                if open() { "translate-x-0" } else { "invisible -translate-x-full lg:visible" },
             )
         }>
             <div class="flex items-center justify-between lg:hidden">
@@ -31,7 +32,7 @@ pub fn Palette() -> impl IntoView {
                     type="button"
                     class="grid size-9 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent"
                     aria-label=i18n.text(|m| m.close)
-                    on:click=move |_| state.close_panel()
+                    on:click=move |_| leave_panel(state)
                 >
                     "✕"
                 </button>

@@ -46,7 +46,7 @@ The generator writes no block markup. It writes the page composition and the pro
 
 The `editable` feature of `pb_blocks` is the difference between the two sides. The editor turns it on and text becomes `contenteditable`. The exported project leaves it off, so text is plain text nodes and no editing code reaches the published wasm.
 
-The ignored test `generated_project_compiles` runs `cargo check` on an exported project that contains every block. It catches what the syntax tests cannot, such as a block that needs a dependency missing from the exported `Cargo.toml`.
+The ignored test `generated_project_compiles_and_receives_forms` builds an exported project that contains every block, runs it and sends its forms. It catches what the syntax tests cannot, such as a block that needs a dependency missing from the exported `Cargo.toml`.
 
 ## Decisions
 

@@ -42,6 +42,13 @@ pub enum Panel {
     Inspector,
 }
 
+/// What the inspector shows.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Tab {
+    Block,
+    Theme,
+}
+
 /// Autosave status. `Saved` means that the server has every edit, including those
 /// made to a page that is no longer the open one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -90,6 +97,16 @@ pub enum Failure {
     Recover(ApiError),
 }
 
+/// An image on its way to a block.
+#[derive(Clone)]
+struct Uploading {
+    id: u32,
+    block: BlockId,
+    /// Which of the image fields of the panel it is for.
+    field: usize,
+    target: (u32, Option<BlockProps>),
+}
+
 /// The whole editor state, shared through context.
 #[derive(Clone, Copy)]
 pub struct EditorState {
@@ -97,6 +114,10 @@ pub struct EditorState {
     /// load it again.
     pub viewer: StoredValue<Viewer>,
     pub uploads: StoredValue<Uploads>,
+    /// Images on the way, each with the block it is for as it was then.
+    uploading: StoredValue<Vec<Uploading>>,
+    /// What the next upload is called.
+    next_upload: StoredValue<u32>,
     /// Counts the pages opened. Blocks of different pages can have the same id.
     opened: StoredValue<u32>,
     /// Database id of the open document, or a provisional one while it is a draft.
@@ -110,6 +131,7 @@ pub struct EditorState {
     pub viewport: RwSignal<Viewport>,
     /// Drawer open on a narrow screen. See [`Panel`].
     pub panel: RwSignal<Option<Panel>>,
+    pub tab: RwSignal<Tab>,
     /// Whether the strip with the account is showing.
     pub account_open: RwSignal<bool>,
     /// Insertion position under the cursor during a drag, `None` otherwise.
@@ -130,6 +152,8 @@ impl EditorState {
         let state = Self {
             viewer: StoredValue::new(viewer),
             uploads: StoredValue::new(uploads),
+            uploading: StoredValue::new(Vec::new()),
+            next_upload: StoredValue::new(0),
             opened: StoredValue::new(0),
             doc_id: RwSignal::new(String::new()),
             save_state: RwSignal::new(SaveState::Saved),
@@ -139,6 +163,7 @@ impl EditorState {
             selected: RwSignal::new(None),
             viewport: RwSignal::new(Viewport::Desktop),
             panel: RwSignal::new(None),
+            tab: RwSignal::new(Tab::Block),
             account_open: RwSignal::new(false),
             drop_index: RwSignal::new(None),
             drag: RwSignal::new(None),
@@ -164,11 +189,55 @@ impl EditorState {
 
     /// A block as it is now, to tell later whether an answer that took a while can still
     /// be applied to it.
-    pub fn edit_target(&self, id: BlockId) -> (u32, Option<BlockProps>) {
+    fn edit_target(&self, id: BlockId) -> (u32, Option<BlockProps>) {
         let props = self
             .doc
             .with_untracked(|doc| doc.get(id).map(|block| block.props.clone()));
         (self.opened.get_value(), props)
+    }
+
+    /// Marks an image on its way to `block`, and returns what to call [`Self::uploaded`] with.
+    /// Takes the place of another that was on its way to the same field.
+    pub fn uploading(&self, block: BlockId, field: usize) -> u32 {
+        let target = self.edit_target(block);
+        let id = self.next_upload.get_value();
+        self.next_upload.set_value(id.wrapping_add(1));
+        self.uploading.update_value(|all| {
+            all.retain(|one| (one.block, one.field, &one.target) != (block, field, &target));
+            all.push(Uploading {
+                id,
+                block,
+                field,
+                target,
+            });
+        });
+        id
+    }
+
+    /// Calls `place` when the image arrived. False when it has nowhere to go any more. An
+    /// image whose place another one took is ignored.
+    ///
+    /// The field of an image is found by its position in the block, so it is only the same
+    /// one while the block is. Another image that was placed in the meantime moves nothing.
+    pub fn uploaded(&self, id: u32, place: Option<impl FnOnce()>) -> bool {
+        let mut all = self.uploading.get_value();
+        let Some(at) = all.iter().position(|one| one.id == id) else {
+            return true;
+        };
+        let done = all.remove(at);
+        let fits = self.edit_target(done.block) == done.target;
+        let placed = fits && place.is_some();
+        if let Some(place) = place.filter(|_| fits) {
+            place();
+            let now = self.edit_target(done.block);
+            for one in &mut all {
+                if one.block == done.block && one.target == done.target {
+                    one.target = now.clone();
+                }
+            }
+        }
+        self.uploading.set_value(all);
+        placed
     }
 
     /// Opens the drawer, or closes it if it was the open one.
@@ -358,6 +427,58 @@ mod tests {
             updated_at: "1".into(),
         });
         assert!(state.edit_target(id) != before);
+    }
+
+    #[test]
+    fn images_sent_together_are_all_placed() {
+        let owner = Owner::new();
+        owner.set();
+        let state = state(Document::starter());
+        let id = state.doc.with_untracked(|d| d.blocks[1].id);
+        let write = |path: &'static str, text: &'static str| {
+            move || {
+                state.edit(|doc| {
+                    let props = &mut doc.get_mut(id).unwrap().props;
+                    props.set_text(path, text.into());
+                });
+            }
+        };
+
+        let (first, second, third) = (
+            state.uploading(id, 0),
+            state.uploading(id, 1),
+            state.uploading(id, 2),
+        );
+        assert!(state.uploaded(second, Some(write("title", "second"))));
+        assert!(!state.uploaded(third, None::<fn()>), "it failed");
+        assert!(state.uploaded(first, Some(write("subtitle", "first"))));
+
+        // The last one sent to a field is the one that stays, in whatever order they arrive.
+        let (old, new) = (state.uploading(id, 0), state.uploading(id, 0));
+        assert!(state.uploaded(new, Some(write("title", "new"))));
+        assert!(state.uploaded(old, Some(write("title", "old"))));
+        let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());
+        write("title", "new")();
+        assert!(state.doc.with_untracked(|d| d.blocks[1].props == title));
+
+        // Anything else that changed the block may have moved the field.
+        let late = state.uploading(id, 0);
+        write("title", "typed")();
+        assert!(!state.uploaded(late, Some(write("title", "late"))));
+        let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());
+        write("title", "typed")();
+        assert!(state.doc.with_untracked(|d| d.blocks[1].props == title));
+        assert!(state.uploading.with_value(Vec::is_empty));
+
+        // One that was replaced is not taken for another that started later.
+        let old = state.uploading(id, 0);
+        let new = state.uploading(id, 0);
+        assert!(state.uploaded(new, Some(write("title", "new"))));
+        let other = state.uploading(id, 1);
+        assert!(state.uploaded(old, Some(write("title", "old"))));
+        assert!(state.uploading.with_value(|all| all.len() == 1));
+        assert!(state.uploaded(other, Some(write("subtitle", "other"))));
+        assert!(state.uploading.with_value(Vec::is_empty));
     }
 
     #[test]

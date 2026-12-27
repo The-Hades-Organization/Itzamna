@@ -6,6 +6,7 @@
 
 use leptos::prelude::*;
 
+use crate::editor::focus::{button_of_next_item, focus_later};
 use crate::i18n::use_i18n;
 
 /// Label + control.
@@ -49,8 +50,11 @@ pub fn Choice(
     selected: usize,
     on_select: impl Fn(usize) + Copy + Send + Sync + 'static,
 ) -> impl IntoView {
+    let name = label.clone();
     view! {
-        <Field label=label>
+        // Not a `Field`: a click on a `<label>` would press the first button.
+        <div role="group" aria-label=name class="flex flex-col gap-1.5">
+            <span class="text-xs font-medium text-muted-foreground">{label}</span>
             <div class="flex flex-wrap gap-1 rounded-md border border-input p-0.5">
                 {options
                     .into_iter()
@@ -60,6 +64,7 @@ pub fn Choice(
                         view! {
                             <button
                                 type="button"
+                                aria-pressed=active.to_string()
                                 class=format!(
                                     "min-h-8 flex-1 rounded px-2 py-1.5 text-xs font-medium whitespace-nowrap transition-colors lg:min-h-0 lg:py-1 {}",
                                     if active {
@@ -76,7 +81,7 @@ pub fn Choice(
                     })
                     .collect_view()}
             </div>
-        </Field>
+        </div>
     }
 }
 
@@ -142,35 +147,52 @@ pub fn Group(#[prop(into)] title: String, children: Children) -> impl IntoView {
 /// Action bar of a list item: move up, move down, remove.
 #[component]
 pub fn ItemActions(
+    /// Where the item is in its list.
+    index: usize,
     #[prop(into)] title: String,
     on_up: impl Fn() + Send + Sync + 'static,
     on_down: impl Fn() + Send + Sync + 'static,
     on_remove: impl Fn() + Send + Sync + 'static,
 ) -> impl IntoView {
     let i18n = use_i18n();
+    // What the arrows are for has to be heard too.
+    let name = |action: Signal<&'static str>| {
+        let title = title.clone();
+        move || format!("{}: {title}", action.get())
+    };
+    let (up, down, remove) = (
+        name(i18n.text(|m| m.move_up)),
+        name(i18n.text(|m| m.move_down)),
+        name(i18n.text(|m| m.remove)),
+    );
     let btn = "grid size-8 place-items-center rounded text-sm text-muted-foreground \
                transition-colors hover:bg-accent hover:text-foreground lg:size-6 lg:text-xs";
     view! {
-        <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-xs font-medium">{title}</span>
-            <div class="flex shrink-0 items-center gap-0.5">
-                <button type="button" class=btn title=i18n.text(|m| m.move_up) on:click=move |_| on_up()>
-                    "↑"
-                </button>
-                <button type="button" class=btn title=i18n.text(|m| m.move_down) on:click=move |_| on_down()>
-                    "↓"
-                </button>
-                <button
-                    type="button"
-                    class=format!("{btn} hover:bg-destructive hover:text-destructive-foreground")
-                    title=i18n.text(|m| m.remove)
-                    on:click=move |_| on_remove()
-                >
-                    "✕"
-                </button>
+            <div data-pb-item=index.to_string() class="flex items-center justify-between gap-2">
+                <span class="truncate text-xs font-medium">{title}</span>
+                <div class="flex shrink-0 items-center gap-0.5">
+                    <button type="button" class=btn title=i18n.text(|m| m.move_up) aria-label=up data-pb-act="up" on:click=move |ev| {
+     let next = button_of_next_item(&ev, true); on_up(); focus_later(next);
+    }>
+                        "↑"
+                    </button>
+                    <button type="button" class=btn title=i18n.text(|m| m.move_down) aria-label=down data-pb-act="down" on:click=move |ev| {
+     let next = button_of_next_item(&ev, false); on_down(); focus_later(next);
+    }>
+                        "↓"
+                    </button>
+                    <button
+                        type="button"
+                        class=format!("{btn} hover:bg-destructive hover:text-destructive-foreground")
+                        title=i18n.text(|m| m.remove)
+                        aria-label=remove
+                        on:click=move |_| on_remove()
+                    >
+                        "✕"
+                    </button>
+                </div>
             </div>
-        </div>
-    }
+        }
 }
 
 /// "Add item" button at the end of a list.
@@ -213,6 +235,7 @@ pub fn StringList(
                 .map(|(i, item)| {
                     view! {
                         <ItemActions
+                            index=i
                             title=item
                             on_up=move || on_move(i, -1)
                             on_down=move || on_move(i, 1)
@@ -238,6 +261,7 @@ pub fn ItemBox(
     view! {
         <div class="flex flex-col gap-2 rounded-md border border-border p-2">
             <ItemActions
+                index=index
                 title=title
                 on_up=move || on_move(index, -1)
                 on_down=move || on_move(index, 1)
