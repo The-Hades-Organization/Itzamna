@@ -14,7 +14,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 
 É para quem programa em Rust, quer montar a página visualmente e, no fim, ficar com código comum na mão. O projeto exportado não depende de um Itzamna rodando.
 
-[Site](https://itzamna-hades.vercel.app/pt-br/) · [Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
+[Site](https://itzamna-hades.vercel.app/pt-br/) · [Arquitetura](docs/architecture.md) · [Deploy](docs/deploy.md) · [Compatibilidade](docs/compatibility.md) · [Segurança](SECURITY.md#política-de-segurança) · [Como contribuir](CONTRIBUTING.md#contribuindo-com-o-itzamna) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
 > **Por padrão, o Itzamna não tem autenticação** (`AUTH_MODE=shared`). Quem alcança o servidor consegue ler, alterar, apagar e exportar todas as páginas, então use esse modo só na sua máquina ou numa rede de confiança. Com a variável `PORT` definida, o servidor passa a escutar em todas as interfaces de rede, e não só em `127.0.0.1`; acrescente `HOST=127.0.0.1` para mantê-lo local.
@@ -22,10 +22,7 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > Para abrir à internet, use `AUTH_MODE=accounts`: cada pessoa entra com o GitHub e só vê as próprias páginas. Veja [Contas](#contas).
 
 > [!NOTE]
-> O Itzamna 1.0 mantém as suas páginas, o banco e as configurações funcionando em toda a série 1.x: os detalhes estão em [Compatibility](docs/compatibility.md), em inglês. Ele abre o que as versões 0.x salvaram. Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês.
->
-> - **Funciona hoje:** os 22 blocos, a edição de texto na própria página, arrastar e soltar, temas, desfazer e refazer, envio de imagens, salvamento automático em SQLite, várias páginas, contas com login pelo GitHub, prévia de desktop, tablet e celular e a exportação do projeto.
-> - **Em aberto:** outras formas de entrar além do GitHub. No projeto exportado, os blocos de captura de e-mail e de formulário de contato guardam o que as pessoas enviam num arquivo do seu servidor e não avisam ninguém.
+> A 1.0.0 é a primeira versão estável. As próximas versões 1.x continuam abrindo as suas páginas e o seu banco: veja [Compatibilidade](#compatibilidade). O que ele não faz e o que não foi testado está em [Limites](#limites).
 
 ## Como rodar
 
@@ -54,6 +51,12 @@ npm install
 cargo leptos watch           # http://127.0.0.1:3000
 ```
 
+### A primeira página
+
+O editor abre com uma página de exemplo. Arraste um bloco da esquerda para ela ou clique nele para colocá-lo no fim. Para mudar um texto, clique nele: Enter confirma e Escape cancela. O painel da direita traz as propriedades do bloco selecionado e, na aba Tema, as cores, a fonte e o modo escuro. A página é salva sozinha. O botão **Exportar** baixa o projeto.
+
+No celular, os blocos e o painel abrem como gavetas: toque num bloco para colocá-lo na página e use os botões de seta dele para mudá-lo de lugar.
+
 ### Onde ficam as páginas
 
 O banco, `data/page-builder.db`, é criado na primeira execução, na pasta em que você inicia o Itzamna. Para guardá-lo em outro lugar, defina `DATABASE_URL`, por exemplo `sqlite:///var/data/page-builder.db`.
@@ -68,9 +71,22 @@ O banco, `data/page-builder.db`, é criado na primeira execução, na pasta em q
 | Prova social | Depoimentos, logos de clientes, equipe |
 | Mídia | Galeria, vídeo |
 
+## O que o editor faz
+
+- **Páginas.** Várias no mesmo banco, salvas enquanto você edita, com desfazer e refazer.
+- **Prévias.** A página como ela aparece no desktop, no tablet e no celular.
+- **Tema.** Cor da marca, tons neutros, arredondamento, fonte e modo escuro, com seis combinações prontas para começar.
+- **Imagens.** PNG, JPEG, GIF e WebP, com até 2 MB cada por padrão. Elas ficam no banco e vão para o projeto exportado. O envio começa desligado num servidor sem contas que escuta além da própria máquina: veja [Images](docs/deploy.md#images), em inglês.
+- **Teclado.** Cada bloco tem um botão que leva ao painel dele, e o foco acompanha o que você move.
+- **Backups.** Com `BACKUP_DIR` definido, o servidor copia o banco para lá sozinho: veja [Backups](docs/deploy.md#backups), em inglês.
+
 ## O que você exporta
 
-O botão de exportar baixa um zip com um projeto cargo-leptos. O `src/page.rs` traz a sua página, um componente por bloco com as props por extenso, e o `crates/pb_blocks` traz o código dos blocos. Uma caixa de seleção acrescenta `Dockerfile`, `docker-compose.yml` e `fly.toml`.
+O botão de exportar baixa um zip com um projeto cargo-leptos. O `src/page.rs` traz a sua página, um componente por bloco com as props por extenso, e o `crates/pb_blocks` traz o código dos blocos. Uma caixa de seleção, marcada por padrão, acrescenta `Dockerfile`, `docker-compose.yml` e `fly.toml`.
+
+Para rodá-lo, você precisa do rustup, do cargo-leptos e do Node.js 20 ou mais novo, como em [A partir do código](#a-partir-do-código). O `README.md` do zip, em inglês, traz os comandos.
+
+O que as pessoas enviam pelos blocos de captura de e-mail e de formulário de contato fica no seu servidor, em `data/forms.jsonl`. O projeto não manda e-mail nem avisa ninguém: você lê o arquivo ou muda o `src/forms.rs` para mandar os dados a outro lugar. Nos projetos exportados pela 0.2.2 ou por versões anteriores, os formulários não enviam nada até você exportar a página de novo.
 
 O canvas e a página exportada usam o mesmo crate `pb_blocks`, então o markup de cada bloco existe uma vez só. A página de [arquitetura](docs/architecture.md) explica essa e as outras decisões de projeto.
 
@@ -119,11 +135,35 @@ Hidratação, arrastar e soltar, edição na página, salvamento automático, co
 
 ## Deploy
 
-Você pode hospedar o binário da release. O repositório também traz o script que o gera, um `Dockerfile` e um blueprint do Render. A página de [deploy](docs/deploy.md) explica a hospedagem e como manter o arquivo SQLite entre um deploy e outro. Antes, leia o aviso no começo desta página.
+Você pode hospedar o binário da release, sozinho ou com o [Hephaestus](https://github.com/The-Hades-Organization/Hephaestus). O repositório também traz um `Dockerfile` e um blueprint do Render, que o CI não monta. O [guia de deploy](docs/deploy.md), em inglês, explica todos esses caminhos, cada variável de ambiente e como atualizar. Antes, leia o aviso no começo desta página.
+
+## Limites
+
+- O binário da release é só para Linux x86_64. Nos outros sistemas, é preciso compilar o código.
+- Com contas, só dá para entrar pelo GitHub.
+- Duas abas ou duas pessoas editando a mesma página sobrescrevem uma à outra: vale o último salvamento.
+- Um projeto exportado não volta para o editor. Exportar de novo cria outro projeto, sem as mudanças que você fez no anterior.
+- As páginas exportadas com a Inter, a fonte padrão, carregam essa fonte do Google Fonts. As outras três opções não carregam nada de fora.
+
+**Sem teste na 1.0.0:**
+
+- O login pelo GitHub de verdade. Os testes usam um substituto.
+- A imagem Docker e o blueprint do Render deste repositório.
+- O volume que guarda os formulários de um projeto exportado no Fly.io.
+- O editor com um leitor de tela de verdade.
+- Vídeos do Vimeo com senha e a transmissão de um vídeo para a TV.
 
 ## Compatibilidade
 
-[docs/compatibility.md](docs/compatibility.md), em inglês, diz o que as versões 1.x mantêm: páginas, banco, variáveis de ambiente e projetos exportados.
+[docs/compatibility.md](docs/compatibility.md), em inglês, tem os detalhes. Em resumo, toda versão 1.x:
+
+- abre as páginas e o banco de qualquer versão anterior, inclusive as 0.x;
+- mantém os nomes e o significado das variáveis de ambiente;
+- não mexe nos projetos que você exportou, que não dependem do Itzamna.
+
+Antes de atualizar, pare o Itzamna e copie o banco: veja [Update](docs/deploy.md#update), em inglês. Dá para voltar a uma versão mais antiga enquanto o formato do banco for o mesmo, como da 1.0.0 para a 0.2.2.
+
+As correções de segurança saem só para a 1.x mais recente: veja o [SECURITY.md](SECURITY.md#versões-suportadas).
 
 ## Como contribuir
 

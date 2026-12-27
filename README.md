@@ -14,7 +14,7 @@ Itzamna is a visual landing page builder written in Rust. You drag blocks onto a
 
 It is for Rust developers who want to assemble a page visually and still own ordinary code at the end. The exported project does not depend on a running Itzamna.
 
-[Website](https://itzamna-hades.vercel.app) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+[Website](https://itzamna-hades.vercel.app) · [Architecture](docs/architecture.md) · [Deploy](docs/deploy.md) · [Compatibility](docs/compatibility.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 > [!WARNING]
 > **By default Itzamna has no authentication** (`AUTH_MODE=shared`). Anyone who can reach the server can read, change, delete and export every page, so use that mode only on your own machine or a network you trust. Setting `PORT` makes the server listen on every network interface instead of `127.0.0.1`; add `HOST=127.0.0.1` to keep it local.
@@ -22,10 +22,7 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > To open it to the internet, set `AUTH_MODE=accounts`: people sign in with GitHub and only see their own pages. See [Accounts](#accounts).
 
 > [!NOTE]
-> Itzamna 1.0 keeps your pages, your database and your settings working through all of 1.x: [Compatibility](docs/compatibility.md) has the details. It opens what the 0.x versions saved. Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update).
->
-> - **Works today:** the 22 blocks, inline text editing, drag and drop, themes, undo and redo, image upload, autosave to SQLite, several pages, accounts with GitHub sign-in, desktop, tablet and phone previews, and project export.
-> - **Still open:** ways to sign in other than GitHub. In the exported project, the newsletter and contact form blocks keep what people send in a file on your server, and notify nobody.
+> Version 1.0.0 is the first stable one. Later 1.x versions keep opening your pages and your database: see [Compatibility](#compatibility). What it does not do, and what was not tested, is in [Limits](#limits).
 
 ## Quick start
 
@@ -54,6 +51,12 @@ npm install
 cargo leptos watch           # http://127.0.0.1:3000
 ```
 
+### Your first page
+
+The editor opens with a sample page. Drag a block from the left onto it, or click one to add it at the end. Click a text to change it: Enter confirms and Escape cancels. The panel on the right has the properties of the selected block and, in the Theme tab, the colors, the font and the dark mode. The page is saved by itself. **Export** downloads the project.
+
+On a phone, the blocks and the panel open as drawers: tap a block to add it, and move it with its arrow buttons.
+
 ### Where the pages are
 
 The database, `data/page-builder.db`, is created on the first run in the directory you start Itzamna from. Set `DATABASE_URL` to keep it somewhere else, for example `sqlite:///var/data/page-builder.db`.
@@ -68,9 +71,22 @@ The database, `data/page-builder.db`, is created on the first run in the directo
 | Social proof | Testimonials, client logos, team |
 | Media | Gallery, video |
 
+## What the editor does
+
+- **Pages.** Several in one database, saved as you edit, with undo and redo.
+- **Previews.** The page as it looks on a desktop, a tablet and a phone.
+- **Theme.** Brand color, neutral tones, rounding, font and dark mode, with six presets to start from.
+- **Images.** PNG, JPEG, GIF and WebP, up to 2 MB each by default. They are stored in the database and go into the exported project. Uploads start off on a server without accounts that listens beyond its own machine: see [Images](docs/deploy.md#images).
+- **Keyboard.** Each block has a button that goes to its panel, and the focus follows what you move.
+- **Backups.** With `BACKUP_DIR` set, the server copies the database there by itself: see [Backups](docs/deploy.md#backups).
+
 ## What you export
 
-The export button downloads a zip with a cargo-leptos project. `src/page.rs` holds your page as one component per block with its props written out, and `crates/pb_blocks` holds the source of the blocks. A checkbox adds a `Dockerfile`, a `docker-compose.yml` and a `fly.toml`.
+The export button downloads a zip with a cargo-leptos project. `src/page.rs` holds your page as one component per block with its props written out, and `crates/pb_blocks` holds the source of the blocks. A checkbox, on by default, adds a `Dockerfile`, a `docker-compose.yml` and a `fly.toml`.
+
+To run it you need rustup, cargo-leptos and Node.js 20 or newer, as in [From source](#from-source). The `README.md` in the zip has the commands.
+
+What people send with the newsletter and contact form blocks is kept on your server, in `data/forms.jsonl`. The project sends no email and notifies nobody: you read the file, or change `src/forms.rs` to send the data somewhere else. Projects exported by 0.2.2 or older have forms that send nothing, until you export the page again.
 
 The canvas and the exported page render the same `pb_blocks` crate, so the block markup exists only once. [Architecture](docs/architecture.md) explains this and the other design decisions.
 
@@ -117,11 +133,35 @@ Hydration, drag and drop, inline editing, autosave, accounts and language switch
 
 ## Deploy
 
-You can host the release binary. The repository also has the script that builds it, a `Dockerfile` and a Render blueprint. [Deploy](docs/deploy.md) covers hosting and how to keep the SQLite file between deploys. Read the warning at the top of this page first.
+You can host the release binary, on its own or with [Hephaestus](https://github.com/The-Hades-Organization/Hephaestus). The repository also has a `Dockerfile` and a Render blueprint, which CI does not build. [Deploy](docs/deploy.md) covers all of them, every environment variable, and how to update. Read the warning at the top of this page first.
+
+## Limits
+
+- The release binary is only for Linux x86_64. Other systems build from source.
+- With accounts, GitHub is the only way to sign in.
+- Two tabs or two people editing the same page overwrite each other: the last save wins.
+- An exported project does not go back into the editor. Exporting again makes a new project, without the changes you made to the old one.
+- Exported pages that use Inter, the default font, load it from Google Fonts. The other three options load nothing from outside.
+
+**Not tested in 1.0.0:**
+
+- Signing in through the real GitHub. The tests use a stand-in for it.
+- The Docker image and the Render blueprint of this repository.
+- The volume that keeps the forms of an exported project on Fly.io.
+- The editor with a real screen reader.
+- Vimeo videos with a password, and casting a video to a TV.
 
 ## Compatibility
 
-[docs/compatibility.md](docs/compatibility.md) says what the versions of 1.x keep: pages, database, environment variables and exported projects.
+[docs/compatibility.md](docs/compatibility.md) has the details. In short, every 1.x version:
+
+- opens the pages and the database of any earlier release, 0.x included;
+- keeps the names and the meaning of the environment variables;
+- leaves alone the projects you exported, which need nothing from Itzamna.
+
+Before you update, stop Itzamna and copy the database: see [Update](docs/deploy.md#update). Going back to an older version works while the database keeps its format, as from 1.0.0 to 0.2.2.
+
+Security fixes go to the latest 1.x version only: see [SECURITY.md](SECURITY.md#supported-versions).
 
 ## Contributing
 
