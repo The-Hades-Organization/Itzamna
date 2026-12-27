@@ -27,7 +27,9 @@ mod server {
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
     use std::time::Duration;
 
-    use itzamna::server::{AppState, AuthMode, BackupConfig, ImageLimits, Store, router};
+    use itzamna::server::{
+        AppState, AuthMode, BackupConfig, Hosts, ImageLimits, Store, router, serve,
+    };
     use leptos::logging::log;
     use leptos::prelude::*;
 
@@ -36,6 +38,7 @@ mod server {
 
     pub async fn run() -> Result<(), Box<dyn Error>> {
         let mode = AuthMode::from_vars(&env_var)?;
+        let hosts = Hosts::from_vars(&env_var)?;
         let backups = BackupConfig::from_vars(&env_var)?;
         let db_url = std::env::var("DATABASE_URL")
             .unwrap_or_else(|_| "sqlite://data/page-builder.db".to_string());
@@ -56,21 +59,19 @@ mod server {
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
-        let app = AppState::new(store.clone(), mode, images);
+        let app = AppState::new(store.clone(), mode, images, hosts);
         app.start_maintenance(backups);
         log!("{}", app.describe());
         log!("listening on http://{addr}");
 
         let (stopping, mut stopped) = tokio::sync::watch::channel(());
-        // The address of the peer decides whether a forwarded one is believed.
-        let service = router(options, app).into_make_service_with_connect_info::<SocketAddr>();
-        let serve = axum::serve(listener, service).with_graceful_shutdown(async move {
+        let serve = serve(listener, router(options, app), async move {
             shutdown_signal().await;
             log!("shutting down");
             let _ = stopping.send(());
         });
         tokio::select! {
-            result = serve => result?,
+            () = serve => {}
             // One stalled client must not hold the process until systemd kills it.
             () = async {
                 let _ = stopped.changed().await;

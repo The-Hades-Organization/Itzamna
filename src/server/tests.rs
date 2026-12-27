@@ -97,6 +97,7 @@ async fn server_with_images(limits: Limits, images: Option<ImageLimits>) -> Serv
             limits,
         ))),
         images,
+        hosts: Arc::default(),
     };
     Server {
         router: router(options(), app),
@@ -111,6 +112,7 @@ async fn shared_server() -> Server {
         store: store.clone(),
         accounts: None,
         images: Some(ImageLimits::default()),
+        hosts: Arc::default(),
     };
     Server {
         router: router(options(), app),
@@ -945,9 +947,10 @@ async fn an_export_has_the_images_of_the_page() {
 
 /* --------------------------------- exposure --------------------------------- */
 
-/// A request that sends `parts` of 64 KB, and after them nothing or a byte now and then.
+/// A request that sends `parts` of 32 KB, and after them nothing or a byte now and then.
+/// It declares its size when it is a single one.
 fn endless(parts: usize, trickle: bool) -> Request<Body> {
-    let body = futures_util::stream::iter(vec![vec![b'x'; 64 * 1024]; parts]).chain(
+    let body = futures_util::stream::iter(vec![vec![b'x'; 32 * 1024]; parts]).chain(
         futures_util::stream::unfold((), move |()| async move {
             if !trickle {
                 std::future::pending::<()>().await;
@@ -956,7 +959,11 @@ fn endless(parts: usize, trickle: bool) -> Request<Body> {
             Some((vec![b'x'], ()))
         }),
     );
-    Request::post(CreateDocument::PATH)
+    let mut request = Request::post(CreateDocument::PATH);
+    if parts == 1 {
+        request = request.header(header::CONTENT_LENGTH, 64 * 1024);
+    }
+    request
         .body(Body::from_stream(body.map(Ok::<_, std::io::Error>)))
         .unwrap()
 }
@@ -985,8 +992,8 @@ async fn large_bodies_of_one_address_wait_for_each_other() {
         browser.address = "203.0.113.78".into();
         async move { browser.send(endless(parts, trickle)).await.status }
     };
-    // More than a page may be: refused, and what is left to read takes no slot.
-    let too_large = futures_util::future::join_all((0..20).map(|_| send(40, true))).await;
+    // More than a page may be: refused, and what is left to read takes no memory.
+    let too_large = futures_util::future::join_all((0..20).map(|_| send(80, true))).await;
     assert_eq!(too_large, [StatusCode::PAYLOAD_TOO_LARGE; 20]);
 
     let mut large = futures_util::future::join_all((0..10).map(|_| send(2, true))).await;
@@ -1003,6 +1010,58 @@ async fn large_bodies_of_one_address_wait_for_each_other() {
         start.elapsed().as_secs()
     };
     assert_eq!(tokio::join!(taken, small).1, 21);
+}
+
+#[tokio::test]
+async fn only_requests_to_a_known_host_are_answered() {
+    for server in [
+        accounts_server(Limits::default()).await,
+        shared_server().await,
+    ] {
+        let ask = |method: Method, path: &str, hosts: &[&str]| {
+            let mut request = Request::builder().method(method).uri(path);
+            for host in hosts {
+                request = request.header(header::HOST, *host);
+            }
+            let request = request
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "same-origin")
+                .body(Body::empty())
+                .unwrap();
+            let router = server.router.clone();
+            async move { router.oneshot(request).await.unwrap().status() }
+        };
+        for (method, path) in [
+            (Method::POST, ListDocuments::PATH),
+            (Method::GET, "/export/x.zip"),
+            (Method::GET, "/"),
+        ] {
+            for hosts in [
+                &["pages.example:3000"][..],
+                &["127.0.0.1:3000", "pages.example"],
+                &[],
+            ] {
+                let status = ask(method.clone(), path, hosts).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{path} {hosts:?}");
+            }
+        }
+        for host in ["127.0.0.1:3000", "localhost:9999", "[::1]:3000"] {
+            let status = ask(Method::POST, ListDocuments::PATH, &[host]).await;
+            assert_eq!(status, StatusCode::OK, "{host}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_page_with_too_many_items_is_refused() {
+    let server = shared_server().await;
+    let mut browser = server.browser();
+    let id = browser.create("a").await.json::<OpenDocument>().id;
+    let mut doc = json!(page("a"));
+    doc["blocks"] = Value::Array(vec![doc["blocks"][0].clone(); 2_000]);
+    let body = json!({ "id": id, "doc": doc });
+    let reply = browser.json(SaveDocument::PATH, body).await;
+    reply.assert_error(ApiError::PageTooComplex);
 }
 
 #[test]

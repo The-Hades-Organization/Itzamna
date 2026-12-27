@@ -1,12 +1,11 @@
-//! Limits how often, and how many times at once, somebody may do something.
+//! Limits how often an address may do something, and how many of something it has.
 
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::http::HeaderMap;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 /// Addresses remembered at once, well under 1 MB. An attacker who can use more
 /// than this many needs no help from a forgotten one.
@@ -78,39 +77,52 @@ impl Limiter {
     }
 }
 
-/// How many of something each client may have under way. The next ones wait their turn.
-pub struct Slots {
+/// How many of something each address has.
+pub struct Counter {
     each: usize,
-    /// Only clients that have something under way or are waiting.
-    clients: LazyLock<Mutex<HashMap<String, Arc<Semaphore>>>>,
+    counts: Counts,
 }
 
-impl Slots {
-    /// How long to wait for one of one's own to finish.
-    pub const WAIT: Duration = Duration::from_secs(20);
+type Counts = Arc<Mutex<HashMap<IpAddr, usize>>>;
 
-    pub const fn new(each: usize) -> Self {
+/// One less when it is dropped.
+pub struct Counted {
+    address: IpAddr,
+    counts: Counts,
+}
+
+impl Counter {
+    pub fn new(each: usize) -> Self {
         Self {
             each,
-            clients: LazyLock::new(Mutex::default),
+            counts: Arc::default(),
         }
     }
 
-    /// Waits for a slot, which is free again when the result is dropped. `None` when the
-    /// others of `client` take too long.
-    pub async fn take(&self, client: String) -> Option<OwnedSemaphorePermit> {
-        let slots = {
-            let mut clients = self.clients.lock().unwrap_or_else(PoisonError::into_inner);
-            clients.retain(|_, slots| Arc::strong_count(slots) > 1);
-            clients
-                .entry(client)
-                .or_insert_with(|| Arc::new(Semaphore::new(self.each)))
-                .clone()
-        };
-        tokio::time::timeout(Self::WAIT, slots.acquire_owned())
-            .await
-            .ok()?
-            .ok()
+    /// `None` when `address` already has as many as it may.
+    pub fn enter(&self, address: IpAddr) -> Option<Counted> {
+        let mut counts = self.counts.lock().unwrap_or_else(PoisonError::into_inner);
+        let count = counts.entry(address).or_default();
+        if *count >= self.each {
+            return None;
+        }
+        *count += 1;
+        Some(Counted {
+            address,
+            counts: self.counts.clone(),
+        })
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        let mut counts = self.counts.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(count) = counts.get_mut(&self.address) {
+            *count -= 1;
+            if *count == 0 {
+                counts.remove(&self.address);
+            }
+        }
     }
 }
 
@@ -143,19 +155,18 @@ pub fn client_address(peer: Option<SocketAddr>, headers: &HeaderMap) -> IpAddr {
 mod tests {
     use super::*;
 
-    #[tokio::test(start_paused = true)]
-    async fn each_client_has_its_own_slots_and_gets_them_back() {
-        static SLOTS: Slots = Slots::new(2);
-        let first = SLOTS.take("a".into()).await;
-        let second = SLOTS.take("a".into()).await;
+    #[test]
+    fn each_address_has_its_own_count_and_gets_it_back() {
+        let counter = Counter::new(2);
+        let first = counter.enter(address(1));
+        let second = counter.enter(address(1));
         assert!(first.is_some() && second.is_some());
-        assert!(SLOTS.take("a".into()).await.is_none());
-        assert!(SLOTS.take("b".into()).await.is_some());
-        let (third, ()) = tokio::join!(SLOTS.take("a".into()), async { drop(first) });
-        assert!(third.is_some());
-        drop((second, third));
-        drop(SLOTS.take("b".into()).await);
-        assert!(!SLOTS.clients.lock().unwrap().contains_key("a"));
+        assert!(counter.enter(address(1)).is_none());
+        assert!(counter.enter(address(2)).is_some());
+        drop(first);
+        assert!(counter.enter(address(1)).is_some());
+        drop(second);
+        assert!(counter.counts.lock().unwrap().is_empty());
     }
 
     const MINUTE: Duration = Duration::from_secs(60);

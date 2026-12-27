@@ -80,6 +80,7 @@ pub static EN: Messages = Messages {
             "the page is over the limit of {limit_kb} KB. Use image URLs instead of pasted images."
         )
     },
+    error_page_too_complex: "this page has too many items. Remove some, or split it into two pages.",
     error_storage_full: "the server is out of space. Export the page to keep your work.",
     error_not_an_image: "this file is not a PNG, JPEG, GIF or WebP image.",
     error_image_too_large: |limit_kb| {

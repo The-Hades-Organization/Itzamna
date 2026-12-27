@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-27
+
+**If you open Itzamna by a name or an address other than `localhost` or the one in `PUBLIC_URL`, set `ALLOWED_HOSTS` before you update.** See [Host names](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.1/docs/deploy.md#host-names). The database does not change.
+
+### Added
+
+- `ALLOWED_HOSTS`, with the names the server answers to besides `localhost` and the one in `PUBLIC_URL`. A request to any other gets an answer that says what to set.
+
+### Changed
+
+- What the server keeps in memory has a limit for all clients together, and not only for each one. Connections, headers and the number of items in a page have limits too. See [Environment variables](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.1/docs/deploy.md#environment-variables).
+- A page that could not be sent in time is saved again without waiting for the next edit.
+
 ## [0.2.0] - 2026-12-27
 
 Images can be uploaded, and saved pages say which format they have. Pages from 0.1.0 are upgraded when you open them. Before you update, copy the database: see [Update](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.0/docs/deploy.md#update).

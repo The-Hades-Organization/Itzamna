@@ -1,6 +1,6 @@
 [package]
 name = "itzamna"
-version = "0.2.0"
+version = "0.2.1"
 license = "MIT"
 publish = false
 edition = "2024"
@@ -13,7 +13,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 
 [workspace.dependencies]
@@ -80,7 +80,10 @@ web-sys = { workspace = true, features = [
 # --- server only (feature ssr) ---
 axum = { version = "0.8", optional = true }
 leptos_axum = { version = "0.8", optional = true }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "signal", "sync", "time"], optional = true }
+hyper = { version = "1", features = ["http1", "server"], optional = true }
+hyper-util = { version = "0.1", features = ["http1", "server-graceful", "tokio"], optional = true }
+tower = { version = "0.5", features = ["util"], optional = true }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "fs", "net", "signal", "sync", "time"], optional = true }
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite-bundled"], optional = true }
 uuid = { version = "1", features = ["v4", "v8"], optional = true }
 getrandom = { version = "0.4", optional = true }
@@ -99,14 +102,16 @@ console_error_panic_hook = { version = "0.1", optional = true }
 
 [dev-dependencies]
 tempfile = "3"
-tower = { version = "0.5", features = ["util"] }
-tokio = { version = "1", features = ["test-util"] }
+tokio = { version = "1", features = ["io-util", "test-util"] }
 
 [features]
 default = []
 hydrate = ["leptos/hydrate", "dep:console_error_panic_hook", "dep:wasm-bindgen-futures"]
 ssr = [
   "dep:axum",
+  "dep:hyper",
+  "dep:hyper-util",
+  "dep:tower",
   "dep:leptos_axum",
   "dep:tokio",
   "dep:sqlx",

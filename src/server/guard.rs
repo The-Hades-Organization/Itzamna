@@ -1,20 +1,22 @@
 //! What every request goes through before it reaches the app.
 
 use std::net::{IpAddr, SocketAddr};
-use std::sync::Arc;
+use std::sync::{Arc, Once};
 use std::time::Duration;
 
-use axum::body::Body;
+use axum::body::{Body, HttpBody};
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
 use futures_util::StreamExt;
 use pb_model::{Document, Locale};
 use tokio::time::{Instant, timeout, timeout_at};
 
 use super::config::ImageLimits;
-use super::limiter::{Slots, client_address};
+use super::limiter::client_address;
+use super::memory::{BODIES, GUEST_BODIES, Work, check_parts};
 use super::store::{Accounts, Pages, Quota, SESSION_DAYS, User, new_id};
 use super::token::{Cookie, Token};
 use super::{AccountsMode, AppState};
@@ -37,11 +39,8 @@ const DRAIN_BYTES: usize = 8 * 1024 * 1024;
 const STALLED: Duration = Duration::from_secs(20);
 const RECEIVING: Duration = Duration::from_secs(3 * 60);
 
-/// Requests with a large body that each address may have under way.
-static BODIES: Slots = Slots::new(8);
-
-/// Up to here a body needs no slot, so that saving most pages never waits for an upload.
-const SMALL_BODY: usize = 64 * 1024;
+/// How much a body without a declared size grows at a time.
+const GROWTH: usize = 64 * 1024;
 
 /// Who sent a request, and therefore which pages it may touch.
 ///
@@ -51,7 +50,8 @@ const SMALL_BODY: usize = 64 * 1024;
 pub struct Access {
     kind: Kind,
     images: Option<ImageLimits>,
-    address: IpAddr,
+    client: String,
+    work: Work,
 }
 
 #[derive(Clone)]
@@ -102,11 +102,13 @@ impl Access {
     }
 
     /// Who to count what the server does against: the account, or the address without one.
-    pub fn client(&self) -> String {
-        match &self.kind {
-            Kind::SignedIn(signed_in) => signed_in.user.id().into(),
-            Kind::Everybody(_) | Kind::Guest => self.address.to_string(),
-        }
+    pub fn client(&self) -> &str {
+        &self.client
+    }
+
+    /// The memory this request has for pages.
+    pub fn work(&self) -> &Work {
+        &self.work
     }
 
     /// Whether the editor can offer to send images.
@@ -199,6 +201,7 @@ impl Access {
 /// Decides which pages the request may touch, and renews the session's cookie.
 pub async fn identify(State(app): State<AppState>, mut request: Request, next: Next) -> Response {
     let mut renewed = None;
+    let address = address_of(&request);
     let kind = match &app.accounts {
         None => Kind::Everybody(app.store.shared_pages()),
         Some(mode) => {
@@ -220,7 +223,7 @@ pub async fn identify(State(app): State<AppState>, mut request: Request, next: N
                         let max_age = SESSION_DAYS * 24 * 60 * 60;
                         renewed = Some(Cookie::Session.set(&token, max_age, secure));
                     }
-                    let quota = mode.quota(address_of(&request));
+                    let quota = mode.quota(address);
                     Kind::SignedIn(Box::new(SignedIn {
                         pages: app.store.pages_of(&user, quota),
                         user,
@@ -232,14 +235,28 @@ pub async fn identify(State(app): State<AppState>, mut request: Request, next: N
             }
         }
     };
-    let address = address_of(&request);
+    let client = match &kind {
+        Kind::SignedIn(signed_in) => signed_in.user.id().to_string(),
+        Kind::Everybody(_) | Kind::Guest => address.to_string(),
+    };
+    let work = Work::new(&client);
+    let kind = match kind {
+        Kind::Everybody(pages) => Kind::Everybody(pages.counted_in(work.clone())),
+        Kind::Guest => Kind::Guest,
+        Kind::SignedIn(mut signed_in) => {
+            signed_in.pages = signed_in.pages.clone().counted_in(work.clone());
+            Kind::SignedIn(signed_in)
+        }
+    };
     request.extensions_mut().insert(Access {
         kind,
         images: app.images,
-        address,
+        client,
+        work: work.clone(),
     });
 
-    let mut response = next.run(request).await;
+    let response = next.run(request).await;
+    let mut response = work.finish_with(response).await;
     // Signing out sets this cookie too, and has the last word.
     if let Some(cookie) = renewed
         && !response.headers().contains_key(header::SET_COOKIE)
@@ -297,11 +314,23 @@ pub async fn limit_rate(State(app): State<AppState>, request: Request, next: Nex
 
 /// Refuses bodies larger than a page or an image may be, with an answer the editor can
 /// show.
-pub async fn limit_body(State(app): State<AppState>, request: Request, next: Next) -> Response {
-    let (limit, error) = if request.uri().path() == "/images" {
+///
+/// It comes after [`identify`], because a guest and an account may send different things.
+pub async fn limit_body(
+    State(app): State<AppState>,
+    Extension(access): Extension<Access>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let is_image = request.uri().path() == "/images";
+    let is_guest = access.pages().is_err();
+    let (limit, error) = if is_image {
         let Some(limits) = &app.images else {
             return refuse(request, ApiError::ImagesOff).await;
         };
+        if is_guest && request.method() == Method::POST {
+            return refuse(request, ApiError::SignedOut).await;
+        }
         let limit_kb = limits.max_image_kb;
         (
             limits.max_image_bytes(),
@@ -325,9 +354,19 @@ pub async fn limit_body(State(app): State<AppState>, request: Request, next: Nex
         return refuse(request, error).await;
     }
 
-    let address = address_of(&request);
+    let nothing = request.body().is_end_stream();
+    if declared == Some(0) || (declared.is_none() && nothing) {
+        return next.run(request).await;
+    }
+
+    // Room for all of it at once: bodies with only a part each could wait for each other.
+    let budget = if is_guest { &GUEST_BODIES } else { &BODIES };
+    let size = declared.unwrap_or(limit);
+    let share = match budget.take(access.client(), size).await {
+        Ok(share) => share,
+        Err(error) => return refuse(request, error).await,
+    };
     let deadline = Instant::now() + RECEIVING;
-    let mut slot = None;
     let (parts, body) = request.into_parts();
     let mut stream = body.into_data_stream();
     let mut bytes = Vec::with_capacity(declared.unwrap_or(0));
@@ -337,25 +376,36 @@ pub async fn limit_body(State(app): State<AppState>, request: Request, next: Nex
             Ok(Some(Ok(chunk))) => chunk,
             Ok(None) => break,
             Ok(Some(Err(_))) => return StatusCode::BAD_REQUEST.into_response(),
-            Err(_) => return StatusCode::REQUEST_TIMEOUT.into_response(),
-        };
-        if slot.is_none() && bytes.len() + chunk.len() > SMALL_BODY {
-            slot = BODIES.take(address.to_string()).await;
-            if slot.is_none() {
-                drop(bytes);
-                let retry_after_secs = Slots::WAIT.as_secs() as u32;
-                let rest = Request::from_parts(parts, Body::from_stream(stream));
-                return refuse(rest, ApiError::RateLimited { retry_after_secs }).await;
+            Err(_) => {
+                // The editor tries again by itself after this error.
+                let retry_after_secs = 5;
+                let error = ApiError::RateLimited { retry_after_secs };
+                return (StatusCode::REQUEST_TIMEOUT, Json(error)).into_response();
             }
-        }
+        };
         if bytes.len() + chunk.len() > limit {
-            drop((bytes, slot));
+            drop((bytes, share));
             return refuse(Request::from_parts(parts, Body::from_stream(stream)), error).await;
+        }
+        if bytes.len() + chunk.len() > bytes.capacity() {
+            // Doubling could take twice the share.
+            bytes.reserve_exact(chunk.len().max(GROWTH));
         }
         bytes.extend_from_slice(&chunk);
     }
-    next.run(Request::from_parts(parts, Body::from(bytes)))
-        .await
+    if !is_image {
+        if let Err(error) = check_parts(&bytes) {
+            return error.into_response();
+        }
+        match access.work().reserve(&bytes).await {
+            Ok(work) => access.work().keep(work),
+            Err(error) => return error.into_response(),
+        }
+    }
+    let request = Request::from_parts(parts, Body::from(bytes));
+    let response = next.run(request).await;
+    drop(share);
+    response
 }
 
 /// Answers with `error` after reading the body without keeping it.
@@ -372,6 +422,39 @@ async fn refuse(request: Request, error: ApiError) -> Response {
     })
     .await;
     error.into_response()
+}
+
+/// Refuses requests to a name that is not one of this server, and says how to add it.
+pub async fn known_host(State(app): State<AppState>, request: Request, next: Next) -> Response {
+    static LOGGED: Once = Once::new();
+    let mut hosts = request.headers().get_all(header::HOST).iter();
+    let host = hosts.next().and_then(|host| host.to_str().ok());
+    let host = host.unwrap_or_default();
+    if hosts.next().is_none() && app.hosts.know(host) {
+        return next.run(request).await;
+    }
+    // Only what a name is made of, because it goes into the answer and the log.
+    let name: String = host
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || ".-_:[]".contains(*c))
+        .take(100)
+        .collect();
+    LOGGED.call_once(|| {
+        leptos::logging::error!(
+            "refused a request to the host {name:?}. If people reach this server by that name, \
+             add it to ALLOWED_HOSTS. The next ones are not logged"
+        );
+    });
+    let text = format!(
+        "Itzamna does not answer to the name \"{name}\".\n\
+         If this server is yours, start it with ALLOWED_HOSTS={name} (several names are \
+         separated by commas).\n\n\
+         O Itzamna não atende pelo nome \"{name}\".\n\
+         Se este servidor é seu, inicie-o com ALLOWED_HOSTS={name} (separe vários nomes com \
+         vírgulas).\n\n\
+         https://github.com/The-Hades-Organization/Itzamna/blob/main/docs/deploy.md\n"
+    );
+    (StatusCode::FORBIDDEN, text).into_response()
 }
 
 /// Refuses writes that a browser sends on behalf of another site.

@@ -12,6 +12,8 @@ mod guard;
 mod image_type;
 mod images;
 mod limiter;
+mod memory;
+mod serve;
 mod store;
 #[cfg(test)]
 mod tests;
@@ -28,8 +30,9 @@ use leptos::logging::{error, log};
 use leptos::prelude::*;
 use leptos_axum::{AxumRouteListing, LeptosRoutes, generate_route_list, site_pkg_dir_service};
 
-pub use config::{AuthMode, BackupConfig, ImageLimits};
+pub use config::{AuthMode, BackupConfig, Hosts, ImageLimits};
 pub use guard::Access;
+pub use serve::serve;
 pub use store::{Pages, Store};
 
 use crate::api::account::SIGN_IN_PATH;
@@ -51,6 +54,7 @@ pub struct AppState {
     accounts: Option<Arc<AccountsMode>>,
     /// `None` when the server takes no images.
     images: Option<ImageLimits>,
+    hosts: Arc<Hosts>,
 }
 
 struct AccountsMode {
@@ -83,7 +87,7 @@ impl AccountsMode {
 }
 
 impl AppState {
-    pub fn new(store: Store, mode: AuthMode, images: Option<ImageLimits>) -> Self {
+    pub fn new(store: Store, mode: AuthMode, images: Option<ImageLimits>, hosts: Hosts) -> Self {
         let accounts = match mode {
             AuthMode::Shared => None,
             AuthMode::Accounts(config) => {
@@ -100,6 +104,7 @@ impl AppState {
             store,
             accounts,
             images,
+            hosts: Arc::new(hosts),
         }
     }
 
@@ -180,18 +185,19 @@ pub fn router(options: LeptosOptions, app: AppState) -> Router {
             move || shell(options.clone())
         })
         .fallback(leptos_axum::file_and_error_handler(shell))
+        // `limit_body` limits it, with an answer the editor understands.
+        .layer(DefaultBodyLimit::disable())
+        .layer(from_fn_with_state(app.clone(), guard::limit_body))
         .layer(from_fn_with_state(app.clone(), guard::identify))
-        // Neither needs to know who is asking.
+        // Neither needs to know who is asking, nor reads a body.
         .route_service(
             &format!("/{}/{{*file}}", options.site_pkg_dir.trim_matches('/')),
             pkg,
         )
         .merge(auth)
-        // `limit_body` already did this, with an answer the editor understands.
-        .layer(DefaultBodyLimit::disable())
-        .layer(from_fn_with_state(app.clone(), guard::limit_body))
-        .layer(from_fn_with_state(app, guard::limit_rate))
+        .layer(from_fn_with_state(app.clone(), guard::limit_rate))
         .layer(from_fn(guard::same_origin))
+        .layer(from_fn_with_state(app, guard::known_host))
         .with_state(options);
     #[cfg(feature = "embed-site")]
     let router = router.layer(from_fn(embedded::serve));
