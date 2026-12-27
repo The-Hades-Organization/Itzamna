@@ -95,6 +95,8 @@ pub enum Failure {
 struct Uploading {
     id: u32,
     block: BlockId,
+    /// Which of the image fields of the panel it is for.
+    field: usize,
     target: (u32, Option<BlockProps>),
 }
 
@@ -183,25 +185,33 @@ impl EditorState {
     }
 
     /// Marks an image on its way to `block`, and returns what to call [`Self::uploaded`] with.
-    pub fn uploading(&self, block: BlockId) -> u32 {
+    /// Takes the place of another that was on its way to the same field.
+    pub fn uploading(&self, block: BlockId, field: usize) -> u32 {
         let target = self.edit_target(block);
         self.uploading
             .try_update_value(|all| {
                 let id = all.iter().map(|one| one.id + 1).max().unwrap_or(0);
-                all.push(Uploading { id, block, target });
+                all.retain(|one| (one.block, one.field, &one.target) != (block, field, &target));
+                all.push(Uploading {
+                    id,
+                    block,
+                    field,
+                    target,
+                });
                 id
             })
             .unwrap_or_default()
     }
 
-    /// Calls `place` when the image arrived, and says whether it did.
+    /// Calls `place` when the image arrived. False when it has nowhere to go any more. An
+    /// image whose place another one took is ignored.
     ///
     /// The field of an image is found by its position in the block, so it is only the same
     /// one while the block is. Another image that was placed in the meantime moves nothing.
     pub fn uploaded(&self, id: u32, place: Option<impl FnOnce()>) -> bool {
         let mut all = self.uploading.get_value();
         let Some(at) = all.iter().position(|one| one.id == id) else {
-            return false;
+            return true;
         };
         let done = all.remove(at);
         let fits = self.edit_target(done.block) == done.target;
@@ -424,17 +434,24 @@ mod tests {
         };
 
         let (first, second, third) = (
-            state.uploading(id),
-            state.uploading(id),
-            state.uploading(id),
+            state.uploading(id, 0),
+            state.uploading(id, 1),
+            state.uploading(id, 2),
         );
         assert!(state.uploaded(second, Some(write("title", "second"))));
         assert!(!state.uploaded(third, None::<fn()>), "it failed");
         assert!(state.uploaded(first, Some(write("subtitle", "first"))));
-        assert!(!state.uploaded(first, Some(write("title", "again"))));
+
+        // The last one sent to a field is the one that stays, in whatever order they arrive.
+        let (old, new) = (state.uploading(id, 0), state.uploading(id, 0));
+        assert!(state.uploaded(new, Some(write("title", "new"))));
+        assert!(state.uploaded(old, Some(write("title", "old"))));
+        let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());
+        write("title", "new")();
+        assert!(state.doc.with_untracked(|d| d.blocks[1].props == title));
 
         // Anything else that changed the block may have moved the field.
-        let late = state.uploading(id);
+        let late = state.uploading(id, 0);
         write("title", "typed")();
         assert!(!state.uploaded(late, Some(write("title", "late"))));
         let title = state.doc.with_untracked(|d| d.blocks[1].props.clone());

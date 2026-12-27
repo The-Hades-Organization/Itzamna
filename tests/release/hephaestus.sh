@@ -60,9 +60,11 @@ page=$(call "$BINARY" load_document "id=$id" | jq -c '.doc | .name = "After"')
 save "$BINARY" "$id" "$page" >/dev/null
 
 say 'check it'
-sudo ss -ltnp 'sport = :9030' | grep -q '127.0.0.1:9030' && pass 'it only listens on loopback'
+sudo ss -Hltn 'sport = :9030' | awk '{print $4}' >listening
+is 'it only listens on loopback' 127.0.0.1:9030 "$(cat listening)"
 sudo hephaestus health itzamna
-sudo hephaestus logs itzamna -n 50 | grep 'listening on http://127.0.0.1:9030' >/dev/null && pass 'the log says so'
+sudo hephaestus logs itzamna -n 50 >app.txt
+ok 'the log says so' grep -q 'listening on http://127.0.0.1:9030' app.txt
 
 say 'roll back'
 sudo hephaestus releases itzamna

@@ -15,7 +15,7 @@ use pb_model::blocks::*;
 use pb_model::{BlockId, BlockProps, FontChoice, Oklch};
 
 use crate::editor::fields::*;
-use crate::editor::focus::FocusKeeper;
+use crate::editor::focus::{FocusKeeper, leave_panel};
 use crate::editor::images::ImageInput;
 use crate::i18n::use_i18n;
 use crate::state::{EditorState, Panel, use_editor};
@@ -37,7 +37,7 @@ pub fn Inspector() -> impl IntoView {
     let open = move || state.panel.get() == Some(Panel::Inspector);
 
     view! {
-        <aside aria-label=i18n.text(|m| m.settings) class=move || {
+        <aside data-pb="inspector" aria-label=i18n.text(|m| m.settings) class=move || {
             format!(
                 "fixed inset-y-0 right-0 z-40 flex w-80 max-w-[85vw] flex-col border-l \
                  border-border bg-card transition-transform duration-200 lg:static lg:z-auto \
@@ -74,7 +74,7 @@ pub fn Inspector() -> impl IntoView {
                     type="button"
                     class="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-accent lg:hidden"
                     aria-label=i18n.text(|m| m.close)
-                    on:click=move |_| state.close_panel()
+                    on:click=move |_| leave_panel(state)
                 >
                     "✕"
                 </button>
@@ -247,6 +247,7 @@ fn navbar_editor(m: &'static Messages, state: EditorState, id: BlockId, p: Navba
                     view! {
                         <div class="flex flex-col gap-1.5 rounded-md border border-border p-2">
                             <ItemActions
+                                index=i
                                 title=link.label.clone()
                                 on_up=move || {
                                     edit_as!(state, id, Navbar, move |p: &mut NavbarProps| shift(&mut p.links, i, -1))
@@ -374,6 +375,7 @@ fn features_editor(
                     view! {
                         <div class="flex flex-col gap-2 rounded-md border border-border p-2">
                             <ItemActions
+                                index=i
                                 title=item.title.clone()
                                 on_up=move || {
                                     edit_as!(state, id, Features, move |p: &mut FeaturesProps| shift(&mut p.items, i, -1))
@@ -468,6 +470,7 @@ fn footer_editor(m: &'static Messages, state: EditorState, id: BlockId, p: Foote
                     view! {
                         <div class="flex flex-col gap-2 rounded-md border border-border p-2">
                             <ItemActions
+                                index=ci
                                 title=col.title.clone()
                                 on_up=move || {
                                     edit_as!(state, id, Footer, move |p: &mut FooterProps| shift(&mut p.columns, ci, -1))
@@ -547,6 +550,7 @@ fn faq_editor(m: &'static Messages, state: EditorState, id: BlockId, p: FaqProps
                 .map(|(i, item)| {
                     view! {
                         <ItemActions
+                            index=i
                             title=item.question.clone()
                             on_up=move || edit_as!(state, id, Faq, move |p: &mut FaqProps| shift(&mut p.items, i, -1))
                             on_down=move || edit_as!(state, id, Faq, move |p: &mut FaqProps| shift(&mut p.items, i, 1))
@@ -601,6 +605,7 @@ fn checklist_editor(
                 .map(|(i, item)| {
                     view! {
                         <ItemActions
+                            index=i
                             title=item.clone()
                             on_up=move || {
                                 edit_as!(state, id, Checklist, move |p: &mut ChecklistProps| shift(&mut p.items, i, -1))
@@ -646,6 +651,7 @@ fn stats_editor(m: &'static Messages, state: EditorState, id: BlockId, p: StatsP
                 .map(|(i, item)| {
                     view! {
                         <ItemActions
+                            index=i
                             title=format!("{} · {}", item.value, item.label)
                             on_up=move || edit_as!(state, id, Stats, move |p: &mut StatsProps| shift(&mut p.items, i, -1))
                             on_down=move || edit_as!(state, id, Stats, move |p: &mut StatsProps| shift(&mut p.items, i, 1))
@@ -693,6 +699,7 @@ fn rich_text_editor(
                 .map(|i| {
                     view! {
                         <ItemActions
+                            index=i
                             title=(m.paragraph_number)(i + 1)
                             on_up=move || {
                                 edit_as!(state, id, RichText, move |p: &mut RichTextProps| shift(&mut p.paragraphs, i, -1))

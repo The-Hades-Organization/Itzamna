@@ -48,11 +48,11 @@ is 'a name that is not in PUBLIC_URL is refused' 403 \
 
 say 'sign-in'
 visit 127.0.0.1 -o /dev/null -D "$WORK/headers" "$public/auth/github/login"
-grep -qi '^location: https://github.com/login/oauth/authorize' "$WORK/headers" \
-  && pass 'the sign-in goes to GitHub'
-grep -i '^location' "$WORK/headers" | grep -q "redirect_uri=https%3A%2F%2Fpages.localtest.example%3A$HTTPS%2Fauth" \
-  && pass 'and comes back to PUBLIC_URL'
-grep -i '^set-cookie: __Host-' "$WORK/headers" | grep -qi '; secure' && pass 'its cookie only goes over HTTPS'
+ok 'the sign-in goes to GitHub' \
+  grep -qi '^location: https://github.com/login/oauth/authorize' "$WORK/headers"
+ok 'and comes back to PUBLIC_URL' \
+  grep -qi "^location: .*redirect_uri=https%3A%2F%2Fpages.localtest.example%3A$HTTPS%2Fauth" "$WORK/headers"
+ok 'its cookie only goes over HTTPS' grep -qi '^set-cookie: __Host-.*; secure' "$WORK/headers"
 is 'a sign-in that started elsewhere is refused' "/?sign_in=expired" \
   "$(visit 127.0.0.1 -o /dev/null -D - "$public/auth/github/callback?code=x&state=y" \
     | tr -d '\r' | sed -n 's/^[Ll]ocation: //p')"
@@ -83,4 +83,5 @@ is 'without a session nothing can be created' 401 "$(status 127.0.0.5 "${new[@]}
 is 'with it, a page is' 200 "$(status 127.0.0.5 "${session[@]}" -H "origin: $public" "${new[@]}")"
 is 'but not from another site' 403 \
   "$(status 127.0.0.5 "${session[@]}" -H 'origin: https://evil.example' "${new[@]}")"
-visit 127.0.0.5 "${session[@]}" "$public/" | grep -q 'data-pb="page-switcher"' && pass 'and the editor shows the pages'
+visit 127.0.0.5 "${session[@]}" "$public/" >"$WORK/page"
+ok 'and the editor shows the pages' grep -q 'data-pb="page-switcher"' "$WORK/page"

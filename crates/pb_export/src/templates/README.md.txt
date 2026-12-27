@@ -54,7 +54,11 @@ tail -n 5 data/forms.jsonl
 ```
 
 - The file has personal data, and only the user that runs the server can read it.
-- The page takes 60 forms a minute and stops when the file has 20 MB. The log says so.
+- Each line has `at` (seconds since 1970), `form` (the id of the block), `title` (of the
+  block) and `fields`, a list with the `label` and the `value` of each one.
+- The page takes 60 forms a minute from everybody together, and asks the others to try
+  again. When the file has 20 MB it takes no more, and the log says so: move it away.
+- A hidden field catches programs that fill in everything. What they send is not kept.
 - If you add, remove or reorder fields in `src/page.rs`, change the list in
   `src/forms.rs` too.
 - Behind a proxy, keep the `Host` header, as Caddy does. Old browsers need it.

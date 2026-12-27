@@ -192,7 +192,7 @@ fn shortcuts(state: EditorState) {
             let handler = Closure::<dyn Fn(web_sys::KeyboardEvent)>::new(
                 move |ev: web_sys::KeyboardEvent| {
                     if ev.key() == "Escape" {
-                        state.close_panel();
+                        crate::editor::focus::leave_panel(state);
                     }
                     if !(ev.ctrl_key() || ev.meta_key()) {
                         return;

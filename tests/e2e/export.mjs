@@ -19,7 +19,7 @@ for (const kind of kinds) {
 }
 await page.$eval('.pb-canvas > [data-pb-kind="contact_form"]', el => el.click());
 await settle();
-const note = await page.$eval('aside:last-of-type', el => el.textContent);
+const note = await page.$eval('[data-pb="inspector"]', el => el.textContent);
 check('the panel of a form says where it goes', note.includes('data/forms.jsonl'));
 
 await page.click('[data-pb="export"]');

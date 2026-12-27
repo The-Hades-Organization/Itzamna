@@ -123,6 +123,7 @@ pub static PT_BR: Messages = Messages {
     drag_to_reorder: "Arraste para reordenar",
     move_up: "Mover para cima",
     move_down: "Mover para baixo",
+    edit_block: "Editar no painel",
     duplicate: "Duplicar",
     remove: "Remover",
     image_missing: "Defina a URL da imagem no painel lateral",

@@ -94,6 +94,7 @@ pub struct Messages {
     pub drag_to_reorder: &'static str,
     pub move_up: &'static str,
     pub move_down: &'static str,
+    pub edit_block: &'static str,
     pub duplicate: &'static str,
     pub remove: &'static str,
     pub image_missing: &'static str,

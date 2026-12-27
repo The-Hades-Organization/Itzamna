@@ -366,8 +366,13 @@ fn try_the_forms(address: &str, root: &std::path::Path, doc: &Document) {
     let foreign = "origin: https://other.example\r\n";
     assert_eq!(send(newsletter, foreign, "f0=c%40example.org"), "403");
     assert_eq!(send(9_999, own, "f0=c%40example.org"), "404");
-    let long = format!("f0={}", "a".repeat(40_000));
-    assert_eq!(send(newsletter, own, &long), "413");
+    // It is refused by the length, before any of it is sent.
+    let long = format!(
+        "POST /forms/{newsletter} HTTP/1.1\r\nhost: {address}\r\nconnection: close\r\n{own}\
+         content-type: application/x-www-form-urlencoded\r\ncontent-length: 40000\r\n\r\n"
+    );
+    let answer = ask(address, &long).unwrap();
+    assert!(answer.starts_with("HTTP/1.1 413"), "{answer}");
 
     let kept = std::fs::read_to_string(root.join("data/forms.jsonl")).unwrap();
     let lines: Vec<&str> = kept.lines().collect();

@@ -4,7 +4,7 @@
 source "$(dirname "$0")/lib.sh"
 releases=https://github.com/The-Hades-Organization/Itzamna/releases/download
 
-for version in ${PREVIOUS:-0.1.0 0.2.0}; do
+for version in ${PREVIOUS:-0.1.0 0.2.0 0.2.1}; do
   say "from $version"
   mkdir -p "$WORK/$version"
   cd "$WORK/$version"
@@ -39,7 +39,7 @@ for version in ${PREVIOUS:-0.1.0 0.2.0}; do
   is 'the page is the same' "$before" "$after"
   if [[ -n $image ]]; then
     curl -fsS -o same.png "$BASE$image"
-    cmp dot.png same.png && pass 'the image is the same'
+    ok 'the image is the same' cmp dot.png same.png
   fi
   changed=$(call "$BINARY" load_document "id=$id" | jq -c '.doc | .name = "Written after"')
   save "$BINARY" "$id" "$changed" >/dev/null

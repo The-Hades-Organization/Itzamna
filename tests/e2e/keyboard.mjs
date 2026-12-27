@@ -50,7 +50,7 @@ const symbols = await page.$$eval('button', els => els
 check('no button is only a symbol', symbols.length === 0, symbols.join('\n'));
 const landmarks = await page.evaluate(() => ({
   main: document.querySelectorAll('main').length,
-  asides: [...document.querySelectorAll('body aside')].filter(a => !a.closest('main')).map(a => a.getAttribute('aria-label')),
+  asides: [...document.querySelectorAll('body aside')].filter(a => !a.closest('.pb-canvas')).map(a => a.getAttribute('aria-label')),
 }));
 check('the regions of the page have names', landmarks.main === 1 && landmarks.asides.length === 2
   && landmarks.asides.every(Boolean), JSON.stringify(landmarks));
@@ -64,17 +64,34 @@ await settle();
 check('Enter in the palette adds a block', (await kinds()).length === before.length + 1);
 
 const second = await page.$eval('.pb-canvas > [data-pb-block]:nth-of-type(4)', el => el.dataset.pbBlock);
+const order = () => page.$$eval('.pb-canvas > [data-pb-block]', els => els.map(e => e.dataset.pbBlock));
+const start = (await order()).indexOf(second);
 await page.focus(`[data-pb-block="${second}"] [data-pb-act="up"]`);
 await settle(200);
-const shown = await page.$eval(`[data-pb-block="${second}"]`, el => ({
-  selected: el.className.includes('ring-2'),
-  tools: getComputedStyle(el.querySelector('[data-pb-act="up"]').parentElement).opacity,
-}));
-check('getting to a block selects it and shows its buttons', shown.selected && shown.tools === '1', JSON.stringify(shown));
+const tools = await page.$eval(`[data-pb-block="${second}"] [data-pb-act="up"]`,
+  el => getComputedStyle(el.parentElement).opacity);
+check('getting to a block shows its buttons', tools === '1', tools);
 await press('Enter');
 await settle();
 let at = await focused();
-check('after moving it the focus is still on it', at.block === second && at.tag === 'BUTTON', JSON.stringify(at));
+check('after moving it the focus is still on it', at.block === second && at.action === 'up', JSON.stringify(at));
+await press('Enter');
+await settle();
+check('so the same key moves it again', (await order()).indexOf(second) === start - 2, `${start} -> ${(await order()).indexOf(second)}`);
+
+// From a block to its panel and back, without passing through the other blocks.
+await page.focus(`[data-pb-block="${second}"] [data-pb-act="edit"]`);
+await press('Enter');
+await settle();
+const inPanel = await page.evaluate(id => ({
+  panel: Boolean(document.activeElement.closest('[data-pb="inspector"]')),
+  selected: document.querySelector(`[data-pb-block="${id}"]`).className.includes('ring-2'),
+}), second);
+check('the button to edit a block goes to its panel', inPanel.panel && inPanel.selected, JSON.stringify(inPanel));
+await press('Escape');
+await settle();
+at = await focused();
+check('and Escape goes back to the block', at.block === second && at.action === 'edit', JSON.stringify(at));
 
 const ring = async selector => {
   await page.focus(selector);
@@ -94,17 +111,30 @@ check('the focus can be seen', dull.length === 0, dull.join(', '));
 // --- the panel ---
 await page.$eval('.pb-canvas > [data-pb-kind="hero"]', el => el.click());
 await settle();
-const panel = 'aside:last-of-type';
+const panel = '[data-pb="inspector"]';
 const fields = await page.$$(`${panel} input:not([type])`);
 await fields[0].focus();
 await page.keyboard.type('https://example.org/a.png');
 await press('Tab');
 await settle();
-const next = await page.evaluate(side => {
-  const aside = [...document.querySelectorAll('aside')].filter(a => !a.closest('main')).at(-1);
-  return aside.contains(document.activeElement) && document.activeElement !== document.body;
-}, panel);
-check('after changing a field, Tab goes on in the panel', next, JSON.stringify(await focused()));
+const place = () => page.evaluate(side => [...document.querySelector(side)
+  .querySelectorAll('button, input, select, textarea')].indexOf(document.activeElement), panel);
+const after = await place();
+await fields[0].evaluate(el => el.isConnected && el.focus());
+const was = await place();
+check('after changing a field, Tab goes on in the panel', was >= 0 && after === was + 1, `${was} -> ${after}`);
+
+// Items of a list move as many times as the key is pressed.
+await page.$eval('.pb-canvas > [data-pb-kind="stats"]', el => el.click());
+await settle();
+const items = () => page.$$eval(`${panel} [data-pb-item]`, els => els.map(e => e.textContent.replace(/[↑↓✕]/g, '').trim()));
+const [third] = (await items()).slice(2, 3);
+await page.focus(`${panel} [data-pb-item="2"] [data-pb-act="up"]`);
+await press('Enter');
+await settle();
+await press('Enter');
+await settle();
+check('an item goes up twice', (await items())[0] === third, (await items()).join(' | '));
 
 // --- the question before deleting ---
 await page.focus('[data-pb="delete-page"]');
@@ -130,5 +160,13 @@ check('the button says that it opened', (await open()) === 'true');
 await press('Escape');
 await settle();
 check('Escape closes it', (await open()) === 'false');
+await page.focus('[data-pb="open-palette"]');
+await press('Enter');
+await settle();
+await page.focus('[data-pb-palette="hero"]');
+await press('Escape');
+await settle();
+at = await focused();
+check('and gives the focus back to its button', at.action === 'open-palette', JSON.stringify(at));
 
 await finish(browser);

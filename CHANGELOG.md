@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The editor is easier to use with the keyboard and a screen reader. Getting to a block selects it and shows its buttons, the focus stays in place after an edit, every button has a name, Escape closes the drawers of a small screen, and a closed drawer is out of the way.
+- The editor is easier to use with the keyboard and a screen reader. Each block has a button that goes to its panel, the focus follows what you move, every button has a name, Escape closes the drawers of a small screen, and a closed drawer is out of the way.
 - Each release is tried before it is published: in a browser, behind Caddy, with Hephaestus, with databases of the earlier releases, and by building an exported project.
 
 ### Fixed

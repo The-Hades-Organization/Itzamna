@@ -71,6 +71,7 @@ async fn receive(
     }
     // People do not see this field. Programs that fill in everything do.
     if sent.get("website").is_some_and(|value| !value.is_empty()) {
+        log!("a form was discarded, because its hidden field was filled in");
         return answer(StatusCode::OK, __SENT__);
     }
 
@@ -132,11 +133,18 @@ fn store(line: &str) -> io::Result<()> {
     static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let mut file = open(&path())?;
-    if file.metadata()?.len() + line.len() as u64 > MAX_FILE {
+    let before = file.metadata()?.len();
+    if before + line.len() as u64 > MAX_FILE {
         return Err(io::Error::other("the file is full; move it away"));
     }
-    file.write_all(format!("{line}\n").as_bytes())?;
-    file.sync_data()
+    let written = file
+        .write_all(format!("{line}\n").as_bytes())
+        .and_then(|()| file.sync_data());
+    if written.is_err() {
+        // The next form must not continue a line that was cut short.
+        file.set_len(before)?;
+    }
+    written
 }
 
 /// Whether there is still room for a form in this minute.

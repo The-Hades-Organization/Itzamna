@@ -10,9 +10,9 @@ use pb_model::BlockInstance;
 use wasm_bindgen::JsCast;
 
 use crate::editor::dnd::{drop_on_canvas, end_drag, leave_canvas, over_canvas, start_drag};
-use crate::editor::focus::focus_block_button;
+use crate::editor::focus::{focus_block_button, focus_inspector};
 use crate::i18n::{I18n, use_i18n};
-use crate::state::{DragPayload, use_editor};
+use crate::state::{DragPayload, Panel, use_editor};
 
 #[component]
 pub fn Canvas() -> impl IntoView {
@@ -157,12 +157,6 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 stay_in_editor(&ev);
                 state.select(id);
             }
-            // With the keyboard, getting to anything in a block is what selects it.
-            on:focusin=move |_| {
-                if !state.selected.with_untracked(|open| *open == Some(id)) {
-                    state.select(id);
-                }
-            }
         >
             <div class=move || {
                 let visible = if selected() {
@@ -183,6 +177,18 @@ fn BlockFrame(index: usize, block: BlockInstance, total: usize) -> impl IntoView
                 >
                     {move || (i18n.t().block_name)(kind)}
                 </span>
+                <ChromeButton
+                    label=i18n.text(|m| m.edit_block)
+                    disabled=Signal::derive(|| false)
+                    action="edit"
+                    on_click=move || {
+                        state.select(id);
+                        state.panel.set(Some(Panel::Inspector));
+                        focus_inspector();
+                    }
+                >
+                    "✎"
+                </ChromeButton>
                 <ChromeButton
                     label=i18n.text(|m| m.move_up)
                     disabled=Signal::derive(move || index == 0)

@@ -37,7 +37,7 @@ pub fn ImageInput(
 
     let send = {
         let on_input = on_input.clone();
-        move |file: web_sys::File| {
+        move |file: web_sys::File, field: usize| {
             if note.get_untracked() == Some(Note::Uploading) {
                 return;
             }
@@ -50,7 +50,7 @@ pub fn ImageInput(
             }
             note.set(Some(Note::Uploading));
             let on_input = on_input.clone();
-            let id = state.uploading(block);
+            let id = state.uploading(block, field);
             leptos::task::spawn_local(async move {
                 let sent = upload(file, state.account_id()).await;
                 // Any edit rebuilds the panel, and this field may be gone by now.
@@ -114,7 +114,7 @@ pub fn ImageInput(
                                 // So that choosing the same file again is a change.
                                 input.set_value("");
                                 if let Some(file) = file {
-                                    send(file);
+                                    send(file, position(&input));
                                 }
                             }
                         />
@@ -158,6 +158,16 @@ pub fn ImageInput(
             }}
         </div>
     }
+}
+
+/// Which of the image fields of the panel `input` is.
+fn position(input: &web_sys::Node) -> usize {
+    let Ok(all) = document().query_selector_all("input[data-pb=image-upload]") else {
+        return 0;
+    };
+    (0..all.length())
+        .position(|i| all.get(i).is_some_and(|one| one.is_same_node(Some(input))))
+        .unwrap_or(0)
 }
 
 /// Sends the file and returns its address.

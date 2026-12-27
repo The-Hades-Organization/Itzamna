@@ -18,6 +18,8 @@ fail() {
   tail -n 20 "$WORK"/*.log >&2 || true
   exit 1
 }
+# ok <what> <command>...: the command has to work
+ok() { if "${@:2}"; then pass "$1"; else fail "$1"; fi; }
 # is <what> <expected> <found>
 is() { if [[ $2 == "$3" ]]; then pass "$1"; else fail "$1: expected $2, found $3"; fi; }
 

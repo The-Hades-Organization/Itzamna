@@ -6,6 +6,7 @@
 
 use leptos::prelude::*;
 
+use crate::editor::focus::{button_of_next_item, focus_later};
 use crate::i18n::use_i18n;
 
 /// Label + control.
@@ -145,6 +146,8 @@ pub fn Group(#[prop(into)] title: String, children: Children) -> impl IntoView {
 /// Action bar of a list item: move up, move down, remove.
 #[component]
 pub fn ItemActions(
+    /// Where the item is in its list.
+    index: usize,
     #[prop(into)] title: String,
     on_up: impl Fn() + Send + Sync + 'static,
     on_down: impl Fn() + Send + Sync + 'static,
@@ -164,27 +167,31 @@ pub fn ItemActions(
     let btn = "grid size-8 place-items-center rounded text-sm text-muted-foreground \
                transition-colors hover:bg-accent hover:text-foreground lg:size-6 lg:text-xs";
     view! {
-        <div class="flex items-center justify-between gap-2">
-            <span class="truncate text-xs font-medium">{title}</span>
-            <div class="flex shrink-0 items-center gap-0.5">
-                <button type="button" class=btn title=i18n.text(|m| m.move_up) aria-label=up on:click=move |_| on_up()>
-                    "↑"
-                </button>
-                <button type="button" class=btn title=i18n.text(|m| m.move_down) aria-label=down on:click=move |_| on_down()>
-                    "↓"
-                </button>
-                <button
-                    type="button"
-                    class=format!("{btn} hover:bg-destructive hover:text-destructive-foreground")
-                    title=i18n.text(|m| m.remove)
-                    aria-label=remove
-                    on:click=move |_| on_remove()
-                >
-                    "✕"
-                </button>
+            <div data-pb-item=index.to_string() class="flex items-center justify-between gap-2">
+                <span class="truncate text-xs font-medium">{title}</span>
+                <div class="flex shrink-0 items-center gap-0.5">
+                    <button type="button" class=btn title=i18n.text(|m| m.move_up) aria-label=up data-pb-act="up" on:click=move |ev| {
+     let next = button_of_next_item(&ev, true); on_up(); focus_later(next);
+    }>
+                        "↑"
+                    </button>
+                    <button type="button" class=btn title=i18n.text(|m| m.move_down) aria-label=down data-pb-act="down" on:click=move |ev| {
+     let next = button_of_next_item(&ev, false); on_down(); focus_later(next);
+    }>
+                        "↓"
+                    </button>
+                    <button
+                        type="button"
+                        class=format!("{btn} hover:bg-destructive hover:text-destructive-foreground")
+                        title=i18n.text(|m| m.remove)
+                        aria-label=remove
+                        on:click=move |_| on_remove()
+                    >
+                        "✕"
+                    </button>
+                </div>
             </div>
-        </div>
-    }
+        }
 }
 
 /// "Add item" button at the end of a list.

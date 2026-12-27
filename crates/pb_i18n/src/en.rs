@@ -118,6 +118,7 @@ pub static EN: Messages = Messages {
     drag_to_reorder: "Drag to reorder",
     move_up: "Move up",
     move_down: "Move down",
+    edit_block: "Edit in the panel",
     duplicate: "Duplicate",
     remove: "Remove",
     image_missing: "Set the image URL in the side panel",
