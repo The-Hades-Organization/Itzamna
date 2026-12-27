@@ -192,8 +192,8 @@ everybody. Going from 0.2.0 to 0.1.0 also [affects images](#from-010-to-020).
 
 ### Put it on a domain
 
-Turn on accounts first. Hephaestus 0.1.0 has no option to protect a domain, and it writes the Caddy route itself:
-authentication added by hand to that route is lost the next time Hephaestus rewrites it.
+Turn on accounts first. Hephaestus, up to 1.0.0, has no option to ask for a password on a domain, and it writes the
+Caddy route itself: authentication added by hand to that route is lost the next time Hephaestus rewrites it.
 
 Check that the app is in the right mode before `hephaestus domain set`. The log must say
 `pages belong to accounts, with GitHub sign-in`:

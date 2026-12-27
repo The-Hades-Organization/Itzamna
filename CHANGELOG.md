@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The READMEs say how to make the first page, what the editor does, its limits, and what was not tested in 1.0.0. The deploy guide says what Hephaestus 1.0.0 does with a domain.
+
 ## [1.0.0] - 2026-12-27
 
 The first stable version. From here on, a new 1.x version opens your pages and your database, and keeps the environment variables you set: see [Compatibility](https://github.com/The-Hades-Organization/Itzamna/blob/v1.0.0/docs/compatibility.md).
