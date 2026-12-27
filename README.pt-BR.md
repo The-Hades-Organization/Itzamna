@@ -105,13 +105,14 @@ A documentação em `docs/` é em inglês.
 | `src/api` | Server functions: o que o navegador pode pedir ao servidor. |
 | `src/server` | Rotas, controle de acesso, login, persistência em SQLite e backups. |
 | `tests/e2e` | Testes de navegador (Puppeteer). |
+| `tests/release` | Scripts que testam o binário de release no CI. |
 
 ## Testes
 
 ```sh
 cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
 cargo test -p itzamna --no-default-features --features ssr   # servidor e estado do editor
-cargo test -p pb_export -- --ignored     # checa os tipos de um projeto exportado; leva minutos
+cargo test -p pb_export -- --ignored     # compila e roda um projeto exportado; leva minutos
 ```
 
 Hidratação, arrastar e soltar, edição na página, salvamento automático, contas e troca de idioma precisam de um navegador de verdade: veja [tests/e2e](tests/e2e/README.md).

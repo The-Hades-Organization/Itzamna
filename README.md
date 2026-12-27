@@ -103,13 +103,14 @@ New pages and new blocks start in the language of the interface. Changing it doe
 | `src/api` | Server functions: what the browser can ask of the server. |
 | `src/server` | Routes, access control, sign-in, SQLite persistence and backups. |
 | `tests/e2e` | Browser tests (Puppeteer). |
+| `tests/release` | Scripts that try a release binary in CI. |
 
 ## Tests
 
 ```sh
 cargo test -p pb_model -p pb_blocks -p pb_export -p pb_i18n
 cargo test -p itzamna --no-default-features --features ssr   # server and editor state
-cargo test -p pb_export -- --ignored     # type-checks an exported project; takes minutes
+cargo test -p pb_export -- --ignored     # builds and runs an exported project; takes minutes
 ```
 
 Hydration, drag and drop, inline editing, autosave, accounts and language switching need a real browser: see [tests/e2e](tests/e2e/README.md).
