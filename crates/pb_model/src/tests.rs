@@ -336,6 +336,37 @@ fn documents_saved_without_a_language_open_as_portuguese() {
     // From the first save on, the language is written explicitly.
     let saved = serde_json::to_value(&doc).unwrap();
     assert_eq!(saved["lang"], "pt-BR");
+    assert_eq!(saved["format"], FORMAT);
+}
+
+#[test]
+fn a_page_of_a_newer_format_is_refused_by_every_way_in() {
+    let mut page = serde_json::to_value(Document::starter()).unwrap();
+    let newer = u64::from(FORMAT) + 1;
+    page["format"] = newer.into();
+    // What this version does not know about must not turn it into another error.
+    page["blocks"][0]["props"]["kind"] = "from_the_future".into();
+    let json = page.to_string();
+
+    let error = Document::from_json(json.as_bytes()).unwrap_err();
+    assert_eq!(error, ReadError::Newer { found: newer });
+    let error = serde_json::from_str::<Document>(&json).unwrap_err();
+    assert!(is_newer_format(&error.to_string()), "{error}");
+}
+
+#[test]
+fn what_is_not_a_page_is_not_called_newer() {
+    let mut page = serde_json::to_value(Document::starter()).unwrap();
+    let mut refused = vec!["".to_string(), "[]".into(), "{}".into(), "null".into()];
+    for format in ["0", "-1", "2.5", "null", "\"3\""] {
+        page["format"] = serde_json::from_str(format).unwrap();
+        refused.push(page.to_string());
+    }
+    for json in refused {
+        let error = Document::from_json(json.as_bytes()).unwrap_err();
+        assert!(matches!(error, ReadError::Invalid(_)), "{json}: {error}");
+        assert!(!is_newer_format(&error.to_string()), "{error}");
+    }
 }
 
 #[test]

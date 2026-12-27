@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use pb_model::Document;
+use pb_model::{Document, FORMAT, ReadError};
 use sha2::{Digest, Sha256};
 use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
@@ -86,8 +86,11 @@ impl Pages {
     /// The most recently updated page that can be read.
     ///
     /// Unreadable ones are skipped: this is the only way into the editor, and one
-    /// bad row must not lock anybody out of every other page.
+    /// bad row must not lock anybody out of every other page. When nothing can be read
+    /// and some page has a newer format, that is the error: opening a starter page
+    /// instead would look like the pages were gone.
     pub async fn latest(&self) -> Result<Option<OpenDocument>, ApiError> {
+        let mut newer = false;
         for offset in 0..MAX_UNREADABLE {
             let row: Option<(String, String, String)> = sqlx::query_as(
                 "SELECT id, doc_json, updated_at FROM documents
@@ -100,9 +103,9 @@ impl Pages {
             .map_err(ApiError::internal)?;
 
             let Some((id, json, updated_at)) = row else {
-                return Ok(None);
+                break;
             };
-            match serde_json::from_str(&json) {
+            match Document::from_json(json.as_bytes()) {
                 Ok(doc) => {
                     return Ok(Some(OpenDocument {
                         id,
@@ -110,8 +113,14 @@ impl Pages {
                         updated_at,
                     }));
                 }
-                Err(e) => leptos::logging::error!("skipping unreadable document {id}: {e}"),
+                Err(e) => {
+                    newer |= matches!(e, ReadError::Newer { .. });
+                    leptos::logging::error!("skipping unreadable document {id}: {e}");
+                }
             }
+        }
+        if newer {
+            return Err(ApiError::NewerFormat);
         }
         Ok(None)
     }
@@ -153,7 +162,7 @@ impl Pages {
         .await
         .map_err(ApiError::internal)?;
         row.map(|(json, updated_at)| {
-            let doc = serde_json::from_str(&json).map_err(ApiError::internal)?;
+            let doc = Document::from_json(json.as_bytes()).map_err(ApiError::unreadable)?;
             Ok(OpenDocument {
                 id: id.into(),
                 doc,
@@ -288,18 +297,24 @@ impl Pages {
         name: &str,
         json: &str,
     ) -> Result<Option<Saved>, ApiError> {
-        let size: Option<i64> = sqlx::query_scalar(
-            "SELECT length(CAST(doc_json AS BLOB)) FROM documents
-             WHERE owner_id IS ? AND id = ?",
+        let stored: Option<(i64, i64)> = sqlx::query_as(
+            "SELECT length(CAST(doc_json AS BLOB)), coalesce(
+                 CASE WHEN json_valid(doc_json)
+                      THEN CAST(json_extract(doc_json, '$.format') AS INTEGER) END, 1)
+             FROM documents WHERE owner_id IS ? AND id = ?",
         )
         .bind(&self.owner)
         .bind(id)
         .fetch_optional(&mut **tx)
         .await
         .map_err(ApiError::internal)?;
-        let Some(size) = size else {
+        let Some((size, format)) = stored else {
             return Ok(None);
         };
+        // A tab from before the server went back to an older version.
+        if format > i64::from(FORMAT) {
+            return Err(ApiError::NewerFormat);
+        }
         // A full database still takes edits that do not make it grow.
         if let Some(quota) = &self.quota
             && json.len() as i64 > size

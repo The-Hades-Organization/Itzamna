@@ -46,24 +46,45 @@ pub fn keep(kept: &Kept) -> bool {
     false
 }
 
-/// Everything kept, oldest first, each with the text it was read from.
-pub fn all() -> Vec<(String, Kept)> {
+/// The text of every entry.
+fn entries() -> Vec<String> {
     #[cfg_attr(not(feature = "hydrate"), expect(unused_mut))]
-    let mut found: Vec<(String, Kept)> = Vec::new();
+    let mut found = Vec::new();
     #[cfg(feature = "hydrate")]
     if let Some(storage) = storage() {
         for i in 0..storage.length().unwrap_or(0) {
             if let Ok(Some(key)) = storage.key(i)
                 && key.starts_with(PREFIX)
                 && let Ok(Some(json)) = storage.get_item(&key)
-                && let Ok(kept) = serde_json::from_str(&json)
             {
-                found.push((json, kept));
+                found.push(json);
             }
         }
-        found.sort_by(|a, b| a.1.at.total_cmp(&b.1.at));
     }
     found
+}
+
+/// Everything kept, oldest first, each with the text it was read from.
+pub fn all() -> Vec<(String, Kept)> {
+    let mut found: Vec<(String, Kept)> = entries()
+        .into_iter()
+        .filter_map(|json| {
+            let kept = serde_json::from_str(&json).ok()?;
+            Some((json, kept))
+        })
+        .collect();
+    found.sort_by(|a, b| a.1.at.total_cmp(&b.1.at));
+    found
+}
+
+/// Whether something was kept by a newer version, which [`all`] leaves out. It stays
+/// in the browser for that version to read.
+pub fn any_newer() -> bool {
+    entries().iter().any(|json| is_newer(json))
+}
+
+fn is_newer(json: &str) -> bool {
+    serde_json::from_str::<Kept>(json).is_err_and(|e| pb_model::is_newer_format(&e.to_string()))
 }
 
 pub fn forget(id: &str) {
@@ -93,5 +114,29 @@ pub fn forget_account(owner: &str) {
         if kept.owner.as_deref() == Some(owner) {
             forget(&kept.id);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Written by release 0.1.0 in a browser.
+    const DRAFT: &str = include_str!("fixtures/draft-0.1.0.json");
+
+    #[test]
+    fn a_draft_kept_by_0_1_0_opens() {
+        let kept: Kept = serde_json::from_str(DRAFT).unwrap();
+        assert_eq!((kept.owner, kept.base), (None, None));
+        assert_eq!(kept.doc.blocks.len(), 9);
+        assert!(!is_newer(DRAFT));
+    }
+
+    #[test]
+    fn a_draft_of_a_newer_version_is_recognized() {
+        let mut draft: serde_json::Value = serde_json::from_str(DRAFT).unwrap();
+        draft["doc"]["format"] = 99.into();
+        assert!(is_newer(&draft.to_string()));
+        assert!(!is_newer("{}"));
     }
 }

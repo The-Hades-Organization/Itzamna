@@ -71,6 +71,7 @@ pub static EN: Messages = Messages {
     error_signed_out: "your session ended. Your edits stay in this browser until you sign in again.",
     error_wrong_confirmation: "the name does not match your account.",
     error_invalid_page: "the page has a value that cannot be stored.",
+    error_newer_format: "the page was saved by a newer version of Itzamna. Nothing was changed. Reload this tab, and if the message comes back, update the server.",
     error_too_many_pages: |limit| {
         format!("you reached the limit of {limit} pages. Delete one you no longer need.")
     },

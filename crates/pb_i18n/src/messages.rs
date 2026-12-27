@@ -67,6 +67,7 @@ pub struct Messages {
     pub error_signed_out: &'static str,
     pub error_wrong_confirmation: &'static str,
     pub error_invalid_page: &'static str,
+    pub error_newer_format: &'static str,
     pub error_too_many_pages: fn(u32) -> String,
     pub error_page_too_large: fn(u32) -> String,
     pub error_storage_full: &'static str,

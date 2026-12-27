@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::blocks::{BlockKind, BlockProps};
+use crate::format::{FORMAT, ReadError, upgrade};
 use crate::ids::BlockId;
 use crate::locale::Locale;
 use crate::starter;
@@ -18,12 +20,17 @@ pub struct BlockInstance {
 /// The document carries no persistence id: the database row is what has one. That
 /// keeps the model usable offline and in wasm without generating UUIDs on the
 /// client.
+///
+/// Reading one, by any means, upgrades older formats and refuses newer ones: see
+/// [`FORMAT`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(try_from = "Value")]
 pub struct Document {
+    /// Always [`FORMAT`]. It is a field so that it is written with the page.
+    format: u32,
     pub name: String,
     /// Language the page is written in; it becomes the `lang` of the exported
     /// HTML. Independent from the language of the editor's interface.
-    #[serde(default = "legacy_lang")]
     pub lang: Locale,
     pub theme: Theme,
     pub blocks: Vec<BlockInstance>,
@@ -31,10 +38,37 @@ pub struct Document {
     next_id: u64,
 }
 
-/// Language of documents saved before the `lang` field existed. The builder only
-/// spoke Portuguese back then, so that is what they were written in.
-fn legacy_lang() -> Locale {
-    Locale::PtBr
+/// The fields of a [`Document`] in the current format.
+#[derive(Deserialize)]
+struct Fields {
+    name: String,
+    lang: Locale,
+    theme: Theme,
+    blocks: Vec<BlockInstance>,
+    next_id: u64,
+}
+
+impl TryFrom<Value> for Document {
+    type Error = ReadError;
+
+    fn try_from(mut page: Value) -> Result<Self, ReadError> {
+        upgrade(&mut page)?;
+        let Fields {
+            name,
+            lang,
+            theme,
+            blocks,
+            next_id,
+        } = serde_json::from_value(page).map_err(|e| ReadError::Invalid(e.to_string()))?;
+        Ok(Self {
+            format: FORMAT,
+            name,
+            lang,
+            theme,
+            blocks,
+            next_id,
+        })
+    }
 }
 
 impl Default for Document {
@@ -44,8 +78,16 @@ impl Default for Document {
 }
 
 impl Document {
+    /// Reads a page saved by this version or an older one.
+    pub fn from_json(json: &[u8]) -> Result<Self, ReadError> {
+        serde_json::from_slice::<Value>(json)
+            .map_err(|e| ReadError::Invalid(e.to_string()))?
+            .try_into()
+    }
+
     pub fn blank(name: &str) -> Self {
         Self {
+            format: FORMAT,
             name: name.to_string(),
             lang: Locale::default(),
             theme: Theme::default(),

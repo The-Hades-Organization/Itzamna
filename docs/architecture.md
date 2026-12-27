@@ -74,6 +74,14 @@ Each tab is a hidden radio input, and Tailwind's `peer-checked/tabN:` variants s
 
 The history keeps snapshots of the document, up to a fixed limit. A landing page has dozens of blocks, so copying it is cheap enough to avoid a system of reversible commands. Opening another page clears the history.
 
+### A saved page says which format it has
+
+The JSON of a page carries `format`, a number that `crates/pb_model/src/format.rs` defines. Reading a page is the only way to get a `Document`, so the database, the drafts in the browser and the pages sent to be exported all pass the same check. An older page is upgraded in memory, one version at a time, and written in the new format at its next save; opening it changes nothing on disk. Pages of release 0.1.0 have no number and count as format 1.
+
+A page of a newer format is refused and left as it is. Reading what can be understood would drop the rest, and the next save would make the loss final.
+
+The tables have a version of their own, in SQLite's `user_version`. The server does not start on a database whose number it does not know.
+
 ### The interface and the page have separate languages
 
 The language of the interface comes from the `itzamna_locale` cookie, then from `Accept-Language`, then falls back to English. The server decides it and writes it to `<html lang>`, and the browser reads it from there, so the hydrated text always matches the one received. New pages and new blocks start in that language; changing it never touches text already written.

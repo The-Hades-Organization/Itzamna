@@ -19,6 +19,8 @@ pub enum ApiError {
     WrongConfirmation,
     /// The page has values that cannot be stored.
     InvalidPage,
+    /// A newer version of Itzamna saved the page.
+    NewerFormat,
     TooManyPages {
         limit: u32,
     },
@@ -47,6 +49,7 @@ impl ApiError {
             Self::SignedOut => m.error_signed_out.into(),
             Self::WrongConfirmation => m.error_wrong_confirmation.into(),
             Self::InvalidPage => m.error_invalid_page.into(),
+            Self::NewerFormat => m.error_newer_format.into(),
             Self::TooManyPages { limit } => (m.error_too_many_pages)(*limit),
             Self::PageTooLarge { limit_kb } => (m.error_page_too_large)(*limit_kb),
             Self::StorageFull => m.error_storage_full.into(),
@@ -62,7 +65,12 @@ impl FromServerFnError for ApiError {
     type Encoder = JsonEncoding;
 
     fn from_server_fn_error(value: ServerFnErrorErr) -> Self {
-        Self::Protocol(value.to_string())
+        let cause = value.to_string();
+        // A page inside a request or an answer: one side is older than the other.
+        if pb_model::is_newer_format(&cause) {
+            return Self::NewerFormat;
+        }
+        Self::Protocol(cause)
     }
 }
 
@@ -78,6 +86,7 @@ mod http {
             match self {
                 Self::NotFound => StatusCode::NOT_FOUND,
                 Self::SignedOut => StatusCode::UNAUTHORIZED,
+                Self::NewerFormat => StatusCode::CONFLICT,
                 Self::CrossSite | Self::TooManyPages { .. } => StatusCode::FORBIDDEN,
                 Self::InvalidPage | Self::WrongConfirmation => StatusCode::UNPROCESSABLE_ENTITY,
                 Self::PageTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
@@ -85,6 +94,14 @@ mod http {
                 Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
                 Self::BrowserStorage | Self::Protocol(_) => StatusCode::BAD_REQUEST,
                 Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+            }
+        }
+
+        /// Why a page could not be read. Only the newer format is worth telling apart.
+        pub fn unreadable(cause: pb_model::ReadError) -> Self {
+            match cause {
+                pb_model::ReadError::Newer { .. } => Self::NewerFormat,
+                pb_model::ReadError::Invalid(_) => Self::internal(cause),
             }
         }
 

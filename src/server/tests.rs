@@ -541,6 +541,32 @@ async fn a_guest_can_export_what_is_on_screen() {
     assert_eq!(server.rows().await, 0);
 }
 
+#[tokio::test]
+async fn a_page_of_a_newer_format_says_so() {
+    let server = shared_server().await;
+    let mut browser = server.browser();
+    let id = browser.open().await.page.id;
+    let mut doc = serde_json::to_value(page("from the future")).unwrap();
+    doc["format"] = 99.into();
+    browser
+        .json("/export", doc.clone())
+        .await
+        .assert_error(ApiError::NewerFormat);
+    let reply = browser
+        .json(SaveDocument::PATH, json!({ "id": id, "doc": doc }))
+        .await;
+    assert_eq!(reply.json::<ApiError>(), ApiError::NewerFormat);
+
+    // A tab that release 0.1.0 opened sends pages without a format.
+    doc.as_object_mut().unwrap().remove("format");
+    let reply = browser
+        .json(SaveDocument::PATH, json!({ "id": id, "doc": doc }))
+        .await;
+    assert_eq!(reply.status, StatusCode::OK);
+    let reply = browser.json("/export", json!({ "name": "x" })).await;
+    reply.assert_error(ApiError::InvalidPage);
+}
+
 /* ---------------------------------- sign-in --------------------------------- */
 
 #[tokio::test]

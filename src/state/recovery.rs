@@ -4,6 +4,7 @@ use leptos::prelude::*;
 
 use super::editor::{EditorState, Failure, SaveState};
 use super::local;
+use crate::api::ApiError;
 use crate::api::account::Viewer;
 use crate::api::documents::{OpenDocument, recover_document};
 
@@ -12,11 +13,22 @@ use crate::api::documents::{OpenDocument, recover_document};
 ///
 /// Runs after hydration, because the server does not know what the browser has.
 pub fn recover_kept(state: EditorState) {
-    Effect::new(move |_| match state.viewer.get_value() {
-        Viewer::Everybody => {}
-        Viewer::Guest => open_draft(state),
-        Viewer::Account(account) => {
-            leptos::task::spawn_local(adopt(state, account.id));
+    Effect::new(move |_| {
+        let viewer = state.viewer.get_value();
+        if viewer != Viewer::Everybody
+            && state.failure.with_untracked(Option::is_none)
+            && local::any_newer()
+        {
+            state
+                .failure
+                .set(Some(Failure::Recover(ApiError::NewerFormat)));
+        }
+        match viewer {
+            Viewer::Everybody => {}
+            Viewer::Guest => open_draft(state),
+            Viewer::Account(account) => {
+                leptos::task::spawn_local(adopt(state, account.id));
+            }
         }
     });
 }
