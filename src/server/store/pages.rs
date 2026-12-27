@@ -8,6 +8,7 @@ use sqlx::{Sqlite, SqlitePool, Transaction};
 use uuid::Uuid;
 
 use super::User;
+use super::images::Sweeps;
 use crate::api::ApiError;
 use crate::api::documents::{DocumentSummary, OpenDocument, Saved};
 
@@ -36,27 +37,30 @@ pub struct Quota {
 /// exist.
 #[derive(Clone)]
 pub struct Pages {
-    pool: SqlitePool,
-    owner: Option<String>,
+    pub(super) pool: SqlitePool,
+    pub(super) owner: Option<String>,
+    pub(super) sweeps: Sweeps,
     /// `None` for shared pages.
     quota: Option<Quota>,
 }
 
-type Tx = Transaction<'static, Sqlite>;
+pub(super) type Tx = Transaction<'static, Sqlite>;
 
 impl Pages {
-    pub(super) fn shared(pool: SqlitePool) -> Self {
+    pub(super) fn shared(pool: SqlitePool, sweeps: Sweeps) -> Self {
         Self {
             pool,
             owner: None,
+            sweeps,
             quota: None,
         }
     }
 
-    pub(super) fn owned(pool: SqlitePool, user: &User, quota: Quota) -> Self {
+    pub(super) fn owned(pool: SqlitePool, sweeps: Sweeps, user: &User, quota: Quota) -> Self {
         Self {
             pool,
             owner: Some(user.id().into()),
+            sweeps,
             quota: Some(quota),
         }
     }
@@ -424,10 +428,12 @@ impl Pages {
 /// Refuses growth once the database is as large as the server allows.
 ///
 /// Counts the space in use and not the size of the file, which does not shrink
-/// when something is deleted: SQLite reuses that space.
+/// when something is deleted: SQLite reuses that space. Images have a limit of their
+/// own, so that filling it does not stop anybody from saving a page.
 async fn check_space(tx: &mut Tx, quota: &Quota) -> Result<(), ApiError> {
     let used: i64 = sqlx::query_scalar(
         "SELECT (page_count - freelist_count) * page_size
+                - (SELECT coalesce(sum(space), 0) FROM images)
          FROM pragma_page_count, pragma_freelist_count, pragma_page_size",
     )
     .fetch_one(&mut **tx)

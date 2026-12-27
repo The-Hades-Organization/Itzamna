@@ -114,16 +114,17 @@ pub fn forget(id: &str) {
     let _ = id;
 }
 
-/// Forgets a page unless another tab changed it since `json` was read.
+/// Forgets a page unless another tab changed it since `json` was read. Looks for the text
+/// and not in [`key`], which another version may have chosen differently.
 pub fn forget_unchanged(id: &str, json: &str) {
-    #[cfg(feature = "hydrate")]
-    if let Some(storage) = storage()
-        && storage.get_item(&key(&storage, id)) == Ok(Some(json.into()))
-    {
-        forget(id);
+    for (key, kept) in entries() {
+        if key.starts_with(&format!("{PREFIX}{id}")) && kept == json {
+            #[cfg(feature = "hydrate")]
+            if let Some(storage) = storage() {
+                let _ = storage.remove_item(&key);
+            }
+        }
     }
-    #[cfg(not(feature = "hydrate"))]
-    let _ = (id, json);
 }
 
 /// Forgets what belongs to an account that was deleted, whatever version kept it.

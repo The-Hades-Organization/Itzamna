@@ -33,6 +33,7 @@ LEPTOS_OUTPUT_NAME=landing LEPTOS_SITE_ROOT=target/site \
 | `src/page.rs` | The page: one component per block, with its props spelled out |
 | `src/app.rs` | HTML shell, `<Title>`, routes |
 | `style/main.css` | Tailwind v4 and the color tokens of the theme |
+| `public/images` | The images you uploaded, if the page uses any |
 | `crates/pb_blocks` | The blocks (hero, features, FAQ...) and the UI primitives |
 | `crates/pb_model` | The data types of the blocks |
 | `THIRD-PARTY.md` | License notices of the material used by the blocks |

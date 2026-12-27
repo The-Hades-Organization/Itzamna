@@ -21,6 +21,9 @@ give it a public address, turn on [accounts](#accounts-with-github).
 | `BACKUP_DIR` | none | Directory for [automatic backups](#backups). Without it there are none. |
 | `BACKUP_EVERY_HOURS` | `24` | Time between backups. |
 | `BACKUP_KEEP` | `7` | Backups kept. The oldest ones are deleted. |
+| `IMAGE_UPLOADS` | `on` with accounts or on loopback, `off` otherwise | `off` refuses new [images](#images). Those already stored keep working. |
+| `MAX_IMAGE_KB` | `2048` | Size of one image. |
+| `MAX_IMAGES_MB` | `256` | Space of all images together. |
 
 These only matter with `AUTH_MODE=accounts`. The first three are required then:
 
@@ -31,10 +34,13 @@ These only matter with `AUTH_MODE=accounts`. The first three are required then:
 | `GITHUB_CLIENT_SECRET` | none | From the OAuth app. Never logged. |
 | `MAX_PAGES_PER_ACCOUNT` | `100` | Pages one account can have. |
 | `MAX_PAGE_KB` | `512` | Size of one page. |
-| `MAX_DB_MB` | `256` | Space used in the database, all accounts together. When it is reached, no page can be created or grow. |
+| `MAX_DB_MB` | `256` | Space used in the database, all accounts together, without the images. When it is reached, no page can be created or grow. |
+| `MAX_IMAGES_PER_ACCOUNT` | `200` | Images one account can have. |
+| `MAX_IMAGES_MB_PER_ACCOUNT` | `20` | Space of the images of one account. |
 | `REQUESTS_PER_MINUTE` | `120` | API calls from one address. An open editor makes up to 50 while somebody types without stopping. |
 | `EXPORTS_PER_MINUTE` | `10` | Exports from one address. |
 | `NEW_PAGES_PER_HOUR` | `30` | Pages created from one address. |
+| `NEW_IMAGES_PER_HOUR` | `60` | Images sent from one address, including the refused ones. |
 
 A value that cannot be understood stops the server with an error, so a typo does not turn a protection off. Reaching
 a limit refuses the new write and never deletes or cuts what is stored.
@@ -223,6 +229,10 @@ them to somebody, have that person sign in once, stop the app, and run as its us
 UPDATE documents
 SET owner_id = (SELECT user_id FROM identities WHERE provider = 'github' AND login = '<login>')
 WHERE owner_id IS NULL;
+
+UPDATE images
+SET owner_id = (SELECT user_id FROM identities WHERE provider = 'github' AND login = '<login>')
+WHERE owner_id IS NULL;
 ```
 
 ### What to know before you open it
@@ -230,7 +240,24 @@ WHERE owner_id IS NULL;
 - Whoever loses their GitHub user loses the way to their pages. You can move an account by hand, by changing `subject`
   and `login` in `identities` to those of another GitHub user, once you are sure of who is asking.
 - You can read every page in the database. Say so to the people who use it if that matters to them.
-- One person with many addresses can still use up `MAX_DB_MB`. Watch the size of the file.
+- One person with many accounts can still use up `MAX_DB_MB` and `MAX_IMAGES_MB`. Watch the size of the file.
+
+## Images
+
+People can send PNG, JPEG, GIF and WebP images. The server tells the type from the content and refuses anything else,
+SVG included. Images are stored in the database, so backups have them, and go into the exported project under
+`public/images`.
+
+- **Who can send.** With accounts, only people who are signed in. In the `shared` mode, everybody who reaches the
+  server, up to `MAX_IMAGES_MB` in total. That is why uploads start off when such a server listens beyond its own
+  machine, which includes Docker. If only people you trust reach it, set `IMAGE_UPLOADS=on`. If a proxy opens to
+  strangers a shared server on loopback, set `off`.
+- **Who can see.** Only the account that sent the image. The server also refuses to open it from a link or for another
+  site, so the server does not work as a host for files. That relies on headers that browsers only send over HTTPS or
+  to their own machine, so on a network without HTTPS a link does open the image. The published page has to come from the exported project.
+- **When they are deleted.** An image that no page has used for 7 days is deleted. If the limit is reached, those unused
+  for a day go at once. Deleting an account deletes its images.
+- **What is stored.** The file as it was sent, including the metadata, which in a photo can say where it was taken.
 
 ## Backups
 
@@ -240,7 +267,8 @@ Set `BACKUP_DIR` and the server copies the database there when it starts, unless
 
 - A failure shows up in the log as `BACKUP FAILED`, and the server goes on. Check the date of the newest file from time to
   time.
-- Leave room for `BACKUP_KEEP` + 1 copies of the database, which with accounts is at most `MAX_DB_MB` each.
+- Leave room for `BACKUP_KEEP` + 1 copies of the database, which with accounts is at most `MAX_DB_MB` + `MAX_IMAGES_MB`
+  each.
 - A copy on the same disk does not survive losing the disk. Send them elsewhere too, for example with `rsync` or
   `restic` from another machine.
 - Without `BACKUP_DIR`, do not copy the file with `cp` while the server runs. The last saves can still be in
@@ -296,7 +324,7 @@ image had 167 MB.
 The [`render.yaml`](../render.yaml) blueprint builds the same image:
 
 1. In the Render dashboard, choose **New > Blueprint** and select the repository.
-2. Confirm. The blueprint already sets `DATABASE_URL`, and Render sets `PORT`.
+2. Confirm. The blueprint already sets `DATABASE_URL` and turns [image](#images) uploads off, and Render sets `PORT`.
 
 The result is a public address with no login, so use it only for a demo, or add the variables of
 [accounts](#accounts-with-github).

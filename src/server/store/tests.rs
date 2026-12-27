@@ -5,7 +5,8 @@ use pb_model::{Document, Locale};
 
 use super::*;
 use crate::api::ApiError;
-use crate::server::config::BackupConfig;
+use crate::server::config::{BackupConfig, ImageLimits};
+use crate::server::image_type::samples;
 use crate::server::token::Token;
 
 async fn scratch() -> (tempfile::TempDir, Store) {
@@ -727,4 +728,156 @@ async fn edits_of_a_page_that_became_newer_get_a_page_of_their_own() {
     assert_ne!(own.id, first.id);
     assert_eq!(stored(&ana, &own.id).await, Some(edits));
     assert_eq!(ana.find(&first.id).await, Err(ApiError::NewerFormat));
+}
+
+/* ---------------------------------- images ---------------------------------- */
+
+fn image_limits() -> ImageLimits {
+    ImageLimits::default()
+}
+
+/// A page whose text has the address of an image.
+fn page_using(url: &str) -> Document {
+    page(&format!("see {url}"))
+}
+
+async fn image_count(store: &Store) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM images")
+        .fetch_one(&store.pool)
+        .await
+        .unwrap()
+}
+
+/// Moves the clock of the images that no page uses.
+async fn a_week_goes_by(store: &Store) {
+    store.sweeps.forget();
+    run(
+        store,
+        "UPDATE images SET unused_since = datetime(unused_since, '-8 days')",
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn an_image_is_deleted_a_week_after_the_last_page_lets_go_of_it() {
+    let (_dir, store) = scratch().await;
+    let (ana, bia) = (pages(&store, "1").await, pages(&store, "2").await);
+    let limits = image_limits();
+    let url = ana
+        .images()
+        .add(&samples::png(1, 1), &limits)
+        .await
+        .unwrap();
+    let id = ana.create(&page_using(&url)).await.unwrap().id;
+    let never_used = ana.images().add(&samples::png(2, 2), &limits).await;
+    // Somebody else naming it does not keep it.
+    bia.create(&page_using(&never_used.unwrap())).await.unwrap();
+
+    assert_eq!(store.remove_unused_images().await.unwrap(), 0);
+    assert_eq!(image_count(&store).await, 2);
+    a_week_goes_by(&store).await;
+    assert_eq!(store.remove_unused_images().await.unwrap(), 1);
+    let file = url.strip_prefix("/images/").unwrap();
+    assert!(ana.images().find(file).await.unwrap().is_some());
+
+    // Removed from the page, and back before the week ends.
+    ana.save(&id, &page("without")).await.unwrap();
+    assert_eq!(store.remove_unused_images().await.unwrap(), 0);
+    ana.save(&id, &page_using(&url)).await.unwrap();
+    a_week_goes_by(&store).await;
+    assert_eq!(store.remove_unused_images().await.unwrap(), 0);
+    a_week_goes_by(&store).await;
+    assert_eq!(store.remove_unused_images().await.unwrap(), 0);
+
+    ana.delete(&id).await.unwrap();
+    assert_eq!(store.remove_unused_images().await.unwrap(), 0);
+    a_week_goes_by(&store).await;
+    assert_eq!(store.remove_unused_images().await.unwrap(), 1);
+    assert_eq!(image_count(&store).await, 0);
+}
+
+#[tokio::test]
+async fn images_have_a_limit_of_their_own_and_make_room_when_full() {
+    let (_dir, store) = scratch().await;
+    let ana = pages(&store, "1").await;
+    let limits = ImageLimits {
+        max_images: 2,
+        ..image_limits()
+    };
+    let images = ana.images();
+    images.add(&samples::png(1, 1), &limits).await.unwrap();
+    images.add(&samples::png(2, 2), &limits).await.unwrap();
+    let third = samples::png(3, 3);
+    let full = Err(ApiError::TooManyImages { limit: 2 });
+    assert_eq!(images.add(&third, &limits).await, full);
+    // Looking for room again has to wait, even if now there would be some.
+    let old = "UPDATE images SET unused_since = datetime('now', '-2 days')";
+    run(&store, old).await;
+    assert_eq!(images.add(&third, &limits).await, full);
+    // One that is already there takes nothing.
+    assert!(images.add(&samples::png(2, 2), &limits).await.is_ok());
+    // The first was seen unused, and that was over a day ago.
+    a_week_goes_by(&store).await;
+    assert!(images.add(&third, &limits).await.is_ok());
+
+    let small = ImageLimits {
+        max_images: 9,
+        max_images_mb: 0,
+        ..limits
+    };
+    let error = images.add(&samples::png(4, 4), &small).await;
+    assert_eq!(error, Err(ApiError::ImageSpaceFull { limit_mb: 0 }));
+    let small = ImageLimits {
+        max_images: 9,
+        max_all_images_mb: 0,
+        ..limits
+    };
+    let error = images.add(&samples::png(4, 4), &small).await;
+    assert_eq!(error, Err(ApiError::NoRoomForImages));
+    let error = store.shared_pages().images();
+    let error = error.add(&samples::png(4, 4), &small).await;
+    assert_eq!(error, Err(ApiError::NoRoomForImages));
+}
+
+#[tokio::test]
+async fn images_do_not_use_up_the_space_of_the_pages() {
+    let (_dir, store) = scratch().await;
+    let (_, user) = sign_in(&store, "1").await;
+    let mb = 1024 * 1024;
+    let ana = store.pages_of(
+        &user,
+        Quota {
+            max_db_bytes: mb,
+            ..quota()
+        },
+    );
+    let mut large = samples::png(1, 1);
+    large.resize(3 * mb as usize / 2, 0);
+    ana.images().add(&large, &image_limits()).await.unwrap();
+    ana.create(&page("still fits")).await.unwrap();
+}
+
+#[tokio::test]
+async fn images_go_with_the_backup_and_with_the_account() {
+    let (dir, store) = scratch().await;
+    let (_, user) = sign_in(&store, "1").await;
+    let ana = store.pages_of(&user, quota());
+    let image = samples::webp(b"VP8X", &[0; 10]);
+    let url = ana.images().add(&image, &image_limits()).await.unwrap();
+    let config = BackupConfig {
+        dir: dir.path().join("copies"),
+        keep: 1,
+        every: Duration::ZERO,
+    };
+    let backup = store.back_up_if_due(&config).await.unwrap().unwrap();
+
+    store.accounts().delete_account(&user).await.unwrap();
+    assert_eq!(image_count(&store).await, 0);
+
+    let restored = open(&backup).await;
+    let (_, same) = sign_in(&restored, "1").await;
+    let file = url.strip_prefix("/images/").unwrap();
+    let images = restored.pages_of(&same, quota()).images();
+    let found = images.find(file).await.unwrap().unwrap();
+    assert_eq!(images.piece(&found, 0).await.unwrap(), image);
 }

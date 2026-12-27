@@ -27,7 +27,7 @@ mod server {
     use std::net::{IpAddr, Ipv4Addr, SocketAddr};
     use std::time::Duration;
 
-    use itzamna::server::{AppState, AuthMode, BackupConfig, Store, router};
+    use itzamna::server::{AppState, AuthMode, BackupConfig, ImageLimits, Store, router};
     use leptos::logging::log;
     use leptos::prelude::*;
 
@@ -47,11 +47,16 @@ mod server {
         let (host, port) = (env_var("HOST"), env_var("PORT"));
         options.site_addr = listen_addr(options.site_addr, host.as_deref(), port.as_deref())?;
         let addr = options.site_addr;
+        let known_people = matches!(mode, AuthMode::Accounts(_)) || addr.ip().is_loopback();
+        let images = ImageLimits::from_vars(&env_var, known_people)?;
+        if images.is_none() {
+            log!("image uploads are off; IMAGE_UPLOADS=on turns them on");
+        }
 
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .map_err(|e| format!("cannot listen on {addr}: {e}"))?;
-        let app = AppState::new(store.clone(), mode);
+        let app = AppState::new(store.clone(), mode, images);
         app.start_maintenance(backups);
         log!("{}", app.describe());
         log!("listening on http://{addr}");

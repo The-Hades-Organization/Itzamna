@@ -20,8 +20,9 @@ use sha2::{Digest, Sha256};
 use tower::ServiceExt;
 
 use super::auth::{Auth, CALLBACK_PATH};
-use super::config::Limits;
+use super::config::{ImageLimits, Limits};
 use super::github::{GitHub, base64url};
+use super::image_type::samples;
 use super::{AccountsMode, AppState, Store, router};
 use crate::api::ApiError;
 use crate::api::account::{DeleteAccount, SIGN_IN_PATH, SignOut, Viewer};
@@ -82,6 +83,10 @@ fn options() -> LeptosOptions {
 }
 
 async fn accounts_server(limits: Limits) -> Server {
+    server_with_images(limits, Some(ImageLimits::default())).await
+}
+
+async fn server_with_images(limits: Limits, images: Option<ImageLimits>) -> Server {
     let (dir, store) = store().await;
     let github = GitHub::fake(&fake_github().await, format!("{ORIGIN}{CALLBACK_PATH}"));
     let app = AppState {
@@ -90,6 +95,7 @@ async fn accounts_server(limits: Limits) -> Server {
             Auth::new(github, false),
             limits,
         ))),
+        images,
     };
     Server {
         router: router(options(), app),
@@ -103,6 +109,7 @@ async fn shared_server() -> Server {
     let app = AppState {
         store: store.clone(),
         accounts: None,
+        images: Some(ImageLimits::default()),
     };
     Server {
         router: router(options(), app),
@@ -281,6 +288,16 @@ impl Browser {
 
     async fn delete(&mut self, id: &str) -> Reply {
         self.form(DeleteDocument::PATH, &format!("id={id}")).await
+    }
+
+    async fn upload(&mut self, bytes: Vec<u8>) -> Reply {
+        let request = Request::post("/images")
+            // Whatever the browser says about the file does not matter.
+            .header(header::CONTENT_TYPE, "text/html")
+            .header("sec-fetch-site", "same-origin")
+            .body(Body::from(bytes))
+            .unwrap();
+        self.send(request).await
     }
 
     async fn open(&mut self) -> Session {
@@ -743,6 +760,186 @@ async fn new_pages_have_a_rate_of_their_own() {
         ana.save(&one.id, &page("edited")).await.status,
         StatusCode::OK
     );
+}
+
+/* ---------------------------------- images ---------------------------------- */
+
+/// A page whose only image is at `url`.
+fn page_with_image(url: &str) -> Document {
+    let mut doc = page("with image");
+    let hero = doc.blocks[1].id;
+    let pb_model::BlockProps::Hero(props) = &mut doc.get_mut(hero).unwrap().props else {
+        panic!("not a hero");
+    };
+    props.image_url = Some(url.into());
+    doc
+}
+
+fn contains(bytes: &[u8], part: &[u8]) -> bool {
+    bytes.windows(part.len()).any(|window| window == part)
+}
+
+#[tokio::test]
+async fn an_image_belongs_to_the_account_that_sent_it() {
+    let server = accounts_server(Limits::default()).await;
+    let mut ana = server.signed_in(1).await;
+    let mut bia = server.signed_in(2).await;
+    let mut guest = server.browser();
+    let image = samples::png(3, 5);
+
+    let url: String = ana.upload(image.clone()).await.json();
+    let shown = ana.get(&url).await;
+    assert_eq!(shown.body, image);
+    assert_eq!(shown.header("content-type"), "image/png");
+    assert_eq!(shown.header("x-content-type-options"), "nosniff");
+    assert_eq!(shown.header("cross-origin-resource-policy"), "same-origin");
+    assert!(shown.header("cache-control").starts_with("private"));
+    assert_eq!(ana.upload(image.clone()).await.json::<String>(), url);
+
+    // One that is read in several pieces.
+    let mut long = samples::png(5, 5);
+    long.extend((0..400_000u32).map(|n| (n % 251) as u8));
+    let address: String = ana.upload(long.clone()).await.json();
+    let shown = ana.get(&address).await;
+    assert_eq!(shown.header("content-length"), long.len().to_string());
+    assert!(shown.body == long, "the pieces do not add up");
+
+    // The same bytes from another account do not reveal that they are already here.
+    let own: String = bia.upload(image.clone()).await.json();
+    assert_ne!(own, url);
+    for other in [&mut bia, &mut guest] {
+        other.get(&url).await.assert_error(ApiError::NotFound);
+        let doc = serde_json::to_value(page_with_image(&url)).unwrap();
+        let zip = other.json("/export", doc).await;
+        assert_eq!(zip.status, StatusCode::OK);
+        assert!(!contains(&zip.body, &image), "exported somebody else's");
+    }
+    for wrong in [url.replace(".png", ".gif"), url.replace(".png", "")] {
+        ana.get(&wrong).await.assert_error(ApiError::NotFound);
+    }
+
+    // Without an account nothing is stored.
+    let rows = server.rows().await;
+    let refused = guest.upload(samples::gif(1, 1)).await;
+    refused.assert_error(ApiError::SignedOut);
+    assert_eq!(server.rows().await, rows);
+    assert_eq!(guest.open().await.uploads, Uploads::NeedAccount);
+    assert_eq!(ana.open().await.uploads, Uploads::Allowed { max_kb: 2048 });
+
+    // A tab opened for another account does not send into this one.
+    let request = Request::post("/images?account=somebody-else")
+        .body(Body::from(samples::gif(1, 1)))
+        .unwrap();
+    ana.send(request).await.assert_error(ApiError::SignedOut);
+}
+
+#[tokio::test]
+async fn an_image_cannot_be_linked_to_or_shown_elsewhere() {
+    for server in [
+        accounts_server(Limits::default()).await,
+        shared_server().await,
+    ] {
+        let mut browser = server.browser();
+        if browser.open().await.uploads == Uploads::NeedAccount {
+            browser.sign_in("1").await;
+        }
+        let url: String = browser.upload(samples::jpeg(3, 5)).await.json();
+        for (site, dest, allowed) in [
+            ("same-origin", "image", true),
+            ("same-origin", "document", false),
+            ("same-origin", "iframe", false),
+            ("cross-site", "image", false),
+            ("cross-site", "document", false),
+            ("same-site", "image", false),
+            ("none", "document", false),
+        ] {
+            let request = Request::get(&url)
+                .header("sec-fetch-site", site)
+                .header("sec-fetch-dest", dest)
+                .body(Body::empty())
+                .unwrap();
+            let reply = browser.send(request).await;
+            assert_eq!(reply.status.is_success(), allowed, "{site} {dest}");
+        }
+        for (name, value) in [
+            ("sec-fetch-site", "cross-site"),
+            ("origin", "https://evil.example"),
+        ] {
+            let request = Request::post("/images")
+                .header(name, value)
+                .body(Body::from(samples::gif(1, 1)))
+                .unwrap();
+            let reply = browser.send(request).await;
+            reply.assert_error(ApiError::CrossSite);
+        }
+    }
+}
+
+#[tokio::test]
+async fn images_have_limits_and_a_rate() {
+    let limits = Limits {
+        new_images_per_hour: 5,
+        max_page_kb: 1,
+        ..Limits::default()
+    };
+    let images = ImageLimits {
+        max_image_kb: 8,
+        max_images: 1,
+        ..ImageLimits::default()
+    };
+    let server = server_with_images(limits.clone(), Some(images)).await;
+    let mut ana = server.signed_in(1).await;
+    // What another site can make a browser ask for does not count.
+    for _ in 0..10 {
+        let reply = ana.get("/images").await;
+        assert_eq!(reply.status, StatusCode::METHOD_NOT_ALLOWED);
+    }
+    let mut big = samples::png(3, 5);
+    big.resize(8 * 1024, 0);
+    let first = ana.upload(big.clone()).await;
+    assert_eq!(first.status, StatusCode::OK, "larger than a page may be");
+    big.push(0);
+    let error = ApiError::ImageTooLarge { limit_kb: 8 };
+    ana.upload(big).await.assert_error(error);
+    let svg = b"<svg xmlns='http://www.w3.org/2000/svg' onload='alert(1)'/>";
+    let reply = ana.upload(svg.to_vec()).await;
+    reply.assert_error(ApiError::NotAnImage);
+    let second = ana.upload(samples::gif(1, 1)).await;
+    second.assert_error(ApiError::TooManyImages { limit: 1 });
+    ana.upload(vec![]).await.assert_error(ApiError::NotAnImage);
+    let sixth = ana.upload(vec![]).await;
+    assert_eq!(sixth.status, StatusCode::TOO_MANY_REQUESTS);
+
+    let off = server_with_images(limits, None).await;
+    let mut ana = off.signed_in(1).await;
+    assert_eq!(ana.open().await.uploads, Uploads::Off);
+    let reply = ana.upload(samples::gif(1, 1)).await;
+    reply.assert_error(ApiError::ImagesOff);
+}
+
+#[tokio::test]
+async fn an_export_has_the_images_of_the_page() {
+    let server = shared_server().await;
+    let mut browser = server.browser();
+    let used = samples::png(3, 5);
+    let url: String = browser.upload(used.clone()).await.json();
+    let unused = samples::gif(300, 5);
+    browser.upload(unused.clone()).await;
+
+    let doc = page_with_image(&url);
+    let id = browser.open().await.page.id;
+    browser.save(&id, &doc).await;
+    let sent = serde_json::to_value(&doc).unwrap();
+    for zip in [
+        browser.json("/export", sent).await,
+        browser.get(&format!("/export/{id}.zip")).await,
+    ] {
+        assert_eq!(zip.status, StatusCode::OK);
+        assert_eq!(zip.header("content-length"), zip.body.len().to_string());
+        let name = format!("with-image/public{url}");
+        assert!(contains(&zip.body, name.as_bytes()));
+        assert!(contains(&zip.body, &used) && !contains(&zip.body, &unused));
+    }
 }
 
 /* --------------------------------- exposure --------------------------------- */

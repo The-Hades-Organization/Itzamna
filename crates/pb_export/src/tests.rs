@@ -219,7 +219,8 @@ fn slug_is_usable_as_a_folder_name() {
 fn zip_opens_and_carries_the_project() {
     let mut doc = Document::starter();
     doc.name = "My page".into();
-    let bytes = export_zip(&doc, ExportOptions { hosting: true }).expect("could not build the zip");
+    let bytes =
+        export_zip(&doc, ExportOptions { hosting: true }, []).expect("could not build the zip");
     let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("invalid zip");
 
     let names: Vec<String> = (0..archive.len())

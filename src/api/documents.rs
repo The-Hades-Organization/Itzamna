@@ -38,11 +38,23 @@ pub struct Saved {
     pub updated_at: String,
 }
 
+/// Whether the server takes images from whoever is editing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Uploads {
+    Allowed {
+        max_kb: u32,
+    },
+    /// It does, but only from an account.
+    NeedAccount,
+    Off,
+}
+
 /// What the editor starts with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Session {
     pub viewer: Viewer,
     pub page: OpenDocument,
+    pub uploads: Uploads,
     /// `false` when the page is a starter that is stored nowhere. Its id only
     /// serves the browser, until the first save.
     pub saved: bool,

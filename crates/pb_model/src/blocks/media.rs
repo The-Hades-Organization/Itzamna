@@ -1,8 +1,7 @@
 //! Media blocks: image gallery and video.
 //!
-//! Images and videos come in by URL. There is no upload in v1 — the builder has
-//! no storage, and an `<img src>` pointing elsewhere works just the same on the
-//! exported page.
+//! Images and videos come in by URL. An image sent to the editor has one too, and the
+//! exported project serves its copy under the same path.
 
 use serde::{Deserialize, Serialize};
 

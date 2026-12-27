@@ -77,6 +77,8 @@ fn plurals_and_values() {
     assert!((en.error_rate_limited)(1).ends_with("in 1 second."));
     assert!((en.error_rate_limited)(61).ends_with("in 2 minutes."));
     assert!((pt.error_rate_limited)(60).ends_with("em 1 minuto."));
+    assert!((en.error_image_too_large)(2048).ends_with("is 2 MB."));
+    assert!((pt.error_image_too_large)(500).ends_with("é 500 KB."));
     for locale in Locale::ALL {
         assert!((messages(locale).save_failed)("timeout").contains("timeout"));
         assert!((messages(locale).open_failed)("timeout").contains("timeout"));

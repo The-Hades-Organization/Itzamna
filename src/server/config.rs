@@ -28,11 +28,60 @@ pub struct AccountsConfig {
 pub struct Limits {
     pub max_pages: u32,
     pub max_page_kb: u32,
-    /// Size of the whole database above which nothing may grow.
+    /// Size of the whole database, without images, above which nothing may grow.
     pub max_db_mb: u32,
     pub requests_per_minute: u32,
     pub exports_per_minute: u32,
     pub new_pages_per_hour: u32,
+    pub new_images_per_hour: u32,
+}
+
+/// What the server stores of the images people send.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ImageLimits {
+    /// Size of one image.
+    pub max_image_kb: u32,
+    /// Images and space of one account. Shared images have no such limit.
+    pub max_images: u32,
+    pub max_images_mb: u32,
+    /// Space of every image in the database.
+    pub max_all_images_mb: u32,
+}
+
+impl Default for ImageLimits {
+    fn default() -> Self {
+        Self {
+            max_image_kb: 2048,
+            max_images: 200,
+            max_images_mb: 20,
+            max_all_images_mb: 256,
+        }
+    }
+}
+
+impl ImageLimits {
+    /// `None` when the server takes no images. `known_people` is whether whoever sends one
+    /// has an account or is on this machine: a server open to strangers would store files
+    /// for anybody, so there it has to be asked for.
+    pub fn from_vars(var: Vars, known_people: bool) -> Result<Option<Self>, String> {
+        let defaults = Self::default();
+        let limits = Self {
+            max_image_kb: positive(var, "MAX_IMAGE_KB", defaults.max_image_kb)?,
+            max_images: positive(var, "MAX_IMAGES_PER_ACCOUNT", defaults.max_images)?,
+            max_images_mb: positive(var, "MAX_IMAGES_MB_PER_ACCOUNT", defaults.max_images_mb)?,
+            max_all_images_mb: positive(var, "MAX_IMAGES_MB", defaults.max_all_images_mb)?,
+        };
+        match var("IMAGE_UPLOADS").as_deref() {
+            None => Ok(known_people.then_some(limits)),
+            Some("on") => Ok(Some(limits)),
+            Some("off") => Ok(None),
+            Some(other) => Err(format!("IMAGE_UPLOADS is neither on nor off: {other:?}")),
+        }
+    }
+
+    pub fn max_image_bytes(&self) -> usize {
+        self.max_image_kb as usize * 1024
+    }
 }
 
 impl Default for Limits {
@@ -44,6 +93,7 @@ impl Default for Limits {
             requests_per_minute: 120,
             exports_per_minute: 10,
             new_pages_per_hour: 30,
+            new_images_per_hour: 60,
         }
     }
 }
@@ -148,6 +198,11 @@ impl AuthMode {
             )?,
             exports_per_minute: positive(var, "EXPORTS_PER_MINUTE", defaults.exports_per_minute)?,
             new_pages_per_hour: positive(var, "NEW_PAGES_PER_HOUR", defaults.new_pages_per_hour)?,
+            new_images_per_hour: positive(
+                var,
+                "NEW_IMAGES_PER_HOUR",
+                defaults.new_images_per_hour,
+            )?,
         };
         match var("AUTH_MODE").as_deref() {
             None | Some("shared") => return Ok(Self::Shared),
@@ -273,6 +328,27 @@ mod tests {
         ] {
             assert!(!PublicUrl::parse(good).unwrap().is_https(), "{good}");
         }
+    }
+
+    #[test]
+    fn images_can_be_turned_off_but_not_by_a_typo() {
+        let read = |name: &'static str, value: &'static str| {
+            ImageLimits::from_vars(&|asked| (asked == name).then(|| value.to_string()), true)
+        };
+        let open = |value: Option<&str>| {
+            ImageLimits::from_vars(
+                &|asked| value.filter(|_| asked == "IMAGE_UPLOADS").map(Into::into),
+                false,
+            )
+        };
+        assert_eq!(open(None), Ok(None), "strangers can send");
+        assert_eq!(open(Some("on")), Ok(Some(ImageLimits::default())));
+        assert_eq!(read("", ""), Ok(Some(ImageLimits::default())));
+        assert_eq!(read("IMAGE_UPLOADS", "off"), Ok(None));
+        assert!(read("IMAGE_UPLOADS", "false").is_err());
+        assert!(read("MAX_IMAGE_KB", "2MB").is_err());
+        let limits = read("MAX_IMAGE_KB", "10").unwrap().unwrap();
+        assert_eq!(limits.max_image_bytes(), 10 * 1024);
     }
 
     #[test]
