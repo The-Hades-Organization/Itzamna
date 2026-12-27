@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
 
 use axum::body::Body;
@@ -293,18 +294,33 @@ fn page(name: &str) -> Document {
     doc
 }
 
+/// How long a test that renders may take. They take seconds.
+const RENDERING_LIMIT: Duration = Duration::from_secs(120);
+
 /// Runs a test that renders the editor. Unoptimized, its nested views need more
 /// stack than the 2 MB of a test thread.
+///
+/// One that hangs fails with its name instead of holding the whole run. Its thread stays
+/// behind, since nothing can stop it.
 fn rendering(test: impl Future<Output = ()> + Send + 'static) {
-    let thread = std::thread::Builder::new().stack_size(16 * 1024 * 1024);
+    let (finished, wait) = std::sync::mpsc::channel::<()>();
     let run = move || {
+        // Dropped when this ends, even by a panic.
+        let _finished = finished;
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
             .unwrap();
         runtime.block_on(test);
     };
-    if let Err(panic) = thread.spawn(run).unwrap().join() {
+    let thread = std::thread::Builder::new()
+        .stack_size(16 * 1024 * 1024)
+        .spawn(run)
+        .unwrap();
+    if wait.recv_timeout(RENDERING_LIMIT) == Err(RecvTimeoutError::Timeout) {
+        panic!("still running after {RENDERING_LIMIT:?}");
+    }
+    if let Err(panic) = thread.join() {
         std::panic::resume_unwind(panic);
     }
 }

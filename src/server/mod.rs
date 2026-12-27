@@ -15,7 +15,7 @@ mod store;
 mod tests;
 mod token;
 
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
 use axum::Router;
@@ -24,7 +24,7 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::{get, post};
 use leptos::logging::{error, log};
 use leptos::prelude::*;
-use leptos_axum::{LeptosRoutes, generate_route_list, site_pkg_dir_service};
+use leptos_axum::{AxumRouteListing, LeptosRoutes, generate_route_list, site_pkg_dir_service};
 
 pub use config::{AuthMode, BackupConfig};
 pub use guard::Access;
@@ -123,8 +123,15 @@ impl AppState {
     }
 }
 
+/// The pages of the app, listed once in each process.
+///
+/// Data that starts to load while Leptos makes the list, for any page of the process, never
+/// arrives. So nothing may list the routes again while the server takes requests, or while
+/// a test renders with a server of its own.
+static ROUTES: LazyLock<Vec<AxumRouteListing>> = LazyLock::new(|| generate_route_list(App));
+
 pub fn router(options: LeptosOptions, app: AppState) -> Router {
-    let routes = generate_route_list(App);
+    let routes = ROUTES.clone();
     // The Leptos fallback also serves these files, but it drops the request
     // headers, so it can never answer 304 and every visit downloads the whole
     // wasm again.
