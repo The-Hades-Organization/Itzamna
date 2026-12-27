@@ -46,6 +46,10 @@ A value that cannot be understood stops the server with an error, so a typo does
 a limit refuses the new write and never deletes or cuts a page. For images, it first deletes those that no page has
 used for a day.
 
+In every mode, one address can have only 8 requests with a large body under way. The next ones wait up to 20 seconds
+and are then refused. Saving most pages does not count. A body has 3 minutes to arrive, and no more than 20 seconds
+without data.
+
 The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTOS_SITE_ROOT`; see the
 [Dockerfile](../Dockerfile).
 
