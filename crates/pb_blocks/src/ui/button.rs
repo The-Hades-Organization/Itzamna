@@ -9,7 +9,7 @@
 use leptos::prelude::*;
 use tw_merge::tw_merge;
 
-use crate::url::safe_url;
+use crate::url::safe_link;
 
 const BASE: &str = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md \
                     text-sm font-medium transition-all disabled:pointer-events-none \
@@ -77,7 +77,7 @@ pub fn ButtonLink(
     children: Children,
 ) -> impl IntoView {
     view! {
-        <a href=safe_url(href) class=button_class(variant, size, &class)>
+        <a href=safe_link(href) class=button_class(variant, size, &class)>
             {children()}
         </a>
     }

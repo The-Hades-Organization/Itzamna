@@ -20,6 +20,7 @@ node drag-and-drop.mjs
 node persistence.mjs
 node saving.mjs
 node images.mjs
+node addresses.mjs
 node language.mjs
 ```
 
