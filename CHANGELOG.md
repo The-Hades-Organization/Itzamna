@@ -29,7 +29,7 @@ These are the changes since 0.2.2. Since 1.0.0-rc.2, only the version and the do
 
 ### Not tested
 
-- Signing in through the real GitHub, or with the release binary. The tests of accounts use a stand-in for GitHub and a development build, and the one in a browser does not run in CI.
+- Signing in through the real GitHub, or with the release binary. The tests that sign in use a stand-in for GitHub and a development build, and the one in a browser does not run in CI.
 - A Vimeo video with a password, and casting a video to a TV. The player does not have the permission that a page gives for casting.
 - The editor with a real screen reader. The tests use the keyboard and check the names of the buttons.
 - The volume that keeps the forms of an exported project on Fly.io.
