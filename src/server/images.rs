@@ -5,6 +5,7 @@
 //! would be a free place to host files for the rest of the internet.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path, Query};
@@ -12,9 +13,27 @@ use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use futures_util::stream;
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::Access;
+use super::limiter::Slots;
 use crate::api::ApiError;
+
+/// Images each client may be receiving. The others of the page wait their turn.
+static SENDING: Slots = Slots::new(16);
+
+/// Part of an image. It has the slot, because the server lets go of the body when the end
+/// of it is still waiting to leave.
+struct Piece {
+    bytes: Vec<u8>,
+    _slot: Arc<OwnedSemaphorePermit>,
+}
+
+impl AsRef<[u8]> for Piece {
+    fn as_ref(&self) -> &[u8] {
+        &self.bytes
+    }
+}
 
 /// Stores the image in the body and answers with its address. `account` is the one the
 /// editor was loaded for, as in the server functions.
@@ -36,6 +55,13 @@ pub async fn show(
         return Err(ApiError::NotFound);
     }
     let images = access.pages().map_err(|_| ApiError::NotFound)?.images();
+    let slot = SENDING
+        .take(access.client())
+        .await
+        .ok_or(ApiError::RateLimited {
+            retry_after_secs: Slots::WAIT.as_secs() as u32,
+        })?;
+    let slot = Arc::new(slot);
     let image = images.find(&file).await?.ok_or(ApiError::NotFound)?;
     let length = image.length;
     let headers = [
@@ -55,15 +81,17 @@ pub async fn show(
     // Read as it is sent. Whole images would let a few connections that never read
     // fill the memory.
     let pieces = stream::try_unfold(0, move |sent| {
+        let slot = slot.clone();
         let (images, image) = (images.clone(), image.clone());
         async move {
             if sent >= length {
                 return Ok(None);
             }
             match images.piece(&image, sent).await {
-                Ok(piece) if !piece.is_empty() => {
-                    let sent = sent + piece.len();
-                    Ok(Some((piece, sent)))
+                Ok(bytes) if !bytes.is_empty() => {
+                    let sent = sent + bytes.len();
+                    let piece = Piece { bytes, _slot: slot };
+                    Ok(Some((Bytes::from_owner(piece), sent)))
                 }
                 Ok(_) => Err(std::io::Error::other("the image was deleted meanwhile")),
                 Err(e) => Err(std::io::Error::other(e)),
