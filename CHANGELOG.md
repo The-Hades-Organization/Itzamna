@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-27
+
+The database and the pages do not change. The [notes of the release](https://github.com/The-Hades-Organization/Itzamna/releases/tag/v0.2.2) say who should update, and what to check in the projects you already exported.
+
+### Changed
+
+- The video in a page runs with the permissions a player needs, and no others.
+
+### Fixed
+
+- Each field takes the addresses that make sense in it. Videos and images take `http`, `https` and paths, images also take `data:image/`, and links take those of a site, `mailto:`, `tel:` and anchors. Any other counts as an empty field, also in pages you already saved.
+
 ## [0.2.1] - 2026-12-27
 
 **If you open Itzamna by a name or an address other than `localhost` or the one in `PUBLIC_URL`, set `ALLOWED_HOSTS` before you update.** See [Host names](https://github.com/The-Hades-Organization/Itzamna/blob/v0.2.1/docs/deploy.md#host-names). The database does not change.

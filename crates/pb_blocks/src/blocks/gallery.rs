@@ -4,6 +4,7 @@ use pb_model::blocks::GalleryProps as GalleryData;
 
 use crate::editable::Text;
 use crate::ui::{Container, Section, SectionHeading, grid_cols};
+use crate::url::safe_image;
 
 #[component]
 pub fn Gallery(block: BlockId, props: GalleryData) -> impl IntoView {
@@ -35,10 +36,11 @@ pub fn Gallery(block: BlockId, props: GalleryData) -> impl IntoView {
                         .into_iter()
                         .enumerate()
                         .map(|(i, item)| {
+                            let src = safe_image(item.image_url);
                             view! {
                                 <figure class="flex flex-col gap-2">
                                     <div class=box_class.clone()>
-                                        {if item.image_url.is_empty() {
+                                        {if src.is_empty() {
                                             view! {
                                                 <span class="grid size-full place-items-center text-xs text-muted-foreground">
                                                     <Text
@@ -52,7 +54,7 @@ pub fn Gallery(block: BlockId, props: GalleryData) -> impl IntoView {
                                         } else {
                                             view! {
                                                 <img
-                                                    src=item.image_url
+                                                    src=src
                                                     alt=item.alt
                                                     loading="lazy"
                                                     class="size-full object-cover"

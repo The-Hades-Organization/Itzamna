@@ -5,7 +5,7 @@ use pb_model::blocks::TeamProps as TeamData;
 use crate::editable::Text;
 use crate::icon::Social;
 use crate::ui::{Avatar, Card, Container, Section, SectionHeading, grid_cols};
-use crate::url::safe_url;
+use crate::url::safe_link;
 
 #[component]
 pub fn Team(block: BlockId, props: TeamData) -> impl IntoView {
@@ -73,7 +73,7 @@ pub fn Team(block: BlockId, props: TeamData) -> impl IntoView {
                                                         .map(|s| {
                                                             view! {
                                                                 <a
-                                                                    href=safe_url(s.href)
+                                                                    href=safe_link(s.href)
                                                                     aria-label=s.network.label()
                                                                     class="transition-colors hover:text-foreground"
                                                                 >

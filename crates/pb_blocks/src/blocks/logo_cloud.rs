@@ -4,6 +4,7 @@ use pb_model::blocks::LogoCloudProps as LogoCloudData;
 
 use crate::editable::Text;
 use crate::ui::{Container, Section};
+use crate::url::safe_image;
 
 #[component]
 pub fn LogoCloud(block: BlockId, props: LogoCloudData) -> impl IntoView {
@@ -34,10 +35,11 @@ pub fn LogoCloud(block: BlockId, props: LogoCloudData) -> impl IntoView {
                         .into_iter()
                         .enumerate()
                         .map(|(i, item)| {
+                            let src = safe_image(item.image_url);
                             // Without a URL the logo becomes a dashed box around its
                             // alternative text: the canvas shows the space the logo
                             // will take before any file exists.
-                            if item.image_url.is_empty() {
+                            if src.is_empty() {
                                 view! {
                                     <span class="grid h-10 min-w-32 place-items-center rounded-md border border-dashed border-border px-4 text-xs text-muted-foreground">
                                         <Text
@@ -51,7 +53,7 @@ pub fn LogoCloud(block: BlockId, props: LogoCloudData) -> impl IntoView {
                             } else {
                                 view! {
                                     <img
-                                        src=item.image_url
+                                        src=src
                                         alt=item.alt
                                         loading="lazy"
                                         class=format!("h-8 w-auto object-contain {filter}")
