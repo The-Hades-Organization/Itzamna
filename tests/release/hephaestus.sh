@@ -20,6 +20,8 @@ curl -fsSL -o hephaestus.service \
   "https://raw.githubusercontent.com/The-Hades-Organization/Hephaestus/v$version/packaging/hephaestus.service"
 printf 'socket_allowed_uids = [0]\nhttp_port = 8787\n' >config.toml
 sudo install -d -m 0700 /etc/hephaestus /var/lib/hephaestus
+# The unit of 0.3.1 does not start without it.
+sudo install -d -m 0755 /srv/apps
 sudo install -m 0600 config.toml /etc/hephaestus/config.toml
 sudo install -m 0644 hephaestus.service /etc/systemd/system/hephaestus.service
 sudo systemctl daemon-reload
