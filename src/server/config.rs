@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use axum::http::Uri;
+use axum::http::uri::Authority;
 
 /// Who sees which pages.
 #[derive(Debug, Default)]
@@ -158,6 +159,67 @@ impl PublicUrl {
     pub fn join(&self, path: &str) -> String {
         format!("{}{path}", self.0)
     }
+}
+
+/// The names this server answers to. It has no use for a request to any other.
+#[derive(Debug, PartialEq)]
+pub enum Hosts {
+    /// Names in lower case, besides those of this machine.
+    Known(Vec<String>),
+    Any,
+}
+
+impl Default for Hosts {
+    fn default() -> Self {
+        Self::Known(Vec::new())
+    }
+}
+
+impl Hosts {
+    /// `ALLOWED_HOSTS` has names separated by commas, or `*` for any. The one in
+    /// `PUBLIC_URL` is always known, also in the mode that does not need it.
+    pub fn from_vars(var: Vars) -> Result<Self, String> {
+        let mut known = Vec::new();
+        if let Some(url) = var("PUBLIC_URL").and_then(|url| url.parse::<Uri>().ok())
+            && let Some(host) = url.authority().and_then(host_name)
+        {
+            known.push(host);
+        }
+        let allowed = var("ALLOWED_HOSTS").unwrap_or_default();
+        if allowed.trim() == "*" {
+            return Ok(Self::Any);
+        }
+        for name in allowed.split(',').map(str::trim).filter(|n| !n.is_empty()) {
+            let host = parse_host(name).filter(|host| !host.contains('*'));
+            known.push(host.ok_or(format!(
+                "ALLOWED_HOSTS has names separated by commas, such as pages.example.org, \
+                 or only a *: {name:?}"
+            ))?);
+        }
+        Ok(Self::Known(known))
+    }
+
+    /// Whether `host`, from a request, is one of them. Its port does not matter: a tunnel or
+    /// a container can show the server on another.
+    pub fn know(&self, host: &str) -> bool {
+        let Self::Known(known) = self else {
+            return true;
+        };
+        parse_host(host).is_some_and(|host| {
+            matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]") || known.contains(&host)
+        })
+    }
+}
+
+fn parse_host(host: &str) -> Option<String> {
+    host_name(&host.parse().ok()?)
+}
+
+/// The name in `authority`, without the port and in the form names are compared in.
+fn host_name(authority: &Authority) -> Option<String> {
+    let host = authority.host().to_ascii_lowercase();
+    let host = host.strip_suffix('.').unwrap_or(&host);
+    (!host.is_empty() && !authority.as_str().contains('@')).then(|| host.into())
 }
 
 /// Periodic copies of the database.
@@ -349,6 +411,53 @@ mod tests {
         assert!(read("MAX_IMAGE_KB", "2MB").is_err());
         let limits = read("MAX_IMAGE_KB", "10").unwrap().unwrap();
         assert_eq!(limits.max_image_bytes(), 10 * 1024);
+    }
+
+    #[test]
+    fn only_known_hosts_are_answered() {
+        let hosts = |public: &'static str, allowed: &'static str| {
+            Hosts::from_vars(&|name| match name {
+                "PUBLIC_URL" => Some(public.into()),
+                "ALLOWED_HOSTS" => Some(allowed.into()),
+                _ => None,
+            })
+        };
+        let none = Hosts::default();
+        for local in [
+            "localhost",
+            "LOCALHOST:9030",
+            "127.0.0.1:3000",
+            "[::1]:3000",
+        ] {
+            assert!(none.know(local), "{local}");
+        }
+        for other in [
+            "pages.example.org",
+            "localhost.example.org",
+            "127.0.0.1.example.org:3000",
+            "localhost@evil.example",
+            "evil.example@localhost",
+            "192.168.0.2:3000",
+            "",
+            "a b",
+        ] {
+            assert!(!none.know(other), "{other}");
+        }
+        let some = hosts("https://pages.example.org", "Mine.lan, 192.168.0.2:3000").unwrap();
+        for known in [
+            "pages.example.org",
+            "Pages.Example.org:443",
+            "mine.lan.",
+            "192.168.0.2:8080",
+            "localhost",
+        ] {
+            assert!(some.know(known), "{known}");
+        }
+        assert!(!some.know("other.lan"));
+        assert!(hosts("", "*").unwrap().know("anything.example"));
+        for bad in ["https://pages.example.org", "*.lan", "a,*", "a b"] {
+            assert!(hosts("", bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

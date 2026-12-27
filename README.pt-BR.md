@@ -34,14 +34,14 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 A [release mais recente](https://github.com/The-Hades-Organization/Itzamna/releases/latest) traz um arquivo único para Linux x86_64, com tudo dentro. Ele precisa da glibc 2.34 ou mais nova, como a do Debian 12 e a do Ubuntu 22.04.
 
 ```sh
-base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.0
-curl -fL --remote-name-all "$base/itzamna-0.2.0-x86_64" "$base/SHA256SUMS"
+base=https://github.com/The-Hades-Organization/Itzamna/releases/download/v0.2.1
+curl -fL --remote-name-all "$base/itzamna-0.2.1-x86_64" "$base/SHA256SUMS"
 sha256sum --check SHA256SUMS
-chmod +x itzamna-0.2.0-x86_64
-./itzamna-0.2.0-x86_64       # http://127.0.0.1:3000
+chmod +x itzamna-0.2.1-x86_64
+./itzamna-0.2.1-x86_64       # http://127.0.0.1:3000
 ```
 
-Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.0-x86_64`. Leia o aviso acima antes de abrir para outras pessoas.
+Assim ele abre no modo padrão, que não tem login e só escuta na sua máquina. Para usar outra porta e continuar local, defina as duas variáveis: `HOST=127.0.0.1 PORT=8080 ./itzamna-0.2.1-x86_64`. Leia o aviso acima antes de abrir para outras pessoas. Para abri-lo por um nome ou endereço que não seja `localhost`, defina `ALLOWED_HOSTS`: veja [Host names](docs/deploy.md#host-names), em inglês.
 
 ### A partir do código
 

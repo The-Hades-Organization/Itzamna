@@ -15,6 +15,7 @@ use pb_model::{Document, ReadError};
 use tokio::sync::{Semaphore, SemaphorePermit, mpsc};
 
 use super::Access;
+use super::memory::answer;
 use super::store::{Images, StoredImage};
 use crate::api::ApiError;
 
@@ -24,7 +25,7 @@ static EXPORTS: Semaphore = Semaphore::const_new(2);
 
 /// Megabytes of images in exports being built or sent. A project alone is small, but
 /// images stay in memory for as long as the browser takes to receive them.
-static IMAGE_MEMORY: Semaphore = Semaphore::const_new(MAX_IMAGES_MB as usize * 3 / 2);
+static IMAGE_MEMORY: Semaphore = Semaphore::const_new(MAX_IMAGES_MB as usize);
 
 /// The most that the images of one export may take.
 const MAX_IMAGES_MB: u32 = 64;
@@ -92,7 +93,10 @@ async fn zip(
             let memory = if used.is_empty() {
                 None
             } else {
-                Some((Turn::take(access.client())?, reserve(&used).await?))
+                let turn = Turn::take(access.client().into())?;
+                // This may wait for the downloads of others.
+                access.work().finish();
+                Some((turn, reserve(&used).await?))
             };
             (Some((images, used)), memory)
         }
@@ -117,7 +121,12 @@ async fn zip(
     .map_err(|e| ApiError::internal(format!("export failed: {e}")))?;
 
     Ok(match memory {
-        None => (headers, bytes).into_response(),
+        None => {
+            // This may wait for a client that is slow to receive.
+            access.work().finish();
+            let body = answer(access.client(), bytes.into()).await?;
+            (headers, body).into_response()
+        }
         Some(memory) => {
             // Without the length, a download cut short would look complete.
             let length = [(header::CONTENT_LENGTH, bytes.len())];

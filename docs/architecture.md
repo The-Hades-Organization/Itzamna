@@ -40,7 +40,7 @@ The `itzamna` package builds twice: the server binary with the `ssr` feature, an
 
 ## Export
 
-`POST /export` receives a document and returns a cargo-leptos project. The button of the editor uses it with what is on screen, so exporting works without an account and even when the page cannot be saved. `GET /export/{id}.zip` does the same with a stored page. Both are ordinary Axum routes, not server functions, so the zip travels as it is.
+`POST /export` receives a document and returns a cargo-leptos project. The button of the editor uses it with what is on screen, so exporting works without an account and when the server has no room to save the page. `GET /export/{id}.zip` does the same with a stored page. Both are ordinary Axum routes, not server functions, so the zip travels as it is.
 
 The generator writes no block markup. It writes the page composition and the props of each block as Rust literals, and copies the `pb_model` and `pb_blocks` sources, which are embedded in the server binary. There is no second implementation of the blocks that could drift from the canvas.
 

@@ -17,6 +17,9 @@ services:
       # database is created empty on each start.
       - key: DATABASE_URL
         value: sqlite:///var/data/page-builder.db
+      # Render picks the name of the service. With accounts, delete this.
+      - key: ALLOWED_HOSTS
+        value: "*"
       # Anyone who has the address could store files here. With accounts, delete this.
       - key: IMAGE_UPLOADS
         value: "off"

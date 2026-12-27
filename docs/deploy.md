@@ -13,6 +13,7 @@ give it a public address, turn on [accounts](#accounts-with-github).
 |---|---|---|
 | `PORT` | none | Port to listen on. Overrides `LEPTOS_SITE_ADDR`. Hephaestus and Render set it. |
 | `HOST` | `0.0.0.0` when `PORT` is set | Address to listen on. Use `127.0.0.1` on a server you share or expose. |
+| `ALLOWED_HOSTS` | none | [Names](#host-names) that people type to reach the server, separated by commas, besides `localhost` and the one in `PUBLIC_URL`. `*` allows any. |
 | `DATABASE_URL` | `sqlite://data/page-builder.db` | SQLite file. The directory is created at startup. |
 | `LEPTOS_ENV` | `DEV` | Set `PROD` outside development. |
 | `LEPTOS_SITE_ROOT` | `target/site` | Directory with the static files. Not used by the self-contained binary. |
@@ -46,12 +47,31 @@ A value that cannot be understood stops the server with an error, so a typo does
 a limit refuses the new write and never deletes or cuts a page. For images, it first deletes those that no page has
 used for a day.
 
-In every mode, one address can have only 8 requests with a large body under way. The next ones wait up to 20 seconds
-and are then refused. Saving most pages does not count. A body has 3 minutes to arrive, and no more than 20 seconds
-without data.
+In every mode, the server also limits, without a variable for it, what it keeps in memory: for each client, which is an
+account or an address without one, and for all of them together. What does not fit waits up to 20 seconds and is then
+refused, and the editor tries to save again by itself.
+
+- A body has 3 minutes to arrive, and no more than 20 seconds without data. The headers of a request can have 32 KB.
+- There can be 800 connections, 400 of them from one address, unless it is a proxy on the same machine. One is closed
+  when it receives an answer at less than 64 KB a minute, or after 150 seconds without a request.
+- A page can have 12,000 parts, which are the texts, names and lists in its JSON. That is more than 300 blocks.
 
 The Docker image sets its own values for `DATABASE_URL`, `LEPTOS_ENV` and `LEPTOS_SITE_ROOT`; see the
 [Dockerfile](../Dockerfile).
+
+### Host names
+
+The server only answers when the address in the browser has a name it knows: `localhost`, `127.0.0.1`, `[::1]`, the one
+in `PUBLIC_URL`, and those in `ALLOWED_HOSTS`. The port does not matter. For any other, it answers 403 with a text that
+says which name to add:
+
+```sh
+ALLOWED_HOSTS=pages.lan,192.168.0.20
+```
+
+You need it when people open the server by the name or the IP address of its machine, or when a proxy gives it a name
+that is not in `PUBLIC_URL`. `ALLOWED_HOSTS=*` turns the check off. Use it only for a server that is open to everybody
+on purpose, never on your own machine.
 
 ## Hephaestus
 
@@ -223,6 +243,17 @@ docker run --rm --entrypoint cp -v itzamna-data:/var/data itzamna \
 In both cases, if `page-builder.db-wal` is still next to the database after the stop, copy it too, as
 `page-builder.db.before-update-wal`: it has the last saves.
 
+### To 0.2.1
+
+The server now refuses requests to a [name](#host-names) it does not know. Nothing changes if you open it on `localhost`,
+through an SSH tunnel, or with accounts at `PUBLIC_URL`. In any other case, such as another machine on the network, a
+proxy with a name of its own, or Render without accounts, set `ALLOWED_HOSTS` before you update.
+
+A page with more than 12,000 parts, which is more than 300 blocks, opens but can no longer be saved or exported from
+the editor until you remove some of it. If you have one, split it in two or export it before you update.
+
+The database does not change, so you can go back to 0.2.0.
+
 ### From 0.1.0 to 0.2.0
 
 - **Pages.** Nothing to do. Each page is upgraded when it is opened and written in the new format at its next save.
@@ -363,7 +394,7 @@ docker run --rm -p 127.0.0.1:8080:8080 -e PORT=8080 -v itzamna-data:/var/data it
 
 Open <http://localhost:8080>. The database is `/var/data/page-builder.db`, inside the volume. Leave `HOST` unset:
 inside the container the app must listen on `0.0.0.0`, and the `-p` option above keeps the port on the loopback of
-the machine.
+the machine. To open it from other machines, set [`ALLOWED_HOSTS`](#host-names) too.
 
 Check two things that fail silently:
 
@@ -387,10 +418,11 @@ image had 167 MB.
 The [`render.yaml`](../render.yaml) blueprint builds the same image:
 
 1. In the Render dashboard, choose **New > Blueprint** and select the repository.
-2. Confirm. The blueprint already sets `DATABASE_URL` and turns [image](#images) uploads off, and Render sets `PORT`.
+2. Confirm. The blueprint already sets `DATABASE_URL`, allows any [host name](#host-names) and turns [image](#images)
+   uploads off, and Render sets `PORT`.
 
 The result is a public address with no login, so use it only for a demo, or add the variables of
-[accounts](#accounts-with-github) and delete `IMAGE_UPLOADS`.
+[accounts](#accounts-with-github) and delete `IMAGE_UPLOADS` and `ALLOWED_HOSTS`.
 
 The disk of the `free` plan is temporary: pages are lost on each deploy, restart or hibernation. To keep them, use
 a paid plan and mount a disk at `/var/data`:

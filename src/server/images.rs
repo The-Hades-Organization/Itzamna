@@ -6,34 +6,22 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
 
-use axum::body::{Body, Bytes};
+use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use futures_util::stream;
-use tokio::sync::OwnedSemaphorePermit;
 
 use super::Access;
-use super::limiter::Slots;
+use super::memory::{Budget, charged, pieces};
 use crate::api::ApiError;
 
-/// Images each client may be receiving. The others of the page wait their turn.
-static SENDING: Slots = Slots::new(16);
-
-/// Part of an image. It has the slot, because the server lets go of the body when the end
-/// of it is still waiting to leave.
-struct Piece {
-    bytes: Vec<u8>,
-    _slot: Arc<OwnedSemaphorePermit>,
-}
-
-impl AsRef<[u8]> for Piece {
-    fn as_ref(&self) -> &[u8] {
-        &self.bytes
-    }
-}
+/// Images being sent. The others of a page wait their turn, for longer than anything
+/// else, because a browser does not ask again for one that was refused.
+static SENDING: Budget = Budget::new(64, 16);
+const WAIT: Duration = Duration::from_secs(60);
 
 /// Stores the image in the body and answers with its address. `account` is the one the
 /// editor was loaded for, as in the server functions.
@@ -55,13 +43,7 @@ pub async fn show(
         return Err(ApiError::NotFound);
     }
     let images = access.pages().map_err(|_| ApiError::NotFound)?.images();
-    let slot = SENDING
-        .take(access.client())
-        .await
-        .ok_or(ApiError::RateLimited {
-            retry_after_secs: Slots::WAIT.as_secs() as u32,
-        })?;
-    let slot = Arc::new(slot);
+    let share = Arc::new(SENDING.take(access.client(), 1, WAIT).await?);
     let image = images.find(&file).await?.ok_or(ApiError::NotFound)?;
     let length = image.length;
     let headers = [
@@ -80,25 +62,20 @@ pub async fn show(
     ];
     // Read as it is sent. Whole images would let a few connections that never read
     // fill the memory.
-    let pieces = stream::try_unfold(0, move |sent| {
-        let slot = slot.clone();
-        let (images, image) = (images.clone(), image.clone());
+    let body = pieces(move |sent| {
+        let (images, image, share) = (images.clone(), image.clone(), share.clone());
         async move {
             if sent >= length {
                 return Ok(None);
             }
             match images.piece(&image, sent).await {
-                Ok(bytes) if !bytes.is_empty() => {
-                    let sent = sent + bytes.len();
-                    let piece = Piece { bytes, _slot: slot };
-                    Ok(Some((Bytes::from_owner(piece), sent)))
-                }
+                Ok(bytes) if !bytes.is_empty() => Ok(Some(charged(bytes, share))),
                 Ok(_) => Err(std::io::Error::other("the image was deleted meanwhile")),
                 Err(e) => Err(std::io::Error::other(e)),
             }
         }
     });
-    Ok((headers, Body::from_stream(pieces)).into_response())
+    Ok((headers, body).into_response())
 }
 
 /// Refuses links to an image and other sites that show it. Browsers send these headers

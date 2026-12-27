@@ -11,6 +11,7 @@ use super::User;
 use super::images::Sweeps;
 use crate::api::ApiError;
 use crate::api::documents::{DocumentSummary, OpenDocument, Saved};
+use crate::server::memory::{Share, Work};
 
 /// The list feeds a `<select>`, which is unusable long before this many entries.
 const LIST_LIMIT: i64 = 200;
@@ -42,6 +43,8 @@ pub struct Pages {
     pub(super) sweeps: Sweeps,
     /// `None` for shared pages.
     quota: Option<Quota>,
+    /// Where the memory of the pages that are read is counted.
+    work: Option<Work>,
 }
 
 pub(super) type Tx = Transaction<'static, Sqlite>;
@@ -53,6 +56,7 @@ impl Pages {
             owner: None,
             sweeps,
             quota: None,
+            work: None,
         }
     }
 
@@ -62,7 +66,37 @@ impl Pages {
             owner: Some(user.id().into()),
             sweeps,
             quota: Some(quota),
+            work: None,
         }
+    }
+
+    /// The same pages, for a request that has `work` to read them.
+    pub fn counted_in(self, work: Work) -> Self {
+        Self {
+            work: Some(work),
+            ..self
+        }
+    }
+
+    /// Hold it from before the query until after [`Self::read`].
+    async fn turn(&self) -> Result<Option<Share>, ApiError> {
+        match &self.work {
+            Some(work) => work.turn().await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    /// Reads a stored page, once there is memory for it.
+    async fn read(&self, json: &str) -> Result<Result<Document, ReadError>, ApiError> {
+        let Some(work) = &self.work else {
+            return Ok(Document::from_json(json.as_bytes()));
+        };
+        let share = work.reserve(json.as_bytes()).await?;
+        let page = Document::from_json(json.as_bytes());
+        if page.is_ok() {
+            work.keep(share);
+        }
+        Ok(page)
     }
 
     /// The most recently updated pages, at most [`LIST_LIMIT`] of them.
@@ -96,6 +130,7 @@ impl Pages {
     pub async fn latest(&self) -> Result<Option<OpenDocument>, ApiError> {
         let mut newer = false;
         for offset in 0..MAX_UNREADABLE {
+            let _turn = self.turn().await?;
             let row: Option<(String, String, String)> = sqlx::query_as(
                 "SELECT id, doc_json, updated_at FROM documents
                  WHERE owner_id IS ? ORDER BY updated_at DESC LIMIT 1 OFFSET ?",
@@ -109,7 +144,7 @@ impl Pages {
             let Some((id, json, updated_at)) = row else {
                 break;
             };
-            match Document::from_json(json.as_bytes()) {
+            match self.read(&json).await? {
                 Ok(doc) => {
                     return Ok(Some(OpenDocument {
                         id,
@@ -157,6 +192,7 @@ impl Pages {
 
     /// The stored page, or `None` if this owner has no such page.
     pub async fn find(&self, id: &str) -> Result<Option<OpenDocument>, ApiError> {
+        let _turn = self.turn().await?;
         let row: Option<(String, String)> = sqlx::query_as(
             "SELECT doc_json, updated_at FROM documents WHERE owner_id IS ? AND id = ?",
         )
@@ -165,15 +201,15 @@ impl Pages {
         .fetch_optional(&self.pool)
         .await
         .map_err(ApiError::internal)?;
-        row.map(|(json, updated_at)| {
-            let doc = Document::from_json(json.as_bytes()).map_err(ApiError::unreadable)?;
-            Ok(OpenDocument {
-                id: id.into(),
-                doc,
-                updated_at,
-            })
-        })
-        .transpose()
+        let Some((json, updated_at)) = row else {
+            return Ok(None);
+        };
+        let doc = self.read(&json).await?.map_err(ApiError::unreadable)?;
+        Ok(Some(OpenDocument {
+            id: id.into(),
+            doc,
+            updated_at,
+        }))
     }
 
     /// Saves a page that exists.

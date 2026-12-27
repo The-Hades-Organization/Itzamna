@@ -27,6 +27,8 @@ pub enum ApiError {
     PageTooLarge {
         limit_kb: u32,
     },
+    /// The page has more items than the server can show.
+    PageTooComplex,
     /// The database reached the size the server allows.
     StorageFull,
     /// The file is not an image of a type the server takes.
@@ -76,6 +78,7 @@ impl ApiError {
             Self::NewerFormat => m.error_newer_format.into(),
             Self::TooManyPages { limit } => (m.error_too_many_pages)(*limit),
             Self::PageTooLarge { limit_kb } => (m.error_page_too_large)(*limit_kb),
+            Self::PageTooComplex => m.error_page_too_complex.into(),
             Self::StorageFull => m.error_storage_full.into(),
             Self::NotAnImage => m.error_not_an_image.into(),
             Self::ImageTooLarge { limit_kb } => (m.error_image_too_large)(*limit_kb),
@@ -129,6 +132,7 @@ mod http {
                 }
                 Self::NotAnImage => StatusCode::UNSUPPORTED_MEDIA_TYPE,
                 Self::PageTooLarge { .. }
+                | Self::PageTooComplex
                 | Self::ImageTooLarge { .. }
                 | Self::ExportTooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
                 Self::StorageFull | Self::NoRoomForImages => StatusCode::INSUFFICIENT_STORAGE,

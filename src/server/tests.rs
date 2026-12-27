@@ -15,7 +15,7 @@ use axum::{Json, Router};
 use futures_util::StreamExt;
 use leptos::config::LeptosOptions;
 use leptos::server_fn::ServerFn;
-use pb_model::{Document, Locale};
+use pb_model::{BlockKind, BlockProps, Document, Locale};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use tower::ServiceExt;
@@ -97,6 +97,7 @@ async fn server_with_images(limits: Limits, images: Option<ImageLimits>) -> Serv
             limits,
         ))),
         images,
+        hosts: Arc::default(),
     };
     Server {
         router: router(options(), app),
@@ -111,6 +112,7 @@ async fn shared_server() -> Server {
         store: store.clone(),
         accounts: None,
         images: Some(ImageLimits::default()),
+        hosts: Arc::default(),
     };
     Server {
         router: router(options(), app),
@@ -690,6 +692,41 @@ async fn limits_answer_with_their_own_status() {
 }
 
 #[tokio::test]
+async fn the_largest_page_can_be_saved_opened_and_exported() {
+    let server = accounts_server(Limits::default()).await;
+    let mut ana = server.signed_in(1).await;
+    let one: OpenDocument = ana.create("one").await.json();
+    let mut large = page("large");
+    let mut props = BlockKind::Checklist.default_props();
+    let BlockProps::Checklist(list) = &mut props else {
+        panic!("not a checklist");
+    };
+    list.items = vec!["x".into(); 11_000];
+    large.push(props);
+
+    // None may wait for what it holds itself.
+    for _ in 0..2 {
+        let saved = ana.save(&one.id, &large).await;
+        assert_eq!(saved.status, StatusCode::OK, "{}", saved.text());
+        let opened = ana.load(&one.id).await;
+        assert_eq!(opened.status, StatusCode::OK, "{}", opened.text());
+        assert_eq!(opened.json::<OpenDocument>().doc, large);
+        let exported = ana.get(&format!("/export/{}.zip", one.id)).await;
+        assert_eq!(exported.status, StatusCode::OK);
+    }
+
+    // Nor for what the others hold.
+    let mut tabs = Vec::new();
+    for who in [1, 1, 1, 1, 1, 1, 2, 3] {
+        tabs.push(server.signed_in(who).await);
+    }
+    let answers = tabs.iter_mut().map(|tab| tab.load(&one.id));
+    let answers = futures_util::future::join_all(answers).await;
+    let answers: Vec<u16> = answers.iter().map(|a| a.status.as_u16()).collect();
+    assert_eq!(answers, [200, 200, 200, 200, 200, 200, 404, 404]);
+}
+
+#[tokio::test]
 async fn a_full_server_says_so() {
     let limits = Limits {
         max_db_mb: 0,
@@ -945,9 +982,10 @@ async fn an_export_has_the_images_of_the_page() {
 
 /* --------------------------------- exposure --------------------------------- */
 
-/// A request that sends `parts` of 64 KB, and after them nothing or a byte now and then.
+/// A request that sends `parts` of 32 KB, and after them nothing or a byte now and then.
+/// It declares its size when it is a single one.
 fn endless(parts: usize, trickle: bool) -> Request<Body> {
-    let body = futures_util::stream::iter(vec![vec![b'x'; 64 * 1024]; parts]).chain(
+    let body = futures_util::stream::iter(vec![vec![b'x'; 32 * 1024]; parts]).chain(
         futures_util::stream::unfold((), move |()| async move {
             if !trickle {
                 std::future::pending::<()>().await;
@@ -956,7 +994,11 @@ fn endless(parts: usize, trickle: bool) -> Request<Body> {
             Some((vec![b'x'], ()))
         }),
     );
-    Request::post(CreateDocument::PATH)
+    let mut request = Request::post(CreateDocument::PATH);
+    if parts == 1 {
+        request = request.header(header::CONTENT_LENGTH, 64 * 1024);
+    }
+    request
         .body(Body::from_stream(body.map(Ok::<_, std::io::Error>)))
         .unwrap()
 }
@@ -985,8 +1027,8 @@ async fn large_bodies_of_one_address_wait_for_each_other() {
         browser.address = "203.0.113.78".into();
         async move { browser.send(endless(parts, trickle)).await.status }
     };
-    // More than a page may be: refused, and what is left to read takes no slot.
-    let too_large = futures_util::future::join_all((0..20).map(|_| send(40, true))).await;
+    // More than a page may be: refused, and what is left to read takes no memory.
+    let too_large = futures_util::future::join_all((0..20).map(|_| send(80, true))).await;
     assert_eq!(too_large, [StatusCode::PAYLOAD_TOO_LARGE; 20]);
 
     let mut large = futures_util::future::join_all((0..10).map(|_| send(2, true))).await;
@@ -1003,6 +1045,58 @@ async fn large_bodies_of_one_address_wait_for_each_other() {
         start.elapsed().as_secs()
     };
     assert_eq!(tokio::join!(taken, small).1, 21);
+}
+
+#[tokio::test]
+async fn only_requests_to_a_known_host_are_answered() {
+    for server in [
+        accounts_server(Limits::default()).await,
+        shared_server().await,
+    ] {
+        let ask = |method: Method, path: &str, hosts: &[&str]| {
+            let mut request = Request::builder().method(method).uri(path);
+            for host in hosts {
+                request = request.header(header::HOST, *host);
+            }
+            let request = request
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .header("sec-fetch-site", "same-origin")
+                .body(Body::empty())
+                .unwrap();
+            let router = server.router.clone();
+            async move { router.oneshot(request).await.unwrap().status() }
+        };
+        for (method, path) in [
+            (Method::POST, ListDocuments::PATH),
+            (Method::GET, "/export/x.zip"),
+            (Method::GET, "/"),
+        ] {
+            for hosts in [
+                &["pages.example:3000"][..],
+                &["127.0.0.1:3000", "pages.example"],
+                &[],
+            ] {
+                let status = ask(method.clone(), path, hosts).await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{path} {hosts:?}");
+            }
+        }
+        for host in ["127.0.0.1:3000", "localhost:9999", "[::1]:3000"] {
+            let status = ask(Method::POST, ListDocuments::PATH, &[host]).await;
+            assert_eq!(status, StatusCode::OK, "{host}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_page_with_too_many_items_is_refused() {
+    let server = shared_server().await;
+    let mut browser = server.browser();
+    let id = browser.create("a").await.json::<OpenDocument>().id;
+    let mut doc = json!(page("a"));
+    doc["blocks"] = Value::Array(vec![doc["blocks"][0].clone(); 2_000]);
+    let body = json!({ "id": id, "doc": doc });
+    let reply = browser.json(SaveDocument::PATH, body).await;
+    reply.assert_error(ApiError::PageTooComplex);
 }
 
 #[test]
