@@ -56,6 +56,7 @@ check('the regions of the page have names', landmarks.main === 1 && landmarks.as
   && landmarks.asides.every(Boolean), JSON.stringify(landmarks));
 
 // --- the canvas ---
+await page.waitForSelector('[data-pb-save="saved"]', { timeout: 10000 });
 await page.reload({ waitUntil: 'networkidle0' });
 const before = await kinds();
 await page.focus('[data-pb-palette="stats"]');

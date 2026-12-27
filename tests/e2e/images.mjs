@@ -88,7 +88,7 @@ await page.evaluate(() => {
   const real = window.fetch;
   window.fetch = async (...args) => {
     const response = await real(...args);
-    if (String(args[0]).startsWith('/images')) await new Promise(r => setTimeout(r, 1000));
+    if ((args[0].url ?? String(args[0])).includes('/images')) await new Promise(r => setTimeout(r, 1000));
     return response;
   };
 });
@@ -96,7 +96,11 @@ const inputs = await page.$$('aside input[data-pb="image-upload"]');
 await inputs[0].uploadFile(red);
 await inputs[1].uploadFile(green);
 await settle(3500);
-const both = await page.$$eval('.pb-canvas > [data-pb-kind="gallery"] img', els => els.slice(0, 2).map(img => img.naturalWidth));
+// Read from the server, because the block only loads its images when they are in sight.
+const both = await page.$$eval('.pb-canvas > [data-pb-kind="gallery"] img', els => Promise.all(els.slice(0, 2)
+  .map(async img => (img.src.includes('/images/')
+    ? (await createImageBitmap(await (await fetch(img.src)).blob())).width
+    : img.src))));
 check('two images sent together are both placed', both.join() === '50,60', both.join());
 
 const direct = await browser.newPage();

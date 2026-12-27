@@ -23,7 +23,9 @@ sudo install -d -m 0700 /etc/hephaestus /var/lib/hephaestus
 sudo install -m 0600 config.toml /etc/hephaestus/config.toml
 sudo install -m 0644 hephaestus.service /etc/systemd/system/hephaestus.service
 sudo systemctl daemon-reload
-sudo systemctl enable --now hephaestus.service
+sudo systemctl enable --now hephaestus.service || true
+for _ in $(seq 30); do sudo hephaestus status >/dev/null 2>&1 && break; sleep 1; done
+sudo hephaestus status || { sudo journalctl --no-pager -u hephaestus -n 40; fail 'Hephaestus does not start'; }
 
 curl -fsSLO "https://github.com/The-Hades-Organization/Itzamna/releases/download/v$old_version/itzamna-$old_version-x86_64"
 chmod +x "itzamna-$old_version-x86_64"
