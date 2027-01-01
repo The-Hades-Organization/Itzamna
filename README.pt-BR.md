@@ -24,6 +24,8 @@ O Itzamna é um construtor visual de landing pages escrito em Rust. Você arrast
 > [!NOTE]
 > A 1.0.0 é a primeira versão estável. As próximas versões 1.x continuam abrindo as suas páginas e o seu banco: veja [Compatibilidade](#compatibilidade). O que ele não faz e o que não foi testado está em [Limites](#limites).
 
+Se esta ferramenta foi útil para você, considere deixar uma ⭐: ajuda outras pessoas a encontrá-la.
+
 ## Como rodar
 
 ### Com o binário da release

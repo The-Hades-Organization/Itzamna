@@ -24,6 +24,8 @@ It is for Rust developers who want to assemble a page visually and still own ord
 > [!NOTE]
 > Version 1.0.0 is the first stable one. Later 1.x versions keep opening your pages and your database: see [Compatibility](#compatibility). What it does not do, and what was not tested, is in [Limits](#limits).
 
+If this tool is useful to you, consider leaving a ⭐: it helps other people find it.
+
 ## Quick start
 
 ### With the release binary
